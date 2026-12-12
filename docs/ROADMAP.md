@@ -1,0 +1,38 @@
+# Roadmap
+
+## M0 — Design and community feedback
+- Confirm use cases, channel counts, budget and mixer compatibility.
+- Select first receiver board and DAC; review license proposal.
+- Agree on protocol and measurements.
+
+## M1 — Two-channel wired proof of concept
+- Generate known test signal on Linux; UDP unicast to ESP32.
+- Receive, buffer, mix and output stereo via I2S.
+- Validate channel identity, latency and dropout behavior.
+
+## M2 — Multichannel gateway
+- Add ALSA capture from a USB interface; test XR18 if available.
+- Scale from 2 to 16 channels; document routing and capture latency.
+- Add stream counters, loss detection and drift correction.
+
+## M3 — Personal controls
+- Implement 16-channel gain, pan and mute; master and limiter.
+- Local web UI, pairing, labels and presets.
+- Verify independent mixes on multiple receivers.
+
+## M4 — Wired scale and reliability
+- Compare unicast and multicast with 4–8 receivers.
+- Run multi-hour load, network interruption and recovery tests.
+- Validate headphone output circuit and conservative volume limits.
+
+## M5 — Wireless feasibility
+- Evaluate 5 GHz Wi-Fi using suitable boards and dedicated AP.
+- Compare packet delivery, jitter, radio airtime and end-to-end latency.
+- Decide whether wireless meets practical stage reliability criteria.
+
+## M6 — Hardware and integration
+- Publish tested reference PCB, assembly instructions and reproducible BOM.
+- Explore AES67 gateway, ADAT input and 32-channel operation.
+- Pilot with volunteer musicians only after acceptance and fallback checks.
+
+Milestones are sequential gates rather than promised dates. Contributions can address independent experiments in parallel.
