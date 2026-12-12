@@ -49,6 +49,7 @@ There is no firmware to flash yet. The first milestone is a two-channel Linux-to
 - [Draft wire protocol](protocol/README.md)
 - [Hardware candidates](hardware/README.md)
 - [Measurement plan](tests/README.md)
+- [PC simulator](simulator/README.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## Call for contributors
