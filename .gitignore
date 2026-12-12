@@ -1,0 +1,10 @@
+build/
+.pio/
+.vscode/
+sdkconfig.old
+*.o
+*.elf
+*.bin
+__pycache__/
+.env
+*.log
