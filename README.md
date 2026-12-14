@@ -44,6 +44,9 @@ USB multichannel capture from a mixer such as the Behringer XR18 is a candidate 
 There is no firmware to flash yet. The first milestone is a two-channel Linux-to-ESP32 wired audio experiment. See the architecture and roadmap before purchasing hardware.
 
 - [Architecture and design decisions](docs/ARCHITECTURE.md)
+- [Documentation index](docs/README.md)
+- [AES67 introduction and project status](docs/protocols/AES67.md)
+- [Latency budget](docs/performance/LATENCY_BUDGET.md)
 - [Technical targets and acceptance tests](docs/REQUIREMENTS.md)
 - [Development roadmap](docs/ROADMAP.md)
 - [Draft wire protocol](protocol/README.md)
