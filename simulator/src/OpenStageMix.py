@@ -1,166 +1,312 @@
 #!/usr/bin/env python3
-"""OpenStageMix • Banc RTP/L24 pour développer un récepteur AES67, Python 3.9+.
-Exemples (Windows : remplacer python3 par py) :
- python3 OpenStageMix.py --ip 192.168.1.20
- python3 OpenStageMix.py --ip 192.168.1.20 --check
- python3 OpenStageMix.py --ip 192.168.1.20 --channels 2 --solo 1
-Utiliser l'IPv4 locale de la carte Ethernet du PC. Réseau isolé possible :
-PC 192.168.1.20/24, ESP32 192.168.1.21/24. Autoriser UDP sur réseau privé.
-Sur l'ESP32, rejoindre les groupes IGMP indiqués et écouter UDP 5004.
-Le port est identique pour tous les groupes. SSRC 0x4F530001, 0x4F530002...
-RTP V2, PT 96, en-tête 12 octets en ordre réseau, séquence 16 bits,
-timestamp 32 bits commun aux groupes (+48/ms), SSRC 32 bits. Les compteurs
-rebouclent. Puis 48 trames de N canaux entrelacés signés 24 bits big-endian.
-Offset de l'échantillon i du canal local c (indices depuis zéro) : 12+3*(i*N+c).
-Horloge locale libre, sans PTP, SAP ni RTCP. Le SDP local sert au débogage.
-Ne pas utiliser comme référence de latence ou de conformité AES67.
-Pour un test de pertes, ajouter --drop 100 à l'émetteur. Ctrl+C pour arrêter.
-Commencer volume casque au minimum. --mode silence pour tester sans son.
+"""OpenStageMix V2: configurable RTP/L16/L24 bench and experimental AES67 source.
+
+Python 3.9+. Windows and Linux: free-running bench. Linux: external PTP
+clock mode, requiring LinuxPTP and a verified, synchronized CLOCK_TAI.
+This program is not an IEEE 1588 stack or a certified AES67 implementation.
 """
-import argparse, math, secrets, socket, struct, time, sys
+import argparse
+import ipaddress
+import math
+import random
+import re
+import secrets
+import socket
+import struct
+import sys
+import time
+import zlib
 from pathlib import Path
 
-NS = 1_000_000
-HEADER = struct.Struct('!BBHII')
+RATE = 48_000
+NSEC = 1_000_000_000
+HEADER = struct.Struct("!BBHII")
 BASE = 0x4F530001
+SAP_ADDRESS = "239.255.255.255"
+SAP_PORT = 9875
 
-def blocks(start, n, opt):
-    # Période commune de 10 ms. Aucune trigonométrie pendant l'émission.
-    amp = 8388607 * 10**(opt.db / 20)
+
+def flows_for(opt):
+    return [(opt.unicast or f"239.69.0.{i // opt.flow_channels + 1}",
+             i + 1, min(opt.flow_channels, opt.channels - i))
+            for i in range(0, opt.channels, opt.flow_channels)]
+
+
+def frames_per_packet(opt):
+    return RATE * opt.packet_us // 1_000_000
+
+
+def sample_bytes(opt):
+    return opt.bits // 8
+
+
+def pcm_blocks(start, channels, opt):
+    """Precompute ten milliseconds of periodic tones, interleaved by frame."""
+    frames = frames_per_packet(opt)
+    width = sample_bytes(opt)
+    amp = ((1 << (opt.bits - 1)) - 1) * 10 ** (opt.db / 20)
+
     def sample(i, ch):
-        if opt.mode == 'silence' or opt.solo not in (0, ch):
+        if opt.mode == "silence" or opt.solo not in (0, ch):
             return 0
-        return round(amp * math.sin(math.tau * (ch+3) * i / 480))
-    return [b''.join(sample(i,c).to_bytes(3,'big',signed=True)
-                     for i in range(k*48,k*48+48)
-                     for c in range(start,start+n)) for k in range(10)]
+        return round(amp * math.sin(math.tau * (ch + 3) * i / 480))
+
+    return [b"".join(sample(i, c).to_bytes(width, "big", signed=True)
+                     for i in range(k * frames, (k + 1) * frames)
+                     for c in range(start, start + channels))
+            for k in range(480 // frames)]
+
+
+def rtp_packet(seq, timestamp, ssrc, payload):
+    return HEADER.pack(0x80, 96, seq & 0xffff, timestamp & 0xffffffff,
+                       ssrc) + payload
+
+
+def timestamp_from_tai(tai_ns, offset):
+    return (tai_ns * RATE // NSEC + offset) & 0xffffffff
+
+
+def make_sdp(opt, flow, index, session_id, offset):
+    address, _, count = flow
+    connection = address if opt.unicast else f"{address}/1"
+    lines = ["v=0", f"o=- {session_id + index} 1 IN IP4 {opt.ip}",
+             f"s=OpenStageMix {index + 1}", f"c=IN IP4 {connection}",
+             "t=0 0", f"m=audio {opt.port} RTP/AVP 96",
+             f"a=rtpmap:96 L{opt.bits}/{RATE}/{count}",
+             f"a=ptime:{opt.packet_us / 1000:g}", "a=sendonly"]
+    if opt.ptp_gm:
+        lines.extend([f"a=ts-refclk:ptp=IEEE1588-2008:{opt.ptp_gm}:{opt.ptp_domain}",
+                      f"a=mediaclk:direct={offset}"])
+    else:
+        lines.extend(["a=ts-refclk:local", "a=mediaclk:sender"])
+    return ("\r\n".join(lines) + "\r\n").encode("ascii")
+
+
+def sap_packet(ip, sdp):
+    """IPv4 SAPv1 announcement, no compression/encryption/authentication."""
+    identifier = zlib.crc32(sdp) & 0xffff or 1
+    return struct.pack("!BBH4s", 0x20, 0, identifier, socket.inet_aton(ip)) + b"application/sdp\0" + sdp
+
+
+def setup_sender(opt):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.bind((opt.ip, 0))
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(opt.ip))
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, opt.dscp << 2)
+        return s
+    except BaseException:
+        s.close()
+        raise
+
+
+def make_clock(opt):
+    if opt.ptp_gm:
+        if not sys.platform.startswith("linux") or not hasattr(time, "CLOCK_TAI"):
+            raise ValueError("External PTP mode requires Linux CLOCK_TAI.")
+        return lambda: time.clock_gettime_ns(time.CLOCK_TAI)
+    return time.perf_counter_ns
+
 
 def send(opt, flows):
-    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:
-        s.bind((opt.ip,0))
-        s.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_IF,socket.inet_aton(opt.ip))
-        s.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_TTL,1)
-        s.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_LOOP,1)
-        data=[]
-        for j,(group,n) in enumerate(flows):
-            data.append((blocks(8*j+1,n,opt), (group,opt.port), secrets.randbits(16)))
-            lines=['v=0',f'o=- {time.time_ns()} 1 IN IP4 {opt.ip}',f's=OpenStageMix {j+1}',
-                   f'c=IN IP4 {group}/1','t=0 0',f'm=audio {opt.port} RTP/AVP 96',
-                   f'a=rtpmap:96 L24/48000/{n}','a=ptime:1','a=sendonly']
-            try:
-                Path(f'OpenStageMix_{j+1}.sdp').write_bytes(('\r\n'.join(lines)+'\r\n').encode())
-            except OSError as e:
-                print('SDP non écrit :',e)
-        ts=secrets.randbits(32)
-        clock=time.perf_counter_ns
-        zero=clock()+10*NS
-        k=skipped=lost=sent=delayed=0
-        print('Émission active. Ctrl+C pour arrêter.',flush=True)
-        try:
-            while not opt.seconds or k<opt.seconds*1000:
-                due=zero+k*NS
-                left=due-clock()
-                if left>250000:
-                    time.sleep((left-200000)/1e9)
-                while clock()<due:
-                    pass
-                # Éviter une rafale de rattrapage après une pause du système.
-                late=(clock()-due)//NS
-                delayed+=late>0
-                if late<=5:
-                    late=0
-                k+=late
-                skipped+=late
-                if opt.seconds and k>=opt.seconds*1000:
-                    break
-                if opt.drop and k%opt.drop==opt.drop//2:
-                    lost+=1
-                else:
-                    for j,(pcm,dest,seq) in enumerate(data):
-                        h=HEADER.pack(128,96,(seq+k)&65535,(ts+48*k)&0xffffffff,BASE+j)
-                        s.sendto(h+pcm[k%10],dest)
-                        sent+=1
-                k+=1
-        finally:
-            print(f'{sent} paquets envoyés, {delayed} intervalles en retard ≥1 ms, {skipped} ms sautées par retard, {lost} ms omises volontairement.')
+    clock = make_clock(opt)
+    period = opt.packet_us * 1000
+    frames = frames_per_packet(opt)
+    offset = secrets.randbits(32)
+    session_id = time.time_ns()
+    rng = random.Random(opt.seed)
+    data = []
+    announcements = []
+    output = Path(opt.sdp_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    with setup_sender(opt) as s:
+        for j, flow in enumerate(flows):
+            address, start, count = flow
+            data.append((pcm_blocks(start, count, opt), (address, opt.port),
+                         secrets.randbits(16)))
+            sdp = make_sdp(opt, flow, j, session_id, offset)
+            (output / f"OpenStageMix_{j + 1}.sdp").write_bytes(sdp)
+            announcements.append(sap_packet(opt.ip, sdp))
+        # Separate socket: SAP must not share the priority of real-time audio.
+        with setup_sender(opt) as sap_socket:
+            sap_socket.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, 0)
 
-def check(opt,flows):
-    # Un socket pour tous les groupes, filtrage par SSRC de ce générateur.
-    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:
-        s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
-        s.bind(('',opt.port))
-        for group,n in flows:
-            s.setsockopt(socket.IPPROTO_IP,socket.IP_ADD_MEMBERSHIP,
-                         socket.inet_aton(group)+socket.inet_aton(opt.ip))
-        s.settimeout(.2)
-        stats=[[0,0,0,0] for _ in flows]
-        last={}
-        begin=time.monotonic()
-        report=begin+1
-        print('Écoute des flux OpenStageMix...',flush=True)
+            def announce():
+                if opt.sap:
+                    for packet in announcements:
+                        sap_socket.sendto(packet, (SAP_ADDRESS, SAP_PORT))
+
+            announce()
+            next_sap = time.monotonic() + opt.sap_interval
+            start = ((clock() + 20 * period) // period + 1) * period
+            ts0 = timestamp_from_tai(start, offset) if opt.ptp_gm else offset
+            total = opt.seconds * 1_000_000 // opt.packet_us
+            k = sent = skipped = dropped = 0
+            print("Streaming; Ctrl+C to stop.", flush=True)
+            try:
+                while not total or k < total:
+                    due = start + (k * period * 1_000_000) // (1_000_000 + opt.drift_ppm)
+                    due += rng.randint(0, opt.jitter_us) * 1000
+                    left = due - clock()
+                    if left > 250_000:
+                        time.sleep((left - 200_000) / NSEC)
+                    while clock() < due:
+                        pass
+                    late = clock() - due
+                    # Skip overdue slots rather than intentionally burst catching up.
+                    if late >= period:
+                        skip = max(1, late // period)
+                        if total:
+                            skip = min(skip, total - k)
+                        k += skip
+                        skipped += skip
+                        continue
+                    if opt.drop and k % opt.drop == opt.drop // 2:
+                        dropped += 1
+                    else:
+                        for j, (blocks, dest, seq) in enumerate(data):
+                            packet = rtp_packet(seq + k, ts0 + frames * k,
+                                                BASE + j, blocks[k % len(blocks)])
+                            s.sendto(packet, dest)
+                            sent += 1
+                    k += 1
+                    if opt.sap and time.monotonic() >= next_sap:
+                        announce()
+                        next_sap = time.monotonic() + opt.sap_interval
+            finally:
+                print(f"{sent} packets sent; {skipped} skipped slots; "
+                      f"{dropped} intentionally dropped slots.", flush=True)
+
+
+def check(opt, flows):
+    frames = frames_per_packet(opt)
+    width = sample_bytes(opt)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind((opt.ip if opt.unicast else "", opt.port))
+        if not opt.unicast:
+            for address, _, _ in flows:
+                s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                             socket.inet_aton(address) + socket.inet_aton(opt.ip))
+        s.settimeout(.1)
+        # valid, forward gaps, timestamp errors, invalid/out-of-order, jitter (us)
+        stats = [[0, 0, 0, 0, 0.0] for _ in flows]
+        last = {}
+        begin = time.monotonic()
+        report = begin + 1
+        print("Listening for OpenStageMix streams...", flush=True)
         while True:
             try:
-                packet,source=s.recvfrom(65535)
+                packet, _ = s.recvfrom(65535)
+                arrival = time.perf_counter_ns()
             except socket.timeout:
-                packet=b''
-            if len(packet)>=12:
-                v,pt,seq,ts,ssrc=HEADER.unpack_from(packet)
-                j=ssrc-BASE
-                if 0<=j<len(flows):
-                    st=stats[j]
-                    if (v,pt,len(packet))!=(128,96,12+144*flows[j][1]):
-                        st[3]+=1
+                packet = b""
+            if len(packet) >= HEADER.size:
+                v, pt, seq, ts, ssrc = HEADER.unpack_from(packet)
+                j = ssrc - BASE
+                if 0 <= j < len(flows):
+                    st = stats[j]
+                    if (v, pt, len(packet)) != (0x80, 96, HEADER.size + frames * flows[j][2] * width):
+                        st[3] += 1
                     else:
-                        st[0]+=1
                         if j in last:
-                            a,b=last[j]
-                            d=(seq-a)&65535
-                            if 0<d<32768:
-                                st[1]+=d-1
-                                st[2]+=((ts-b)&0xffffffff)!=48*d
+                            old_seq, old_ts, old_arrival = last[j]
+                            delta = (seq - old_seq) & 0xffff
+                            if 0 < delta < 32768:
+                                st[1] += delta - 1
+                                ticks = (ts - old_ts) & 0xffffffff
+                                st[2] += ticks != frames * delta
+                                variation = abs((arrival - old_arrival) / 1000 - ticks * 1_000_000 / RATE)
+                                st[4] += (variation - st[4]) / 16
                             else:
-                                st[3]+=1
+                                st[3] += 1
                                 continue
-                        last[j]=(seq,ts)
-            now=time.monotonic()
-            end=opt.seconds and now-begin>=opt.seconds
-            if now>=report or end:
-                for j,(count,gaps,bad,err) in enumerate(stats):
-                    print(f'Flux {j+1} : {count} reçus, {gaps} manquants, {bad} erreurs timestamp, {err} invalides ou hors ordre',flush=True)
-                report=now+1
+                        st[0] += 1
+                        last[j] = (seq, ts, arrival)
+            now = time.monotonic()
+            end = opt.seconds and now - begin >= opt.seconds
+            if now >= report or end:
+                for j, (count, gaps, bad, err, jitter) in enumerate(stats):
+                    print(f"Flow {j + 1}: {count} valid, {gaps} missing, "
+                          f"{bad} timestamp errors, {err} invalid/out of order, "
+                          f"jitter {jitter:.1f} us", flush=True)
+                report = now + 1
             if end:
                 return
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--ip',required=True,help='IPv4 locale de la carte réseau')
-    p.add_argument('--channels',type=int,choices=range(1,33),default=16,metavar='1..32')
-    p.add_argument('--port',type=int,default=5004)
-    p.add_argument('--mode',choices=['tone','silence'],default='tone')
-    p.add_argument('--db',type=float,default=-30,help='Niveau crête en dBFS, -90 à -12')
-    p.add_argument('--solo',type=int,default=0,help='Canal à isoler, 0 pour tous')
-    p.add_argument('--seconds',type=int,default=0,help='Durée, 0 pour une durée illimitée')
-    p.add_argument('--drop',type=int,default=0,help='Omettre un paquet sur N par flux')
-    p.add_argument('--check',action='store_true',help='Récepteur de contrôle')
-    a=p.parse_args()
-    socket.inet_pton(socket.AF_INET,a.ip)
-    if not (0<=a.solo<=a.channels and -90<=a.db<=-12 and 0<a.port<=65535
-            and a.seconds>=0 and (a.drop==0 or a.drop>=2)):
-        p.error('Paramètre hors limites')
-    flows=[]
-    for i in range(0,a.channels,8):
-        n=min(8,a.channels-i)
-        group=f'239.69.0.{i//8+1}'
-        flows.append((group,n))
-        print(f'{group}:{a.port}  canaux {i+1} à {i+n}  {12+144*n} octets UDP utiles')
-    if not a.check and a.mode=='tone':
-        print('Sinusoïdes de mesure : canal C = 300 + 100 × C Hz, niveau',a.db,'dBFS')
-    (check if a.check else send)(a,flows)
 
-if __name__=='__main__':
+def arguments(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--ip", required=True, help="local IPv4 interface")
+    p.add_argument("--channels", type=int, choices=range(1, 33), default=16, metavar="1..32")
+    p.add_argument("--flow-channels", type=int, choices=range(1, 9), default=8, metavar="1..8")
+    p.add_argument("--bits", type=int, choices=(16, 24), default=24)
+    p.add_argument("--packet-us", type=int, choices=(125, 250, 500, 1000), default=1000)
+    p.add_argument("--port", type=int, default=5004)
+    p.add_argument("--unicast", metavar="DEST_IPV4", help="experimental single-flow destination; for --check use same destination as --ip")
+    p.add_argument("--dscp", type=int, choices=range(64), default=34, metavar="0..63")
+    p.add_argument("--mode", choices=("tone", "silence"), default="tone")
+    p.add_argument("--db", type=float, default=-30)
+    p.add_argument("--solo", type=int, default=0)
+    p.add_argument("--seconds", type=int, default=0)
+    p.add_argument("--drop", type=int, default=0)
+    p.add_argument("--jitter-us", type=int, default=0)
+    p.add_argument("--drift-ppm", type=int, default=0)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--sap", action="store_true", help="announce SDP on local IPv4 SAP multicast")
+    p.add_argument("--sap-interval", type=int, default=300, help="seconds, minimum 300")
+    p.add_argument("--sdp-dir", default=".")
+    p.add_argument("--ptp-gm", metavar="XX-XX-XX-XX-XX-XX-XX-XX",
+                   help="actual grandmaster identity; requires externally synchronized Linux CLOCK_TAI")
+    p.add_argument("--ptp-domain", type=int, default=0)
+    a = p.parse_args(argv)
+    try:
+        for value in (a.ip, a.unicast):
+            if value:
+                ip = ipaddress.IPv4Address(value)
+                if ip.is_multicast or ip.is_unspecified or int(ip) == 0xffffffff:
+                    raise ValueError("expected a local or unicast IPv4 address")
+    except ValueError as e:
+        p.error(str(e))
+    if not (0 <= a.solo <= a.channels and -90 <= a.db <= -12 and
+            0 < a.port <= 65535 and a.seconds >= 0 and (a.drop == 0 or a.drop >= 2) and
+            0 <= a.jitter_us <= a.packet_us // 2 and abs(a.drift_ppm) <= 2000 and
+            a.sap_interval >= 300 and 0 <= a.ptp_domain <= 127):
+        p.error("parameter outside supported range")
+    if a.unicast and (a.channels > a.flow_channels or a.sap or a.ptp_gm):
+        p.error("unicast is a single-flow, free-running lab mode without SAP")
+    if a.check and a.unicast and a.unicast != a.ip:
+        p.error("unicast checker --ip must match --unicast destination")
+    if a.ptp_gm:
+        if not re.fullmatch(r"(?:[0-9a-fA-F]{2}-){7}[0-9a-fA-F]{2}", a.ptp_gm):
+            p.error("invalid PTP grandmaster identity")
+        if a.drift_ppm or a.jitter_us or a.drop:
+            p.error("impairment injection is free-running only")
+        a.ptp_gm = a.ptp_gm.upper()
+    return a
+
+
+def main():
+    opt = arguments()
+    flows = flows_for(opt)
+    for address, start, count in flows:
+        size = HEADER.size + frames_per_packet(opt) * count * sample_bytes(opt)
+        print(f"{address}:{opt.port} channels {start}–{start + count - 1}; {size} UDP payload bytes")
+    if opt.ptp_gm and not opt.check:
+        print("WARNING: external PTP mode assumes CLOCK_TAI is already synchronized. "
+              "Verify grandmaster, domain, lock and UTC offset before sending.", flush=True)
+    elif not opt.check:
+        print("Free-running lab mode: not a synchronized AES67 source.", flush=True)
+    (check if opt.check else send)(opt, flows)
+
+
+if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
         pass
-    except OSError as e:
-        sys.exit(f'Erreur réseau ou système : {e}. Vérifier --ip et le port.')
+    except (OSError, ValueError) as e:
+        sys.exit(f"Network/clock error: {e}")
