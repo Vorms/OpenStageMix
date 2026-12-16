@@ -41,7 +41,7 @@ For early OpenStageMix experiments, the Python sender uses a free-running local 
 
 SDP describes a stream; it does not transport the audio. A description typically provides the multicast or unicast address, UDP port, RTP payload mapping, sample rate, channel count and clock-related attributes.
 
-SAP can periodically announce SDP descriptions on a multicast network. The current generator writes local `.sdp` files but does not transmit SAP announcements. Manual configuration or file transfer is therefore required during tests.
+SAP can periodically announce SDP descriptions on a multicast network. The V2 generator writes local SDP files and can optionally send SAP announcements; manual SDP transfer remains available.
 
 ## AES67 and Dante
 
@@ -54,16 +54,16 @@ OpenStageMix favors openly documented interfaces. It may interoperate with equip
 | Capability | Status |
 |---|---|
 | RTP v2 packet generation | Implemented in the Python test generator |
-| 48 kHz L24 multicast audio | Implemented for functional testing |
+| 48 kHz L16/L24 multicast audio | Implemented for functional testing, 1–32 channels |
 | Local SDP file generation | Implemented |
 | Sequence and timestamp checking | Implemented in the Python checker |
-| PTP synchronization | Not implemented |
-| SAP transmission/discovery | Not implemented |
+| PTP synchronization | Experimental external LinuxPTP/CLOCK_TAI integration; not validated on real hardware |
+| SAP transmission/discovery | Optional SAP announcements implemented; discovery receiver not implemented |
 | RTCP | Not implemented |
 | AES67 interoperability test | Not performed |
 | AES67 compliance/certification claim | None |
 
-The accurate description today is: **OpenStageMix includes an experimental RTP/L24 test generator using transport elements also used by AES67. Full AES67 interoperability is a future goal.**
+The accurate description today is: **OpenStageMix includes an experimental RTP/L16/L24 V2 test generator with optional SAP and external PTP clock integration. Full AES67 interoperability is a future goal.**
 
 ## Proposed path to interoperability
 

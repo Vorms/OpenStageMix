@@ -33,7 +33,7 @@ At 48 kHz:
 
 Short packets reduce packetization delay but increase packet rate, interrupts, headers and scheduling pressure. The best value must be measured on both Linux and the selected ESP32 receiver.
 
-The Python RTP/L24 generator currently sends 48 frames per packet, once per millisecond per flow. Its user-space scheduling and catch-up behavior make it suitable for functional tests, not authoritative physical-latency measurements.
+The Python RTP/L16/L24 V2 generator defaults to 48 frames per packet (1 ms) and supports shorter packet times. User-space scheduling can skip overdue slots or add jitter; use the generator for functional tests, not authoritative physical-latency measurements.
 
 ## Jitter, loss and reliability
 
