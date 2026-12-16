@@ -1,51 +1,58 @@
 # Behringer XR18 USB latency — vendor guidance
 
-Status: vendor guidance received; measurement still required.
+Status: vendor guidance received; measurement still required. Updated 15 December 2026.
 
-On 11 December 2026, Music Tribe Technical Support replied to an OpenStageMix inquiry about using the Behringer XR18 as a multichannel USB audio source for a low-latency personal monitoring system.
+Music Tribe Technical Support replied to an OpenStageMix inquiry on 11 December 2026 and provided XR18-specific clarification on 15 December 2026. The second reply corrects the earlier statement about Linux support.
 
-## What Behringer confirmed
+## What Behringer confirmed for the XR18
 
-- Behringer does **not publish a measured XLR-input-to-USB latency figure for the XR18**.
-- As a reference only, the published internal latency for the X32 family is about **0.8 ms** from a local input, through channel and bus processing, to a local output. This must not be treated as an XR18 USB latency specification.
-- In a Linux USB audio path, much of the total delay depends on the host computer and the ALSA/JACK buffer configuration, especially the period size and number of periods.
-- Linux is not officially supported for Behringer USB interfaces, although many users operate them through class-compliant ALSA/JACK configurations.
-- A wired system using small buffers may be able to meet a **10 ms round-trip target**, but this is not a guarantee. USB capture, host DSP, transport and receiver playback each add buffering.
-- For a wireless receiver, the radio link is expected to be the largest single source of delay.
+- The specifications list Linux as a supported operating system for the **18 × 18 USB audio interface**, at **44.1 or 48 kHz**. Windows uses the manufacturer's ASIO driver. Linux capture, routing and stability remain to be tested by OpenStageMix.
+- The published **analog-input-to-analog-output latency is 0.8 ms**, including channel and bus processing but excluding insert effects. This is **not** an XLR-to-USB latency specification.
+- Behringer has not supplied a separate XLR-input-to-USB latency figure. Host buffering and scheduling, including the ALSA/JACK period size and number of periods, affect USB audio latency.
+- A wired system with small buffers may be able to meet a 10 ms budget, but this is not a measurement or guarantee. Wireless transmission adds its own latency.
 
-## Recommended measurement
+## Personal monitoring alternatives
 
-Behringer recommended measuring the complete round trip on the actual XR18 and Linux computer:
+| Mix location | Available source channels | Independent personal mixes | Latency considerations |
+|---|---:|---|---|
+| XR18 internal auxiliary buses | Up to 18 | 6 buses (up to 6 mono mixes; stereo linking uses two buses) | Console path, no additional USB or network audio transport |
+| Linux computer via USB | Up to 18 | Limited by processing and output/transport capacity, not by console buses | USB capture, host processing and playback path |
+| POWERPLAY P16 via ULTRANET | 16 | Personal mixing at each P16 | Vendor reports system latency below 1 ms; proprietary transport |
 
-1. Connect a mixer output to a mixer input using a short cable.
-2. Route that input to USB.
-3. Route the USB return back to the selected mixer output.
-4. Run `jack_iodelay` on Linux.
-5. Record the sample rate, JACK period size, number of periods, XR18 routing and measured round-trip latency.
+Of these options, USB capture can provide all 18 channels to more than six independent personal mixes. OpenStageMix proposes distributing individual source channels over an open network transport and mixing them locally at each personal receiver. The initial project target remains 16 channels, with room for expansion.
 
-The round-trip result is the relevant system figure because the musician hears the signal only after capture, computer processing, transport and playback.
+## Recommended latency measurements
+
+Behringer recommends using JACK and `jack_iodelay` to characterize the XR18 USB round trip on the actual Linux computer.
+
+1. Select a dedicated mixer input and output; route USB playback to the output and the selected input to USB capture.
+2. Connect the output to the input with a suitable cable at safe line levels. Disable phantom power on that input, mute other routes and avoid feedback loops.
+3. Connect the `jack_iodelay` output to the appropriate JACK playback port and the returning JACK capture port to its input.
+4. Record the sample rate, JACK period size, number of periods, XR18 routing, measured round-trip latency and xruns. Repeat at several buffer sizes and under realistic multichannel load.
+
+This loop measures combined USB playback/capture and associated host/console processing. It does **not** isolate one-way USB capture latency; dividing the round trip by two is not a reliable way to obtain it. Do not simply add the 0.8 ms analog I/O figure to the measured round trip, as this might double-count processing.
+
+For OpenStageMix, audio leaves the PC via Ethernet rather than returning to the XR18 over USB. The relevant final test is analog XR18 input to analog receiver headphone output, including USB capture, packetization, network transport, jitter buffer, mixing and DAC. See the [latency budget](performance/LATENCY_BUDGET.md).
 
 ## Interface constraints relevant to OpenStageMix
 
-- The XR18 Ethernet connector carries remote-control traffic, not multichannel audio.
-- Ultranet transports audio over RJ45, but its protocol is proprietary and Behringer does not publish its specification or support third-party implementations.
-- Behringer suggested POWERPLAY P16 as a commercial comparison point: it provides 16-channel personal mixes and is specified by the vendor at under 1 ms system latency.
-- An ESP32-S3 USB full-speed interface (12 Mbit/s) is insufficient for 16 channels at 24-bit/48 kHz, whose raw audio payload alone is about 18.4 Mbit/s.
-- The ESP32-P4 high-speed USB host is the more appropriate ESP32 candidate for direct multichannel USB experiments.
+- The XR18 Ethernet connector carries remote-control traffic, not multichannel audio. Remote control of console auxiliary mixes is possible over this network.
+- ULTRANET carries audio over RJ45, but its protocol is proprietary and Behringer does not publish its specification or support third-party implementations.
+- The ESP32-S3 USB full-speed interface (12 Mbit/s) is insufficient for 16 channels at 24-bit/48 kHz, whose raw payload alone is about 18.4 Mbit/s (18 channels require about 20.7 Mbit/s).
+- The ESP32-P4 high-speed USB host is a more appropriate candidate for direct multichannel USB experiments; USB audio class host support and performance still require validation.
 
 ## OpenStageMix implications
 
-1. Do not claim an XR18 USB latency value until it has been measured.
-2. Use `jack_iodelay` round-trip results as the baseline for the Linux gateway.
-3. Test several ALSA/JACK buffer configurations and document xruns as well as latency.
-4. Keep wired Ethernet as the reference transport before evaluating Wi-Fi.
-5. Treat Ultranet as a closed interoperability target, not as the OpenStageMix transport protocol.
-6. Compare the complete prototype against the P16 on latency, channel count, flexibility and cost.
+1. Use the XR18 and Linux as a candidate multichannel USB capture baseline.
+2. Measure USB round-trip and the complete analog-to-headphone path separately before claiming latency figures.
+3. Evaluate wired Ethernet before Wi-Fi; reserve a portion of the budget for network transmission and receiver buffering.
+4. Compare the prototype against the P16 on latency, channel count, flexibility and cost.
+5. Retain the ambitious sub-5-ms research target; the 10 ms discussed with the vendor is a feasibility budget, not a measured result or revised requirement.
 
 ## Follow-up
 
-The project has asked Music Tribe for the XR18 remote-control protocol documentation. Any document received should be reviewed for redistribution terms before being committed to this repository.
+The 15 December reply refers to an attached XR18 remote-control protocol document, but no protocol document was present among the received attachments. Request it again and review redistribution terms before committing it to the public repository.
 
 ## Source
 
-Music Tribe Technical Support, support case #155854, response dated 11 December 2026. This page summarizes the technical guidance; it does not reproduce the private email or imply endorsement of OpenStageMix by Behringer or Music Tribe.
+Technical summary of direct Music Tribe Technical Support correspondence dated 11 and 15 December 2026. This page paraphrases the technical guidance rather than reproducing private correspondence and does not imply vendor endorsement of OpenStageMix. Project-specific performance claims remain subject to independent testing.
