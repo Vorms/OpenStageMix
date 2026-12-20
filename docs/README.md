@@ -13,6 +13,7 @@ OpenStageMix is in the research and prototyping phase. Statements marked as targ
 - [AES67 introduction](protocols/AES67.md) — the standard, related protocols and the current OpenStageMix status.
 - [XR18 USB latency guidance](BEHRINGER_XR18_USB_LATENCY.md) — vendor information and what still requires measurement.
 - [Audiocom AES67 hardware source candidates](AUDIOCOM_AES67_MODULES.md) — A264 I2S/TDM findings, analog mixer integration and validation plan.
+- [OpenStageMic](OPENSTAGEMIC.md) — proposed single-channel wireless headset microphone experiment, hardware choices and validation plan.
 - [Licensing](LICENSING.md) — proposed licenses for software, documentation and hardware.
 
 ## Protocols
