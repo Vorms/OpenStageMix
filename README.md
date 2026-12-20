@@ -46,6 +46,7 @@ There is no firmware to flash yet. The first milestone is a two-channel Linux-to
 - [Architecture and design decisions](docs/ARCHITECTURE.md)
 - [Documentation index](docs/README.md)
 - [AES67 introduction and project status](docs/protocols/AES67.md)
+- [OpenStageMic — proposed single-channel wireless microphone experiment](docs/OPENSTAGEMIC.md)
 - [Latency budget](docs/performance/LATENCY_BUDGET.md)
 - [Technical targets and acceptance tests](docs/REQUIREMENTS.md)
 - [Development roadmap](docs/ROADMAP.md)
