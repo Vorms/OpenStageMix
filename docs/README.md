@@ -21,7 +21,7 @@ OpenStageMix is in the research and prototyping phase. Statements marked as targ
 OpenStageMix currently has two distinct transport experiments:
 
 1. [OSM-P0](../protocol/README.md), a small native UDP/PCM research protocol. It is not RTP or AES67.
-2. The [Python RTP/L16/L24 V2 generator](../simulator/src/README.md), with variable channel counts, optional SAP, and experimental external Linux PTP clock integration. RTCP and demonstrated real-hardware PTP interoperability are still absent.
+2. The [Python RTP/L16/L24 V2 generator](../simulator/src/README.md), with variable channel counts, optional SAP, a built-in software PTPv2 grandmaster and experimental external Linux PTP clock integration. RTCP and demonstrated real-hardware PTP interoperability are still absent.
 
 These experiments must not be described as certified or fully compliant AES67 implementations. AES67 interoperability is a future target that requires implementation work and tests with independent devices.
 

@@ -18,7 +18,7 @@ class WireTests(unittest.TestCase):
 
     def test_payload_sizes_and_silence(self):
         for bits in (16, 24):
-            for us in (125, 250, 500, 1000):
+            for us in (125, 250, 333, 500, 1000):
                 for n in (1, 2, 4, 8):
                     opt = self.opt("--bits", str(bits), "--packet-us", str(us),
                                    "--channels", str(n), "--mode", "silence")
@@ -61,6 +61,11 @@ class WireTests(unittest.TestCase):
         self.assertIn(b"a=mediaclk:direct=123", sdp)
         self.assertEqual(timestamp_from_tai(1_001_000_000, 123), 48171)
         self.assertEqual(timestamp_from_tai(1_002_000_000, 123), 48219)
+
+    def test_packet_times_are_whole_frames(self):
+        expected = {125: 6, 250: 12, 333: 16, 500: 24, 1000: 48}
+        for us, frames in expected.items():
+            self.assertEqual(frames_per_packet(self.opt("--packet-us", str(us))), frames)
 
 
 if __name__ == "__main__":

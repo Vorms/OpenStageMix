@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """OpenStageMix V2: configurable RTP/L16/L24 bench and experimental AES67 source.
 
-Python 3.9+. Windows and Linux: free-running bench. Linux: external PTP
-clock mode, requiring LinuxPTP and a verified, synchronized CLOCK_TAI.
-This program is not an IEEE 1588 stack or a certified AES67 implementation.
+Python 3.9+. Windows and Linux: free-running bench, or built-in software PTPv2
+grandmaster (ptp_v2.py). Linux: external PTP clock mode, requiring LinuxPTP and
+a verified, synchronized CLOCK_TAI. Not a certified AES67 implementation.
 """
 import argparse
 import ipaddress
 import math
+import multiprocessing
 import random
 import re
 import secrets
@@ -17,6 +18,8 @@ import sys
 import time
 import zlib
 from pathlib import Path
+
+import ptp_v2
 
 RATE = 48_000
 NSEC = 1_000_000_000
@@ -33,7 +36,7 @@ def flows_for(opt):
 
 
 def frames_per_packet(opt):
-    return RATE * opt.packet_us // 1_000_000
+    return round(RATE * opt.packet_us / 1_000_000)      # 333 means 333 1/3 us: 16 frames
 
 
 def sample_bytes(opt):
@@ -103,6 +106,8 @@ def setup_sender(opt):
 
 
 def make_clock(opt):
+    if opt.ptp_master:
+        return ptp_v2.TaiClock()
     if opt.ptp_gm:
         if not sys.platform.startswith("linux") or not hasattr(time, "CLOCK_TAI"):
             raise ValueError("External PTP mode requires Linux CLOCK_TAI.")
@@ -110,10 +115,35 @@ def make_clock(opt):
     return time.perf_counter_ns
 
 
+def start_ptp_master(opt, clock):
+    """Run the grandmaster in its own process, on the clock that times the audio."""
+    identity = ptp_v2.host_identity()
+    ready = multiprocessing.Event()
+    process = multiprocessing.Process(
+        target=ptp_v2.master_process, daemon=True,
+        args=(opt.ip, clock.anchor, identity, opt.ptp_domain, opt.ptp_priority1, ready))
+    process.start()
+    while not ready.wait(.1):
+        if not process.is_alive():
+            raise ValueError("the built-in PTP master could not start")
+    opt.ptp_gm = ptp_v2.identity_text(identity)
+    return process
+
+
 def send(opt, flows):
     clock = make_clock(opt)
-    period = opt.packet_us * 1000
+    master = start_ptp_master(opt, clock) if opt.ptp_master else None
+    try:
+        stream(opt, flows, clock, master)
+    finally:
+        if master:
+            master.terminate()
+            master.join()
+
+
+def stream(opt, flows, clock, master):
     frames = frames_per_packet(opt)
+    period = frames * NSEC // RATE
     offset = secrets.randbits(32)
     session_id = time.time_ns()
     rng = random.Random(opt.seed)
@@ -140,14 +170,17 @@ def send(opt, flows):
 
             announce()
             next_sap = time.monotonic() + opt.sap_interval
-            start = ((clock() + 20 * period) // period + 1) * period
-            ts0 = timestamp_from_tai(start, offset) if opt.ptp_gm else offset
-            total = opt.seconds * 1_000_000 // opt.packet_us
+            # Start on a whole packet since the epoch, so packets align with PTP time.
+            first = clock() * RATE // (NSEC * frames) + 21
+            start = first * frames * NSEC // RATE
+            ts0 = first * frames + offset if opt.ptp_gm else offset
+            total = opt.seconds * RATE // frames
+            next_master_check = time.monotonic() + 1
             k = sent = skipped = dropped = 0
             print("Streaming; Ctrl+C to stop.", flush=True)
             try:
                 while not total or k < total:
-                    due = start + (k * period * 1_000_000) // (1_000_000 + opt.drift_ppm)
+                    due = start + k * frames * NSEC * 1_000_000 // (RATE * (1_000_000 + opt.drift_ppm))
                     due += rng.randint(0, opt.jitter_us) * 1000
                     left = due - clock()
                     if left > 250_000:
@@ -172,6 +205,10 @@ def send(opt, flows):
                             s.sendto(packet, dest)
                             sent += 1
                     k += 1
+                    if master and time.monotonic() >= next_master_check:
+                        if not master.is_alive():
+                            raise ValueError("PTP master lost; stream stopped")
+                        next_master_check = time.monotonic() + 1
                     if opt.sap and time.monotonic() >= next_sap:
                         announce()
                         next_sap = time.monotonic() + opt.sap_interval
@@ -243,7 +280,8 @@ def arguments(argv=None):
     p.add_argument("--channels", type=int, choices=range(1, 33), default=16, metavar="1..32")
     p.add_argument("--flow-channels", type=int, choices=range(1, 9), default=8, metavar="1..8")
     p.add_argument("--bits", type=int, choices=(16, 24), default=24)
-    p.add_argument("--packet-us", type=int, choices=(125, 250, 500, 1000), default=1000)
+    p.add_argument("--packet-us", type=int, choices=(125, 250, 333, 500, 1000), default=1000,
+                   help="333 means 333 1/3 us; 500 is not an AES67 packet time")
     p.add_argument("--port", type=int, default=5004)
     p.add_argument("--unicast", metavar="DEST_IPV4", help="experimental single-flow destination; for --check use same destination as --ip")
     p.add_argument("--dscp", type=int, choices=range(64), default=34, metavar="0..63")
@@ -261,6 +299,10 @@ def arguments(argv=None):
     p.add_argument("--sdp-dir", default=".")
     p.add_argument("--ptp-gm", metavar="XX-XX-XX-XX-XX-XX-XX-XX",
                    help="actual grandmaster identity; requires externally synchronized Linux CLOCK_TAI")
+    p.add_argument("--ptp-master", action="store_true",
+                   help="act as software PTPv2 grandmaster and time the audio from it (Windows and Linux)")
+    p.add_argument("--ptp-priority1", type=int, choices=range(256), default=128, metavar="0..255",
+                   help="with --ptp-master: lower wins the master election")
     p.add_argument("--ptp-domain", type=int, default=0)
     a = p.parse_args(argv)
     try:
@@ -276,10 +318,14 @@ def arguments(argv=None):
             0 <= a.jitter_us <= a.packet_us // 2 and abs(a.drift_ppm) <= 2000 and
             a.sap_interval >= 300 and 0 <= a.ptp_domain <= 127):
         p.error("parameter outside supported range")
-    if a.unicast and (a.channels > a.flow_channels or a.sap or a.ptp_gm):
+    if a.unicast and (a.channels > a.flow_channels or a.sap or a.ptp_gm or a.ptp_master):
         p.error("unicast is a single-flow, free-running lab mode without SAP")
     if a.check and a.unicast and a.unicast != a.ip:
         p.error("unicast checker --ip must match --unicast destination")
+    if a.ptp_master and (a.ptp_gm or a.check):
+        p.error("--ptp-master cannot be combined with --ptp-gm or --check")
+    if a.ptp_master and (a.drift_ppm or a.jitter_us or a.drop):
+        p.error("impairment injection is free-running only")
     if a.ptp_gm:
         if not re.fullmatch(r"(?:[0-9a-fA-F]{2}-){7}[0-9a-fA-F]{2}", a.ptp_gm):
             p.error("invalid PTP grandmaster identity")
@@ -295,7 +341,9 @@ def main():
     for address, start, count in flows:
         size = HEADER.size + frames_per_packet(opt) * count * sample_bytes(opt)
         print(f"{address}:{opt.port} channels {start}–{start + count - 1}; {size} UDP payload bytes")
-    if opt.ptp_gm and not opt.check:
+    if opt.ptp_master:
+        print("Built-in PTPv2 grandmaster: software timestamps, bench use only.", flush=True)
+    elif opt.ptp_gm and not opt.check:
         print("WARNING: external PTP mode assumes CLOCK_TAI is already synchronized. "
               "Verify grandmaster, domain, lock and UTC offset before sending.", flush=True)
     elif not opt.check:

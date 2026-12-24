@@ -57,7 +57,7 @@ OpenStageMix favors openly documented interfaces. It may interoperate with equip
 | 48 kHz L16/L24 multicast audio | Implemented for functional testing, 1–32 channels |
 | Local SDP file generation | Implemented |
 | Sequence and timestamp checking | Implemented in the Python checker |
-| PTP synchronization | Experimental external LinuxPTP/CLOCK_TAI integration; not validated on real hardware |
+| PTP synchronization | Built-in software PTPv2 grandmaster and monitor, tested against LinuxPTP on virtual links; external LinuxPTP/CLOCK_TAI integration; neither validated on real hardware |
 | SAP transmission/discovery | Optional SAP announcements implemented; discovery receiver not implemented |
 | RTCP | Not implemented |
 | AES67 interoperability test | Not performed |
