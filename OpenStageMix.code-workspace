@@ -1,0 +1,6 @@
+{
+    "folders": [
+        { "name": "Simulateur PC", "path": "simulator/src" },
+        { "name": "Dépôt OpenStageMix", "path": "." }
+    ]
+}
