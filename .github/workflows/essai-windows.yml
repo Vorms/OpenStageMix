@@ -1,0 +1,26 @@
+name: Essai Windows temporaire
+on:
+  push:
+    branches: [claude/essai-windows-temp]
+permissions:
+  contents: read
+env:
+  PYTHONIOENCODING: utf-8
+jobs:
+  fenetre:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -q pillow
+      - run: python -m unittest discover -p "test_*.py"
+        working-directory: simulator/src
+      - run: python .github/gui.py simulator/src shots
+      - run: python -c "import base64;print('IMG'+base64.b64encode(open('shots/4-essai.png','rb').read()).decode())"
