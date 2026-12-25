@@ -9,7 +9,7 @@
    winget install Python.Python.3.13
    ```
 
-2. Se placer dans le dossier de son choix, puis récupérer le projet et l'ouvrir :
+2. Se placer dans un dossier dont le chemin n'a ni espace ni accent, par exemple `C:\dev` (nécessaire pour compiler le programme de l'ESP32-S3), puis récupérer le projet et l'ouvrir :
 
    ```powershell
    git clone -b ptpv2-integre https://github.com/Vorms/OpenStageMix.git
@@ -65,6 +65,8 @@ Pour arrêter : cliquer dans le terminal, puis `Ctrl+C`.
 **Commencer par le 2.** Le vérificateur doit afficher des paquets `valid` et `0 timestamp errors`.
 
 ## Envoyer le son à la carte sans l'interface
+
+Le programme de la carte a son propre projet VS Code : voir [son guide](../../firmware/aes67-receiver/LISEZ-MOI.md).
 
 1. Démarrer l'ESP32-S3 et lire son adresse IP dans sa console.
 2. L'écrire dans `.vscode/settings.json` du dossier **Simulateur PC**, à la ligne `openstagemix.ipCarte`.

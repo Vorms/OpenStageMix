@@ -1,0 +1,21 @@
+{
+    "folders": [
+        { "name": "Récepteur ESP32-S3", "path": "firmware/aes67-receiver" }
+    ],
+    "settings": {
+        // Le dépôt git est deux dossiers plus haut : l'ouvrir sans demander.
+        "git.openRepositoryInParentFolders": "always"
+    },
+    "extensions": {
+        // pioarduino IDE : compile et envoie le programme de l'ESP32-S3.
+        // C/C++ : complétion et navigation dans le code.
+        "recommendations": [
+            "pioarduino.pioarduino-ide",
+            "ms-vscode.cpptools"
+        ],
+        // Les deux extensions se gênent : n'en garder qu'une.
+        "unwantedRecommendations": [
+            "platformio.platformio-ide"
+        ]
+    }
+}

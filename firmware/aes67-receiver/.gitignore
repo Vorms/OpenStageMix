@@ -1,0 +1,9 @@
+.pio/
+build/
+managed_components/
+sdkconfig
+sdkconfig.*
+!sdkconfig.defaults
+dependencies.lock
+# Contient le mot de passe Wi-Fi : ne jamais publier.
+src/wifi_secrets.h
