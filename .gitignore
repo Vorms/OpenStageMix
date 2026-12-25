@@ -1,6 +1,7 @@
 build/
 .pio/
 .vscode/
+!simulator/src/.vscode/
 sdkconfig.old
 *.o
 *.elf

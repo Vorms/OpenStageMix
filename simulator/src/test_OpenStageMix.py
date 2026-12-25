@@ -62,6 +62,9 @@ class WireTests(unittest.TestCase):
         self.assertEqual(timestamp_from_tai(1_001_000_000, 123), 48171)
         self.assertEqual(timestamp_from_tai(1_002_000_000, 123), 48219)
 
+    def test_automatic_interface(self):
+        self.assertEqual(arguments(["--channels", "1", "--unicast", "127.0.0.1"]).ip, "127.0.0.1")
+
     def test_packet_times_are_whole_frames(self):
         expected = {125: 6, 250: 12, 333: 16, 500: 24, 1000: 48}
         for us, frames in expected.items():

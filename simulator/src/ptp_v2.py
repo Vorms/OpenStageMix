@@ -50,6 +50,13 @@ class TaiClock:
         return self.anchor + time.perf_counter_ns()
 
 
+def local_ip(target=GROUP):
+    """Local IPv4 address the system would use to reach target. Sends nothing."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect((target, 9))
+        return s.getsockname()[0]
+
+
 def host_identity():
     mac = uuid.getnode().to_bytes(6, "big")
     return mac[:3] + b"\xff\xfe" + mac[3:]
@@ -363,16 +370,19 @@ def run_monitor(ip, domain=0, seconds=0, log=print):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("role", choices=("master", "monitor"))
-    p.add_argument("--ip", required=True, help="local IPv4 interface")
+    p.add_argument("--ip", default="auto", help="local IPv4 interface; auto picks the default route")
     p.add_argument("--domain", type=int, default=0, choices=range(128), metavar="0..127")
     p.add_argument("--priority1", type=int, default=128, choices=range(256), metavar="0..255",
                    help="lower wins the master election")
     p.add_argument("--seconds", type=int, default=0, help="0 = until Ctrl+C")
     a = p.parse_args(argv)
     try:
+        if a.ip == "auto":
+            a.ip = local_ip()
+            print(f"Local interface: {a.ip}", flush=True)
         ipaddress.IPv4Address(a.ip)
-    except ValueError as e:
-        p.error(str(e))
+    except (OSError, ValueError) as e:
+        p.error(f"--ip: {e}")
 
     def log(text):
         print(text, flush=True)

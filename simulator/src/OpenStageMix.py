@@ -27,6 +27,8 @@ HEADER = struct.Struct("!BBHII")
 BASE = 0x4F530001
 SAP_ADDRESS = "239.255.255.255"
 SAP_PORT = 9875
+# Windows sleeps can overrun by a millisecond or more: wait actively for longer there.
+SPIN_NS = 2_000_000 if sys.platform == "win32" else 200_000
 
 
 def flows_for(opt):
@@ -183,8 +185,8 @@ def stream(opt, flows, clock, master):
                     due = start + k * frames * NSEC * 1_000_000 // (RATE * (1_000_000 + opt.drift_ppm))
                     due += rng.randint(0, opt.jitter_us) * 1000
                     left = due - clock()
-                    if left > 250_000:
-                        time.sleep((left - 200_000) / NSEC)
+                    if left > SPIN_NS + 50_000:
+                        time.sleep((left - SPIN_NS) / NSEC)
                     while clock() < due:
                         pass
                     late = clock() - due
@@ -276,7 +278,8 @@ def check(opt, flows):
 
 def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--ip", required=True, help="local IPv4 interface")
+    p.add_argument("--ip", default="auto",
+                   help="local IPv4 interface; auto picks the one that reaches the destination")
     p.add_argument("--channels", type=int, choices=range(1, 33), default=16, metavar="1..32")
     p.add_argument("--flow-channels", type=int, choices=range(1, 9), default=8, metavar="1..8")
     p.add_argument("--bits", type=int, choices=(16, 24), default=24)
@@ -306,13 +309,18 @@ def arguments(argv=None):
     p.add_argument("--ptp-domain", type=int, default=0)
     a = p.parse_args(argv)
     try:
+        if a.unicast:
+            ipaddress.IPv4Address(a.unicast)
+        if a.ip == "auto":
+            a.ip = ptp_v2.local_ip(a.unicast or ptp_v2.GROUP)
+            print(f"Local interface: {a.ip}", flush=True)
         for value in (a.ip, a.unicast):
             if value:
                 ip = ipaddress.IPv4Address(value)
                 if ip.is_multicast or ip.is_unspecified or int(ip) == 0xffffffff:
                     raise ValueError("expected a local or unicast IPv4 address")
-    except ValueError as e:
-        p.error(str(e))
+    except (OSError, ValueError) as e:
+        p.error(f"IP address: {e}")
     if not (0 <= a.solo <= a.channels and -90 <= a.db <= -12 and
             0 < a.port <= 65535 and a.seconds >= 0 and (a.drop == 0 or a.drop >= 2) and
             0 <= a.jitter_us <= a.packet_us // 2 and abs(a.drift_ppm) <= 2000 and

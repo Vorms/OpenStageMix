@@ -1,0 +1,136 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "1. Envoyer le son à l'ESP32-S3",
+            "type": "debugpy",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "program": "${workspaceFolder}/OpenStageMix.py",
+            "args": [
+                "--unicast",
+                "${config:openstagemix.ipCarte}",
+                "--channels",
+                "2",
+                "--bits",
+                "16",
+                "--packet-us",
+                "1000",
+                "--sdp-dir",
+                "sdp"
+            ]
+        },
+        {
+            "name": "3. Envoyer en multicast",
+            "type": "debugpy",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "program": "${workspaceFolder}/OpenStageMix.py",
+            "args": [
+                "--channels",
+                "2",
+                "--bits",
+                "16",
+                "--packet-us",
+                "1000",
+                "--sap",
+                "--sdp-dir",
+                "sdp"
+            ]
+        },
+        {
+            "name": "4. Audio + maître PTPv2",
+            "type": "debugpy",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "program": "${workspaceFolder}/OpenStageMix.py",
+            "args": [
+                "--channels",
+                "2",
+                "--bits",
+                "16",
+                "--packet-us",
+                "1000",
+                "--ptp-master",
+                "--sap",
+                "--sdp-dir",
+                "sdp"
+            ],
+            "subProcess": false
+        },
+        {
+            "name": "5. Moniteur PTPv2",
+            "type": "debugpy",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "program": "${workspaceFolder}/ptp_v2.py",
+            "args": [
+                "monitor"
+            ]
+        },
+        {
+            "name": "Vérificateur (ce PC)",
+            "type": "debugpy",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "program": "${workspaceFolder}/OpenStageMix.py",
+            "args": [
+                "--ip",
+                "127.0.0.1",
+                "--unicast",
+                "127.0.0.1",
+                "--channels",
+                "2",
+                "--bits",
+                "16",
+                "--packet-us",
+                "1000",
+                "--check",
+                "--seconds",
+                "15"
+            ],
+            "presentation": {
+                "hidden": true
+            }
+        },
+        {
+            "name": "Émetteur (ce PC)",
+            "type": "debugpy",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "program": "${workspaceFolder}/OpenStageMix.py",
+            "args": [
+                "--unicast",
+                "127.0.0.1",
+                "--channels",
+                "2",
+                "--bits",
+                "16",
+                "--packet-us",
+                "1000",
+                "--seconds",
+                "10",
+                "--sdp-dir",
+                "sdp"
+            ],
+            "presentation": {
+                "hidden": true
+            }
+        }
+    ],
+    "compounds": [
+        {
+            "name": "2. Essai sans carte (10 s)",
+            "configurations": [
+                "Vérificateur (ce PC)",
+                "Émetteur (ce PC)"
+            ]
+        }
+    ]
+}

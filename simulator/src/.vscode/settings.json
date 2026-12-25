@@ -1,0 +1,8 @@
+{
+    // Adresse IP de l'ESP32-S3, affichée dans sa console au démarrage.
+    "openstagemix.ipCarte": "ADRESSE_DE_LA_CARTE",
+
+    "python.testing.unittestEnabled": true,
+    "python.testing.pytestEnabled": false,
+    "python.testing.unittestArgs": ["-v", "-s", ".", "-p", "test_*.py"]
+}

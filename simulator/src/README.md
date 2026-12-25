@@ -17,6 +17,8 @@ python3 OpenStageMix.py --ip 127.0.0.1 --channels 2 --bits 16 --seconds 5
 
 Use a real local IPv4 address (not the remote address) for a network bench. Join the multicast groups on the receiver with IGMP; listen on UDP 5004. Keep headphone volume at minimum before playback. Do not run this on an uncontrolled production network.
 
+To use VS Code, open `OpenStageMix.code-workspace` at the repository root and follow [LISEZ-MOI.md](LISEZ-MOI.md) (French).
+
 ## Configuration matrix
 
 | Target / test | Suggested arguments | Audio payload rate |
@@ -32,7 +34,7 @@ These are test scenarios, not validated board throughput. Test wired first, then
 
 | Argument | Default | Purpose |
 |---|---|---|
-| --ip | required | Local IPv4 interface |
+| --ip | auto | Local IPv4 interface; auto picks the one that reaches the destination |
 | --channels | 16 | 1–32 independent source channels |
 | --flow-channels | 8 | Max channels per multicast flow (1–8) |
 | --bits | 24 | L16 or L24 |
@@ -84,7 +86,7 @@ python3 ptp_v2.py master --ip 192.168.1.20 --priority1 100     # PTP only, no au
 
 The monitor prints the change in offset since the first measurement, the path delay and the rate difference. Timestamps are taken in user space, so expect tens to hundreds of microseconds of error, not the sub-microsecond accuracy of hardware timestamping. Peer delay, management messages, unicast negotiation and slaving the audio clock to an external master are not implemented.
 
-Tested on Linux virtual links against LinuxPTP 4.0, in both directions: `ptp4l` selected this grandmaster and reported offsets of roughly −20 to −40 µs, and the monitor measured a `ptp4l` grandmaster. Windows and real hardware have not been tested.
+Tested on Linux virtual links against LinuxPTP 4.0, in both directions: `ptp4l` selected this grandmaster and reported offsets of roughly −20 to −40 µs, and the monitor measured a `ptp4l` grandmaster. On Windows (GitHub runners, Python 3.11 and 3.13), the master, the monitor and the audio stream ran together on one machine. A real network and real PTP hardware have not been tested.
 
 ## External PTP mode (Linux only)
 
@@ -108,7 +110,7 @@ Sources: [RFC 3550 RTP](https://www.rfc-editor.org/rfc/rfc3550.html), [RFC 3190 
 python3 -m unittest -v test_OpenStageMix test_ptp_v2
 ```
 
-Fifteen unit tests cover PTPv2 messages, master election and offset measurement, plus group sizes, both PCM widths, all packet times, signed/interleaved audio, RTP byte order/wrap, SDP/SAP and synthetic PTP clock conversion. Local Linux multicast tests: 2-channel L16, 1 ms (1962/2000 sent/received, 38 slots skipped by scheduling); 16-channel L24, two flows, 1 ms with injected 1% loss (1977/2000 received per flow, 20 intentional drops and 3 scheduling skips). Both recorded zero timestamp or packet-format errors. These measurements reflect a shared software execution environment, not hardware performance.
+Sixteen unit tests cover PTPv2 messages, master election and offset measurement, plus group sizes, both PCM widths, all packet times, signed/interleaved audio, RTP byte order/wrap, SDP/SAP and synthetic PTP clock conversion. Local Linux multicast tests: 2-channel L16, 1 ms (1962/2000 sent/received, 38 slots skipped by scheduling); 16-channel L24, two flows, 1 ms with injected 1% loss (1977/2000 received per flow, 20 intentional drops and 3 scheduling skips). Both recorded zero timestamp or packet-format errors. These measurements reflect a shared software execution environment, not hardware performance.
 
 ## Guide en français
 
