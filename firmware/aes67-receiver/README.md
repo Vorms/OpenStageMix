@@ -8,6 +8,8 @@ But : vérifier qu'un ESP32-S3 reçoit et décode correctement le son du simulat
 
 ## Essai
 
+Avec VS Code, suivre plutôt [LISEZ-MOI.md](LISEZ-MOI.md). En ligne de commande :
+
 1. Copier `src/wifi_secrets.example.h` sous le nom `src/wifi_secrets.h`, puis y mettre le nom et le mot de passe du Wi-Fi. Le S3 ne voit que le 2,4 GHz. Ce fichier est ignoré par git.
 2. Brancher la carte, puis compiler, envoyer et ouvrir la console (adapter le port COM) :
 
@@ -20,10 +22,10 @@ But : vérifier qu'un ESP32-S3 reçoit et décode correctement le son du simulat
 
    ```powershell
    cd simulator\src
-   py -3 OpenStageMix.py --ip 192.168.1.20 --channels 2 --bits 16 --packet-us 1000 --port 5004 --unicast 192.168.1.42
+   py -3 OpenStageMix.py --channels 2 --bits 16 --packet-us 1000 --port 5004 --unicast 192.168.1.42
    ```
 
-   `--ip` est l'adresse du PC, `--unicast` celle de la carte.
+   `--unicast` est l'adresse de la carte. Celle du PC est trouvée toute seule.
 
 Commencer en **unicast** (un seul destinataire). En Wi-Fi, le routeur confirme chaque paquet unicast et le renvoie s'il se perd. Le multicast n'est jamais confirmé et part souvent à bas débit. Pour l'essayer ensuite, retirer `--unicast` : la carte écoute déjà le groupe `239.69.0.1`.
 

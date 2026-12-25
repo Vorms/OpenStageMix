@@ -47,8 +47,9 @@ void printInstructions(const char* ipAddress) {
     std::printf("\nRecepteur pret : %s, port %d\n", ipAddress, RTP_PORT);
     std::printf("Format attendu : L%d, %d canaux, %d trames par paquet, reserve %d ms\n",
                 STREAM_BITS_PER_SAMPLE, STREAM_CHANNELS, STREAM_FRAMES_PER_PACKET, JITTER_RESERVE_MS);
-    std::printf("Sur le PC, dans simulator/src :\n"
-                "  py -3 OpenStageMix.py --ip <IP DU PC> --channels %d --bits %d --packet-us %d "
+    std::printf("VS Code   : mettre %s dans openstagemix.ipCarte, puis lancer le simulateur.\n", ipAddress);
+    std::printf("PowerShell, dans simulator\\src :\n"
+                "  py -3 OpenStageMix.py --channels %d --bits %d --packet-us %d "
                 "--port %d --unicast %s\n\n",
                 STREAM_CHANNELS, STREAM_BITS_PER_SAMPLE,
                 STREAM_FRAMES_PER_PACKET * 1000 / (STREAM_SAMPLE_RATE_HZ / 1000), RTP_PORT, ipAddress);

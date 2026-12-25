@@ -9,7 +9,7 @@
    winget install Python.Python.3.13
    ```
 
-2. Se placer dans le dossier de son choix, puis récupérer le projet et l'ouvrir :
+2. Se placer dans un dossier dont le chemin n'a ni espace ni accent, par exemple `C:\dev` (nécessaire pour compiler le programme de l'ESP32-S3), puis récupérer le projet et l'ouvrir :
 
    ```powershell
    git clone -b ptpv2-integre https://github.com/Vorms/OpenStageMix.git
@@ -18,7 +18,7 @@
 
    Si `code` n'est pas reconnu : dans VS Code, **Fichier > Ouvrir l'espace de travail à partir du fichier**.
 
-3. Accepter les extensions recommandées (Python et Python Debugger).
+3. Accepter les extensions recommandées (Python et Python Debugger, et celles de l'[ESP32-S3](../../firmware/aes67-receiver/LISEZ-MOI.md)).
 4. Si VS Code ne trouve pas Python : `Ctrl+Maj+P`, **Python: Select Interpreter**.
 
 Aucun paquet Python n'est à installer.
