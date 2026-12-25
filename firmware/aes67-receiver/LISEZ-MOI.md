@@ -1,6 +1,6 @@
 # Récepteur ESP32-S3 dans VS Code
 
-Le récepteur et le simulateur sont dans le même espace de travail : `OpenStageMix.code-workspace`, à la racine du dépôt.
+Le récepteur a son propre projet VS Code, `Recepteur-ESP32-S3.code-workspace`. Le simulateur a le sien, `OpenStageMix.code-workspace`. Les deux fichiers sont à la racine du même dépôt git : ouvrir chacun dans sa fenêtre.
 
 ## Installation (une seule fois)
 
@@ -10,14 +10,14 @@ Le récepteur et le simulateur sont dans le même espace de travail : `OpenStage
    mkdir C:\dev
    cd C:\dev
    git clone -b ptpv2-integre https://github.com/Vorms/OpenStageMix.git
-   code OpenStageMix\OpenStageMix.code-workspace
+   code OpenStageMix\Recepteur-ESP32-S3.code-workspace
    ```
 
-   Projet déjà récupéré : **Contrôle de code source** (`Ctrl+Maj+G`), menu `...`, **Tirer (Pull)**.
+   Projet déjà récupéré : dans **Contrôle de code source** (`Ctrl+Maj+G`), menu `...`, **Tirer (Pull)**, puis ouvrir ce fichier avec **Fichier > Ouvrir l'espace de travail à partir du fichier**. Si VS Code propose d'ouvrir le dépôt git du dossier parent, accepter.
 
 2. Accepter les extensions recommandées. **pioarduino IDE** est une variante de PlatformIO tenue à jour pour les ESP32. Si **PlatformIO IDE** est déjà installée, la désactiver : les deux se gênent.
 3. Attendre la fin de l'installation de pioarduino, puis recharger VS Code s'il le demande.
-4. Dans le dossier **Récepteur ESP32-S3**, copier `src/wifi_secrets.example.h` sous le nom `src/wifi_secrets.h`. Y mettre le nom et le mot de passe du Wi-Fi 2,4 GHz. Git ignore ce fichier.
+4. Copier `src/wifi_secrets.example.h` sous le nom `src/wifi_secrets.h`. Y mettre le nom et le mot de passe du Wi-Fi 2,4 GHz. Git ignore ce fichier.
 
 ## Compiler, envoyer, lire la console
 
@@ -35,9 +35,9 @@ La première compilation télécharge les outils Espressif et dure plusieurs min
 ## Écouter le simulateur
 
 1. La console de la carte affiche son adresse IP.
-2. L'écrire dans `.vscode/settings.json` du dossier **Simulateur PC**, à la ligne `openstagemix.ipCarte`.
+2. Dans la fenêtre du simulateur, l'écrire dans `.vscode/settings.json` du dossier **Simulateur PC**, à la ligne `openstagemix.ipCarte`.
 3. Dans **Exécuter et déboguer** (`Ctrl+Maj+D`), choisir **1. Envoyer le son à l'ESP32-S3**, puis `Ctrl+F5`.
-4. Revenir à la console de la carte et lire les mesures, expliquées dans [README.md](README.md).
+4. Revenir à la fenêtre du récepteur, à la console de la carte et lire les mesures, expliquées dans [README.md](README.md).
 
 ## En cas de problème
 

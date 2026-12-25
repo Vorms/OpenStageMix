@@ -18,7 +18,7 @@
 
    Si `code` n'est pas reconnu : dans VS Code, **Fichier > Ouvrir l'espace de travail à partir du fichier**.
 
-3. Accepter les extensions recommandées (Python et Python Debugger, et celles de l'[ESP32-S3](../../firmware/aes67-receiver/LISEZ-MOI.md)).
+3. Accepter les extensions recommandées (Python et Python Debugger).
 4. Si VS Code ne trouve pas Python : `Ctrl+Maj+P`, **Python: Select Interpreter**.
 
 Aucun paquet Python n'est à installer.
@@ -55,6 +55,8 @@ Pour arrêter : cliquer dans le terminal, puis `Ctrl+C`.
 **Commencer par le 2.** Le vérificateur doit afficher des paquets `valid` et `0 timestamp errors`.
 
 ## Envoyer le son à la carte
+
+Le programme de la carte a son propre projet VS Code : voir [son guide](../../firmware/aes67-receiver/LISEZ-MOI.md).
 
 1. Démarrer l'ESP32-S3 et lire son adresse IP dans sa console.
 2. L'écrire dans `.vscode/settings.json` du dossier **Simulateur PC**, à la ligne `openstagemix.ipCarte`.
