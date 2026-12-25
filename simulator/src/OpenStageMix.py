@@ -9,12 +9,14 @@ import argparse
 import ipaddress
 import math
 import multiprocessing
+import os
 import random
 import re
 import secrets
 import socket
 import struct
 import sys
+import threading
 import time
 import zlib
 from pathlib import Path
@@ -117,7 +119,23 @@ def make_clock(opt):
     return time.perf_counter_ns
 
 
-def start_ptp_master(opt, clock):
+def stop_when_stdin_closes():
+    """Return an event set when the supervising program closes our standard input."""
+    stop = threading.Event()
+
+    def watch():
+        try:
+            while os.read(0, 1024):
+                pass
+        except OSError:
+            pass
+        stop.set()
+
+    threading.Thread(target=watch, daemon=True).start()
+    return stop
+
+
+def start_ptp_master(opt, clock, stop):
     """Run the grandmaster in its own process, on the clock that times the audio."""
     identity = ptp_v2.host_identity()
     ready = multiprocessing.Event()
@@ -125,25 +143,26 @@ def start_ptp_master(opt, clock):
         target=ptp_v2.master_process, daemon=True,
         args=(opt.ip, clock.anchor, identity, opt.ptp_domain, opt.ptp_priority1, ready))
     process.start()
-    while not ready.wait(.1):
+    while not ready.wait(.1) and not stop.is_set():
         if not process.is_alive():
             raise ValueError("the built-in PTP master could not start")
     opt.ptp_gm = ptp_v2.identity_text(identity)
     return process
 
 
-def send(opt, flows):
+def send(opt, flows, stop):
     clock = make_clock(opt)
-    master = start_ptp_master(opt, clock) if opt.ptp_master else None
+    master = start_ptp_master(opt, clock, stop) if opt.ptp_master else None
     try:
-        stream(opt, flows, clock, master)
+        if not stop.is_set():
+            stream(opt, flows, clock, master, stop)
     finally:
         if master:
             master.terminate()
             master.join()
 
 
-def stream(opt, flows, clock, master):
+def stream(opt, flows, clock, master, stop):
     frames = frames_per_packet(opt)
     period = frames * NSEC // RATE
     offset = secrets.randbits(32)
@@ -177,11 +196,11 @@ def stream(opt, flows, clock, master):
             start = first * frames * NSEC // RATE
             ts0 = first * frames + offset if opt.ptp_gm else offset
             total = opt.seconds * RATE // frames
-            next_master_check = time.monotonic() + 1
+            next_master_check = next_status = time.monotonic() + 1
             k = sent = skipped = dropped = 0
             print("Streaming; Ctrl+C to stop.", flush=True)
             try:
-                while not total or k < total:
+                while (not total or k < total) and not stop.is_set():
                     due = start + k * frames * NSEC * 1_000_000 // (RATE * (1_000_000 + opt.drift_ppm))
                     due += rng.randint(0, opt.jitter_us) * 1000
                     left = due - clock()
@@ -207,6 +226,9 @@ def stream(opt, flows, clock, master):
                             s.sendto(packet, dest)
                             sent += 1
                     k += 1
+                    if opt.supervised and time.monotonic() >= next_status:
+                        print(f"status: {sent} sent, {skipped} skipped", flush=True)
+                        next_status += 1
                     if master and time.monotonic() >= next_master_check:
                         if not master.is_alive():
                             raise ValueError("PTP master lost; stream stopped")
@@ -219,7 +241,7 @@ def stream(opt, flows, clock, master):
                       f"{dropped} intentionally dropped slots.", flush=True)
 
 
-def check(opt, flows):
+def check(opt, flows, stop):
     frames = frames_per_packet(opt)
     width = sample_bytes(opt)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -265,7 +287,7 @@ def check(opt, flows):
                         st[0] += 1
                         last[j] = (seq, ts, arrival)
             now = time.monotonic()
-            end = opt.seconds and now - begin >= opt.seconds
+            end = stop.is_set() or opt.seconds and now - begin >= opt.seconds
             if now >= report or end:
                 for j, (count, gaps, bad, err, jitter) in enumerate(stats):
                     print(f"Flow {j + 1}: {count} valid, {gaps} missing, "
@@ -307,6 +329,8 @@ def arguments(argv=None):
     p.add_argument("--ptp-priority1", type=int, choices=range(256), default=128, metavar="0..255",
                    help="with --ptp-master: lower wins the master election")
     p.add_argument("--ptp-domain", type=int, default=0)
+    p.add_argument("--supervised", action="store_true",
+                   help="for a controlling program: print a status every second, stop when standard input closes")
     a = p.parse_args(argv)
     try:
         if a.unicast:
@@ -356,7 +380,8 @@ def main():
               "Verify grandmaster, domain, lock and UTC offset before sending.", flush=True)
     elif not opt.check:
         print("Free-running lab mode: not a synchronized AES67 source.", flush=True)
-    (check if opt.check else send)(opt, flows)
+    stop = stop_when_stdin_closes() if opt.supervised else threading.Event()
+    (check if opt.check else send)(opt, flows, stop)
 
 
 if __name__ == "__main__":

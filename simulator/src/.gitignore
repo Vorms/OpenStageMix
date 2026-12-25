@@ -1,3 +1,4 @@
 /sdp/
 *.sdp
 __pycache__/
+/interface_config.json

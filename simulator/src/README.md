@@ -1,6 +1,6 @@
 # OpenStageMix V2 — configurable RTP/L16/L24 and experimental AES67 source
 
-[Python source](OpenStageMix.py) · [Wire-format tests](test_OpenStageMix.py) · [PTPv2 source](ptp_v2.py) · [PTPv2 tests](test_ptp_v2.py) · [Guide en français](#guide-en-français)
+[Python source](OpenStageMix.py) · [Wire-format tests](test_OpenStageMix.py) · [Tkinter window](interface.py) · [PTPv2 source](ptp_v2.py) · [PTPv2 tests](test_ptp_v2.py) · [Guide en français](#guide-en-français)
 
 V2 (2026-12-15) extends the original free-running RTP test generator. It supports 1–32 channels, 1–8 per flow, 16/24-bit signed PCM in network byte order, 48 kHz, 125/250/333⅓/500/1000 µs packets, optional SAP, editable DSCP and SDP clock descriptions. Both Linux and Windows can run the functional bench without additional Python packages. A built-in software PTPv2 grandmaster works without any external service; following an external grandmaster still requires Linux, a PTP service and verified CLOCK_TAI synchronization. This is not a complete or certified AES67 implementation.
 
@@ -18,6 +18,8 @@ python3 OpenStageMix.py --ip 127.0.0.1 --channels 2 --bits 16 --seconds 5
 Use a real local IPv4 address (not the remote address) for a network bench. Join the multicast groups on the receiver with IGMP; listen on UDP 5004. Keep headphone volume at minimum before playback. Do not run this on an uncontrolled production network.
 
 To use VS Code, open `OpenStageMix.code-workspace` at the repository root and follow [LISEZ-MOI.md](LISEZ-MOI.md) (French).
+
+`python3 interface.py` opens a small window (in French) that runs the simulator in a separate process.
 
 ## Configuration matrix
 
@@ -57,6 +59,7 @@ These are test scenarios, not validated board throughput. Test wired first, then
 | --ptp-priority1 | 128 | With --ptp-master: lower wins the master election |
 | --ptp-gm | off | Actual PTP grandmaster clock identity, e.g. 00-11-22-FF-FE-33-44-55 (example only) |
 | --ptp-domain | 0 | Clock domain |
+| --supervised | off | For a controlling program: status every second, stop when standard input closes |
 | --check | off | Receive-only checker for this generator |
 
 Use matching channel, flow, sample size and packet parameters on the checker. It checks fixed generator SSRCs, lengths, header, sequence gaps and timestamp continuity, and reports an RFC 3550-style interarrival jitter estimate (software timestamps). It is not a generic AES67 receiver, does not play audio or measure the jitter buffer, clock lock, or physical latency. Restart between tests. The sender skips overdue slots instead of deliberately catching up in bursts.
@@ -107,10 +110,10 @@ Sources: [RFC 3550 RTP](https://www.rfc-editor.org/rfc/rfc3550.html), [RFC 3190 
 ## Tests
 
 ```sh
-python3 -m unittest -v test_OpenStageMix test_ptp_v2
+python3 -m unittest -v test_OpenStageMix test_ptp_v2 test_session
 ```
 
-Sixteen unit tests cover PTPv2 messages, master election and offset measurement, plus group sizes, both PCM widths, all packet times, signed/interleaved audio, RTP byte order/wrap, SDP/SAP and synthetic PTP clock conversion. Local Linux multicast tests: 2-channel L16, 1 ms (1962/2000 sent/received, 38 slots skipped by scheduling); 16-channel L24, two flows, 1 ms with injected 1% loss (1977/2000 received per flow, 20 intentional drops and 3 scheduling skips). Both recorded zero timestamp or packet-format errors. These measurements reflect a shared software execution environment, not hardware performance.
+Twenty tests cover the window's simulator control (including a short loopback run), PTPv2 messages, master election and offset measurement, plus group sizes, both PCM widths, all packet times, signed/interleaved audio, RTP byte order/wrap, SDP/SAP and synthetic PTP clock conversion. Local Linux multicast tests: 2-channel L16, 1 ms (1962/2000 sent/received, 38 slots skipped by scheduling); 16-channel L24, two flows, 1 ms with injected 1% loss (1977/2000 received per flow, 20 intentional drops and 3 scheduling skips). Both recorded zero timestamp or packet-format errors. These measurements reflect a shared software execution environment, not hardware performance.
 
 ## Guide en français
 
