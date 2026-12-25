@@ -43,6 +43,7 @@ La première compilation télécharge les outils Espressif et dure plusieurs min
 
 - **`Copier src/wifi_secrets.example.h...`** à la compilation : l'étape 4 de l'installation manque.
 - **`Detected a whitespace character in project paths`** : le dossier du projet contient un espace.
+- **`Flash memory size mismatch`** : simple avertissement. Le programme se limite à 2 Mo de mémoire flash, ce qui convient à toutes les cartes S3.
 - **Port introuvable :** essayer un autre câble USB (certains ne font que charger) ou l'autre prise USB de la carte. Pour imposer le port, ajouter `upload_port = COM5` et `monitor_port = COM5` dans `platformio.ini`.
 - **L'envoi échoue sur `Connecting...`** : garder **BOOT** appuyé, appuyer brièvement sur **RESET**, relâcher **BOOT**, puis relancer l'envoi. Appuyer sur **RESET** à la fin.
 - **`Deconnecte (raison ...)` en boucle :** vérifier le nom, le mot de passe et que le réseau est en 2,4 GHz.
