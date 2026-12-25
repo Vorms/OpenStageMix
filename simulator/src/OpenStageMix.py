@@ -123,10 +123,22 @@ def stop_when_stdin_closes():
     """Return an event set when the supervising program closes our standard input."""
     stop = threading.Event()
 
-    def watch():
-        try:
+    def wait_for_close():
+        if sys.platform != "win32":
             while os.read(0, 1024):
                 pass
+            return
+        # A blocking read here would freeze the start of the PTP process, which
+        # inspects the same input. Peeking fails once the pipe is closed.
+        import ctypes
+        import msvcrt
+        pipe = ctypes.c_void_p(msvcrt.get_osfhandle(0))
+        while ctypes.windll.kernel32.PeekNamedPipe(pipe, None, 0, None, None, None):
+            time.sleep(.1)
+
+    def watch():
+        try:
+            wait_for_close()
         except OSError:
             pass
         stop.set()

@@ -23,4 +23,5 @@ jobs:
       - run: python -m unittest discover -p "test_*.py"
         working-directory: simulator/src
       - run: python .github/gui.py simulator/src shots
-      - run: python -c "import base64;print('IMG'+base64.b64encode(open('shots/4-essai.png','rb').read()).decode())"
+      - if: always()
+        run: python -c "import base64;print('IMG'+base64.b64encode(open('shots/4-essai.png','rb').read()).decode())"
