@@ -37,7 +37,16 @@ git config --global user.name "Ton nom"
 git config --global user.email "ton adresse GitHub"
 ```
 
-## Lancer
+## Interface graphique
+
+Le plus simple : choisir le lancement **0. Interface graphique** (`Ctrl+Maj+D`), puis `Ctrl+F5`. Sans VS Code, dans le dossier `simulator\src` : `py -3 interface.py`.
+
+1. Commencer par **Essai sans carte**, puis **Démarrer** : `Paquets manquants` et `erreurs` doivent rester à 0, ou presque.
+2. Choisir ensuite **Envoyer à la carte ESP32-S3** et écrire l'adresse IP affichée par la carte.
+
+La fenêtre retient les réglages. L'envoi tourne dans un processus séparé, donc la fenêtre ne perturbe pas le rythme du son. Les autres lancements utilisent la ligne de commande et restent disponibles.
+
+## Lancer en ligne de commande
 
 Ouvrir **Exécuter et déboguer** (`Ctrl+Maj+D`), choisir un lancement dans la liste, puis faire `Ctrl+F5`.
 Pour arrêter : cliquer dans le terminal, puis `Ctrl+C`.
@@ -46,6 +55,7 @@ Pour arrêter : cliquer dans le terminal, puis `Ctrl+C`.
 
 | Lancement | Utilité |
 |---|---|
+| **0. Interface graphique** | La fenêtre décrite plus haut |
 | **1. Envoyer le son à l'ESP32-S3** | Son vers la carte : 2 canaux, 16 bits, paquets de 1 ms |
 | **2. Essai sans carte (10 s)** | Le PC s'envoie le son et vérifie les paquets |
 | **3. Envoyer en multicast** | Son vers tout le réseau, groupe 239.69.0.1 |
@@ -54,7 +64,7 @@ Pour arrêter : cliquer dans le terminal, puis `Ctrl+C`.
 
 **Commencer par le 2.** Le vérificateur doit afficher des paquets `valid` et `0 timestamp errors`.
 
-## Envoyer le son à la carte
+## Envoyer le son à la carte sans l'interface
 
 Le programme de la carte a son propre projet VS Code : voir [son guide](../../firmware/aes67-receiver/LISEZ-MOI.md).
 

@@ -2,6 +2,15 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "0. Interface graphique",
+            "type": "debugpy",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "program": "${workspaceFolder}/interface.py",
+            "subProcess": false
+        },
+        {
             "name": "1. Envoyer le son à l'ESP32-S3",
             "type": "debugpy",
             "request": "launch",
