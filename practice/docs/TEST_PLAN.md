@@ -173,3 +173,14 @@ separately. A steady synthetic tone is not evidence of music quality.
 - The acceptance criterion remains zero underruns, six completed blocks,
   29.30 MiB logical peak reservation and no unexpected glitches. Do not
   alter transport or buffer capacity based on a single log.
+
+## Practice version identification
+
+- Both player pages show the same valid Practice version as package.json;
+  the label is populated by the loaded UI module, before starting audio.
+- Clear the diagnostic log, then start a valid run. Check that the version
+  label appears in the new log. The reference mock-DOM test and the dedicated
+  block-browser test check this behavior.
+- Refresh after pulling a new revision and verify the visible version on
+  PC and tablet. The label identifies the UI version, not proof that every
+  cached module is current. No changes to source scheduling or buffer limits.

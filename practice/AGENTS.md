@@ -19,3 +19,9 @@ TypeScript migration, dependencies or refactoring without maintainer approval.
   exact failure and device/browser before diagnosing.
 - Record test evidence in STATUS.md, including the Git SHA and environment;
   do not publish private host addresses or licensed content.
+
+- For each published Practice implementation revision, update the version
+  in src/version.js and package.json together (increment patch by default);
+  keep it visible on both player pages and in new diagnostic runs. Verify
+  the version test and document the commit. Documentation-only changes do
+  not require a version increment.

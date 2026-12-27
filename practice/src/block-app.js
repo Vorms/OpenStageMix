@@ -1,7 +1,9 @@
 import {BlockEngine} from './block-engine.js';
 import {loadWavBlock} from './block-loader.js';
 import {DiagnosticLog} from './diagnostics.js';
+import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
+$('practice-version').textContent = PRACTICE_VERSION_LABEL;
 const log = new DiagnosticLog(text => {
   const panel = $('log');
   panel.textContent = text;
@@ -43,6 +45,7 @@ function buildControls() {
 $('start').onclick = async () => {
   try {
     if (engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
+    log.write(`${PRACTICE_VERSION_LABEL}; block playback requested.`);
     engine?.dispose();
     context ??= new AudioContext({sampleRate:48000});
     engine = new BlockEngine(context,{totalBlocks:Number($('duration').value),

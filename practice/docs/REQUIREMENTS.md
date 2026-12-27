@@ -18,9 +18,9 @@ synchronization. Track audio must be aligned at source.
 
 | Item | Target | Status |
 |---|---|---|
-| Block playback | 16 mono tracks, five-second blocks, 5 minutes | Simulated schedule and fixture generation tested; actual browser pending |
+| Block playback | 16 mono tracks, five-second blocks, 5 minutes | Short browser test passed in CI; PC/Nemone completion reported; 5-minute acceptance pending |
 | Application PCM reservation | At most two blocks / 29.30 MiB at 48 kHz | Mock-node verified, actual device pending |
-| Boundary continuity | Common clock; no audible gaps or underruns | Schedule verified in mock; real output pending |
+| Boundary continuity | Common clock; no audible gaps or underruns | Mock schedule and short completion reported; repeated physical continuity acceptance pending |
 | Failure | Stop and report missing or late block | Unit tests; browser/device pending |
 | Controls | Same independent level/mute/solo law | Unit tests; physical test pending |
 

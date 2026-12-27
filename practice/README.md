@@ -288,3 +288,17 @@ device/browser and audible result. The panel keeps the latest 400 lines;
 capture the log promptly after each run. Do not regenerate or replace the
 music fixture unintentionally. Compare per-block fetch/decode sums and
 deadline lead before proposing changes to buffering or transport.
+
+## Practice version
+
+The prototype displays `Practice v0.0.2` below the heading on both the
+reference player and the block playback page. The same label is included
+in the diagnostic log at the start of a load or playback request, including
+after clearing the log. Report that label with the Git commit and fixture.
+The version is declared in `src/version.js` and mirrored in
+`package.json`; the unit test verifies they match. Increment the patch
+number for each subsequent published Practice implementation revision
+unless the maintainer approves a different version level. Documentation-only
+updates need not change the displayed version. Refresh the browser after
+pulling a new revision; a version label is not proof of complete cache
+consistency or production readiness.

@@ -1,7 +1,9 @@
 import {PracticeEngine, MAX_TRACKS} from './engine.js';
 import {loadDemoFiles, loadTestFiles} from './demo.js';
 import {DiagnosticLog, PlaybackMonitor, firstSecondLevels} from './diagnostics.js';
+import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
+$('practice-version').textContent = PRACTICE_VERSION_LABEL;
 let context, engine, playRequest = 0;
 const diagnostics = new DiagnosticLog(text => {
   const panel = $('diagnostic-log');
@@ -17,7 +19,7 @@ const renderPlayback = state => {
 };
 const monitor = new PlaybackMonitor(log, renderPlayback);
 $('clear-log').onclick = () => diagnostics.clear();
-log('Practice diagnostic session ready.');
+log(`${PRACTICE_VERSION_LABEL}; diagnostic session ready.`);
 const loadControls = ['files', 'demo', 'test8', 'test16'];
 function setLoading(loading) {
   for (const id of loadControls) $(id).disabled = loading;
@@ -25,7 +27,7 @@ function setLoading(loading) {
 async function loadTracks(getFiles, label) {
   playRequest++;
   monitor.stop();
-  log('Load requested: ' + label);
+  log(`${PRACTICE_VERSION_LABEL}; Load requested: ${label}`);
   $('start').disabled = $('stop').disabled = true;
   setLoading(true);
   const loadStart = performance.now();
@@ -91,7 +93,7 @@ $('start').onclick = async () => {
   monitor.stop();
   $('start').disabled = true;
   renderPlayback('waiting');
-  log(`Play requested; AudioContext=${context.state}, clock=${context.currentTime.toFixed(3)} s`);
+  log(`${PRACTICE_VERSION_LABEL}; Play requested; AudioContext=${context.state}, clock=${context.currentTime.toFixed(3)} s`);
   try {
     await context.resume();
     if (request !== playRequest) return;

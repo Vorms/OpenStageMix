@@ -347,3 +347,35 @@ Next: pull the diagnostic commit locally and run the same 30-second fixture
 three times each on Windows and Nemone, retaining the diagnostic logs.
 Compare fetch/body and decode proportions, deadline lead and the in-flight
 phase on failure; review before any buffer or network-policy change.
+
+## 2026-12-27 — successful PC and Nemone retest; Practice version
+
+The maintainer reports that the latest test was conclusive on both Windows
+PC and Nemone Android tablet and the final log indicated all blocks ended.
+This is a user-reported natural completion following the diagnostic
+revision `9a950114c5ef8de8e62835ea73419c7c8a5d4be5`; the requested test
+was 30 seconds, but complete logs, exact checkout, fixture type, underrun
+counter, device/browser versions, repetitions, CPU and process memory
+were not supplied. Do not infer five- or ten-minute endurance acceptance
+or a resolved cause of the earlier intermittent underruns.
+
+CI for the diagnostic revision:
+[run 52181635505](https://github.com/Vorms/OpenStageMix/actions/runs/52181635505).
+Unit and dedicated block-browser jobs succeeded; the separate reference
+browser job failed at run_browser.py. Universal AAC/M4A compatibility
+remains unvalidated.
+
+The maintainer approved displaying the application version. The next
+prototype revision is v0.0.2 (patch increment from package metadata v0.0.1).
+Both player pages display the same label and log it on new load/play
+requests. A version consistency test and UI/log assertions enforce this
+convention; the dedicated browser runner checks the block page too.
+No changes to audio engine, loader, format, scheduling, fixtures, gain or
+memory limits.
+
+Local verification: Node 24.24.0, Python 3.12.16; before changes 32/32 JS
+tests, after changes 33/33 JS and 11/11 Python tests. UI module syntax and
+browser-runner compilation checks passed. Generated six smooth fixture
+blocks and attempted the dedicated browser runner, but Playwright Chromium
+is not installed here. Remote CI and confirmation of the visible version
+on both physical devices remain pending. Maintain the validated baseline.

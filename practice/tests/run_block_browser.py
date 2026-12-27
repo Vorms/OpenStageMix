@@ -1,5 +1,6 @@
 """Real-time browser test for the separate block POC (requires Playwright)."""
 import argparse
+import json
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
@@ -13,9 +14,14 @@ def run(url, blocks):
         try:
             page = browser.new_page()
             page.goto(url)
+            version = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text())["version"]
+            label = f"Practice v{version}"
+            expect(page.locator("#practice-version")).to_have_text(label)
+            page.locator("#clear").click()
             page.locator("#duration").select_option(str(blocks))
             page.locator("#start").click()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
+            expect(page.locator("#log")).to_contain_text(label)
             expect(page.locator("#tracks .track")).to_have_count(16)
             page.locator("#tracks input[type=checkbox]").first.check()
             page.locator("#tracks input[type=checkbox]").first.uncheck()
