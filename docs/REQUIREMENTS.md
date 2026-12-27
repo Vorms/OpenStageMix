@@ -1,6 +1,6 @@
 # Technical requirements and acceptance criteria
 
-All numbers below are targets or experimental baselines, not validated specifications.
+All numbers below are targets or experimental baselines unless explicitly identified as measured. This first section covers personal monitoring.
 
 | Item | Initial baseline | Later target |
 |---|---|---|
@@ -34,3 +34,17 @@ Protocol, UDP/IP, link-layer overhead, contention, retransmissions and control t
 - Record packet loss, sequence gaps, jitter, underruns, clock drift, CPU, memory and thermal behavior.
 - Test overloads, disconnects and reconnects; audio must fail to silence without uncontrolled transients.
 - Before live trials require stable wired performance, safe output limits, volunteer consent and an independent fallback monitoring system. Wireless is optional until independently validated.
+
+## Wireless microphone acceptance
+
+See [OpenStageMic](OPENSTAGEMIC.md) for separate mono transport, input bias/gain, output, RF, latency, battery runtime and safety acceptance targets. No target is a measured result yet.
+
+## Individual practice acceptance
+
+- Load 1–16 aligned tracks, test WAV PCM and AAC/M4A, at 44.1/48 kHz.
+- Verify independent level, mute and solo, common scheduling and marker alignment; target <1 ms relative timing error.
+- Measure CPU, decoded memory, audible dropouts and drift over 10 minutes on representative devices, including lower-powered tablets.
+- Use short test clips first; report unsupported codecs or memory guards without masking failures.
+- Validate score timing, tempo and offline operation separately in later stages.
+
+See [OpenStagePractice](OPENSTAGEPRACTICE.md) for measured short-render results and the device test plan.

@@ -1,5 +1,9 @@
 # Roadmap
 
+Three module workstreams advance through independent evidence gates. A successful browser audio experiment does not validate a live wireless link.
+
+## Personal monitoring milestones
+
 ## M0 — Design and community feedback
 - Confirm use cases, channel counts, budget and mixer compatibility.
 - Select first receiver board and DAC; review license proposal.
@@ -36,3 +40,22 @@
 - Pilot with volunteer musicians only after acceptance and fallback checks.
 
 Milestones are sequential gates rather than promised dates. Contributions can address independent experiments in parallel.
+
+## OpenStageMic milestones
+
+- MIC0: receive mono RTP/L16 from Python, I2S output, channel identity and loss counters.
+- MIC1: capture mic input with verified bias/preamp and I2S ADC; bench link.
+- MIC2: compare Wi-Fi bands and wired baseline, measure analog-to-analog latency, drift, loss and RF reliability.
+- MIC3: electrical/output validation, battery runtime, enclosure and fallback before live trials.
+
+See [OpenStageMic](OPENSTAGEMIC.md).
+
+## OpenStagePractice milestones
+
+- P0: 16-track browser feasibility; short WAV renders pass, AAC/M4A decoding and 10-minute device tests remain open.
+- P1: robust transport controls, memory-bounded playback, tempo/key changes and loops.
+- P2: score display, editable time map and synchronized score scrolling.
+- P3: private Nextcloud library, authentication, offline caching and per-musician settings.
+- P4: recording and comparison tools; later rehearsal/monitoring integration through documented interfaces.
+
+See [OpenStagePractice](OPENSTAGEPRACTICE.md) and [tracking issue #4](https://github.com/Vorms/OpenStageMix/issues/4).

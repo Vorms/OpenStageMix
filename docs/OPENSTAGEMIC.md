@@ -5,7 +5,7 @@ Date: 2026-12-19
 
 ## Motivation
 
-OpenStageMix aims to provide affordable personal monitoring for musicians. A smaller companion experiment, provisionally named **OpenStageMic**, will investigate a battery-powered headset microphone transmitter and a receiver connected to an existing analog or digital mixer.
+OpenStageMix is organized into three complementary modules: personal monitoring, OpenStageMic wireless microphone and [OpenStagePractice](OPENSTAGEPRACTICE.md) individual rehearsal. **OpenStageMic** will investigate a battery-powered headset microphone transmitter and a receiver connected to an existing analog or digital mixer.
 
 A mono stream is a useful intermediate step: it exercises I2S capture/playback, RTP/UDP packetization, buffering, packet-loss handling, wireless scheduling and media-clock management without the initial load of 16 channels. The resulting modules can be reused in the main monitoring project. The existing wired OpenStageMix milestones remain unchanged.
 
