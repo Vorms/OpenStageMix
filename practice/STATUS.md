@@ -12,7 +12,7 @@ Prototype reference: `a385c04850b77a13f5196b38979259d642595fbb`
 | CI unit tests | 6/6 passed. |
 | CI offline browser WAV, 16 tracks | 44.1 kHz: 0.023 ms maximum peak timing error; 48 kHz: 0.000 ms, short fixtures. |
 | CI AAC/M4A | Decode failed in CI Chromium at both sample rates; cause not conclusively isolated. |
-| Android tablet | Access/actual playback not validated; maintainer reported a certificate-related difficulty, exact error and browser details pending. |
+| Android tablet | Maintainer reports successful functional demonstration on 2026-12-27 after the test-only loading correction. Device/browser details and quantitative measurements pending. |
 | Long-duration playback, CPU, memory, iPad | Not validated. |
 
 Source of Windows/Android observations: maintainer and local Codex handoff
@@ -26,8 +26,8 @@ but being unable to select multiple files at once. The approved change adds
 one button to fetch those fixed files from the same static HTTP server. It does
 not access Android Downloads or change the existing audio engine or file picker.
 Acceptance: three tracks appear in order without selection; playback and
-independent controls work; missing files report an error. Physical-device
-validation remains pending.
+independent controls work; missing files report an error. See the subsequent
+physical-device report below.
 
 Local verification (Node 24.24.0): `npm test` passed 9/9, including three
 new loader tests (fixed names/order, missing file, network failure);
@@ -35,12 +35,29 @@ new loader tests (fixed names/order, missing file, network failure);
 Chromium executable was missing in the test environment. Existing CI M4A
 limitations above remain unresolved.
 
+## 2026-12-27 — Android tablet functional test
+
+Tested implementation reference: `b797dcbe4cc403b50ab6f368af4ff5e7bf19469c` (demo-loading correction).
+The maintainer reports that the test was completely successful on the Android
+tablet, following the instructions to use the bundled three-track M4A demo.
+This is a user-reported short functional success on one physical device, not
+an independent measurement. Exact checked-out SHA, tablet model, Android and
+browser versions, individual control-by-control observations, CPU, memory,
+timing and long-duration behavior were not supplied. Phone playback is not
+separately confirmed.
+
+CI for the demo-loading commit: [run 52145163993](https://github.com/Vorms/OpenStageMix/actions/runs/52145163993).
+The unit job passed; the browser integration job failed in
+`python tests/run_browser.py`. The earlier M4A decoding issue in CI remains
+unresolved; the tablet success does not establish universal AAC compatibility.
+
 ## Next action (validation only)
 
 1. Preserve the validated audio engine; use the approved demo-loading aid.
-2. Capture Android model, OS/browser version, exact URL scheme and error
-   (without private address), then attempt a short WAV fixture where appropriate.
-3. Record loading, playback, independent level/mute/solo and any interruption.
+2. Record the successful tablet model, OS/browser version and URL scheme
+   (without private address), and separately confirm phone playback if needed.
+3. Confirm independent level/mute/solo, and record long-playback resource use
+   and any interruptions in later validation sessions.
 4. Reproduce issues and propose a correction if necessary; do not implement
    until the maintainer approves. Do not start TypeScript migration, tempo,
    scores, Nextcloud, buffering or new features during consolidation.

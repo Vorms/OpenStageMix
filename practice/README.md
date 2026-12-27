@@ -50,4 +50,6 @@ For a quick test without generating or downloading files, click **Load demo
 and `octave.m4a` from `examples/public-domain/` on the same static server.
 This is a temporary validation aid for mobile devices where multi-file selection
 is difficult. The regular file selector remains available. See attribution in
-examples. Android playback still requires physical-device validation.
+examples. A successful Android tablet demo was reported by the maintainer on
+2026-12-27; wider compatibility and quantitative measurements remain pending.
+See [STATUS.md](STATUS.md) for test evidence and CI limitations.
