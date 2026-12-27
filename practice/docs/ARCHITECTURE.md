@@ -21,3 +21,28 @@ No Nextcloud credentials, live network audio, scores, or server state in this ph
 Later phases may share song metadata, timing maps, channel IDs, test data
 and protocol definitions with OpenStageMix live monitoring, NOT necessarily
 the same real-time audio engine (browser vs Linux/ESP32).
+
+## Approved Phase 1 isolated experiment: block playback
+
+A separate `blocks.html` page and BlockEngine use a 48 kHz AudioContext,
+16 persistent track gains with the reference gain law, and pre-split mono
+WAV fixtures. No change to the reference Engine or its limits. The loader
+downloads one track file at a time within a five-second block and validates
+exact byte size and decoded sample grid. A maximum of two block reservations
+includes scheduled nodes and a block being decoded. The first two blocks
+are prebuffered; after all source onended events for the oldest block, the
+next block loads. Its absolute schedule is origin + block_index * 5 seconds;
+no per-block clock reset or accumulated timer drift. Source nodes are
+disconnected on end or stop. Each run has an AbortController; a new run
+cannot begin until a previous in-flight decode settles.
+
+The safety deadline is 50 ms before the next unscheduled block. A late block,
+bad format or network failure stops the run and logs the cause. A foreground
+250 ms UI watchdog flags an unscheduled deadline; it does not drive playback.
+Background timer throttling and delayed onended callbacks can cause failure,
+which must be detected rather than hidden. Full-buffer browser GC is not
+deterministic; reservation counts are application-level bounds, not heap or
+process memory. At 16 mono tracks, two 5s blocks reserve 29.30 MiB PCM and
+each individual encoded WAV is about 0.46 MiB. Aggregate WAV network data
+rate for real-time replenishment is 1.536 MB/s (12.288 Mbit/s), before
+protocol overhead. This is a fixture experiment, not general streaming.

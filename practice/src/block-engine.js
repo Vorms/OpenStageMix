@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: Apache-2.0
+import {effectiveGains} from './engine.js';
+
+export const BLOCK_SECONDS = 5;
+export const BLOCK_RATE = 48000;
+export const MAX_BLOCKS_IN_MEMORY = 2;
+const LEAD_SECONDS = 0.15;
+const MIN_LEAD_SECONDS = 0.05;
+
+/**
+ * Experimental bounded-buffer player. Fixed 48 kHz mono blocks, one shared
+ * AudioContext clock, persistent per-track gain nodes. No pause/seek or codec
+ * conversion. loadBlock(index, signal) is injected; it must decode one block
+ * of all tracks and honor abort between asynchronous operations.
+ */
+export class BlockEngine {
+  constructor(context, {tracks = 16, totalBlocks, loadBlock, log = () => {}}) {
+    if (context.sampleRate !== BLOCK_RATE || !Number.isInteger(tracks) || tracks < 1 || tracks > 16 ||
+        !Number.isInteger(totalBlocks) || totalBlocks < 2 || totalBlocks > 120 ||
+        typeof loadBlock !== 'function') throw new RangeError('Expected 48 kHz, 1–16 tracks and 2–120 blocks.');
+    this.context = context;
+    this.tracks = tracks;
+    this.totalBlocks = totalBlocks;
+    this.loadBlock = loadBlock;
+    this.log = log;
+    this.blockBytes = tracks * BLOCK_SECONDS * BLOCK_RATE * 4;
+    this.levels = Array(tracks).fill(0.5);
+    this.muted = Array(tracks).fill(false);
+    this.solo = Array(tracks).fill(false);
+    this.gains = Array.from({length: tracks}, () => {
+      const gain = context.createGain();
+      gain.connect(context.destination);
+      return gain;
+    });
+    this.updateGains();
+    this.state = 'idle';
+    this.run = null;
+    this.pending = null;
+    this.stats = {completed: 0, scheduled: 0, peakPcmBytes: 0, underruns: 0};
+    this.error = '';
+  }
+  write(message) { try { this.log(message); } catch { /* diagnostics only */ } }
+  updateGains() {
+    effectiveGains(this.levels, this.muted, this.solo).forEach((value, i) =>
+      this.gains[i].gain.setValueAtTime(value, this.context.currentTime));
+  }
+  setTrack(i, property, value) {
+    if (!Number.isInteger(i) || i < 0 || i >= this.tracks) throw new RangeError('Invalid track');
+    if (property === 'level') {
+      if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError('Invalid level');
+      this.levels[i] = value;
+    } else if (property === 'mute') this.muted[i] = Boolean(value);
+    else if (property === 'solo') this.solo[i] = Boolean(value);
+    else throw new RangeError('Invalid control');
+    this.updateGains();
+  }
+  /** Logical reserved decoded PCM, not browser memory or encoded bytes. */
+  snapshot() {
+    const r = this.run;
+    return {state: this.state, busy: Boolean(this.pending), ...this.stats,
+      residentBlocks: r?.blocks.size ?? 0,
+      reservedPcmBytes: (r?.blocks.size ?? 0) * this.blockBytes,
+      elapsed: r?.startTime == null ? (this.state === 'ended' ? this.totalBlocks * BLOCK_SECONDS : 0) :
+        Math.max(0, Math.min(this.totalBlocks * BLOCK_SECONDS, this.context.currentTime - r.startTime)),
+      duration: this.totalBlocks * BLOCK_SECONDS, contextState: this.context.state, error: this.error};
+  }
+  start() {
+    if (this.run || this.pending || this.state === 'disposed') throw new Error('Stop or wait for previous run.');
+    const r = {controller: new AbortController(), blocks: new Map(), next: 0, startTime: null};
+    this.run = r;
+    this.stats = {completed: 0, scheduled: 0, peakPcmBytes: 0, underruns: 0};
+    this.error = '';
+    this.state = 'buffering';
+    this.write('Prebuffering two blocks.');
+    // Invoke resume in the user gesture; the asynchronous pipeline waits for it.
+    let resumed;
+    try { resumed = this.context.resume(); }
+    catch (error) { this.fail(r,error); return Promise.resolve(); }
+    return this.launch(r, async () => {
+      await resumed;
+      if (!this.current(r)) return;
+      await this.reserveAndLoad(r);
+      if (!this.current(r)) return;
+      await this.reserveAndLoad(r);
+      if (!this.current(r)) return;
+      r.startTime = this.context.currentTime + LEAD_SECONDS;
+      for (const entry of r.blocks.values()) this.schedule(r, entry);
+      this.state = 'playing';
+      this.write(`Playback started at audio clock ${r.startTime.toFixed(3)} s.`);
+    });
+  }
+  current(r) { return this.run === r && !r.controller.signal.aborted; }
+  launch(r, work) {
+    // Defer execution so pending is set before asynchronous work can settle.
+    const task = Promise.resolve().then(work).catch(error => {
+      if (this.current(r)) this.fail(r, error);
+    }).finally(() => {
+      if (this.pending === task) this.pending = null;
+      if (this.current(r) && this.state === 'playing') this.pump(r);
+    });
+    this.pending = task;
+    return task;
+  }
+  async reserveAndLoad(r) {
+    if (r.blocks.size >= MAX_BLOCKS_IN_MEMORY) throw new Error('Decoded block capacity exceeded.');
+    const index = r.next++;
+    const entry = {index, buffers: null, sources: new Set()};
+    r.blocks.set(index, entry);
+    this.stats.peakPcmBytes = Math.max(this.stats.peakPcmBytes, r.blocks.size * this.blockBytes);
+    const started = performance.now();
+    const buffers = await this.loadBlock(index, r.controller.signal);
+    if (!this.current(r)) return null;
+    if (!Array.isArray(buffers) || buffers.length !== this.tracks ||
+        buffers.some(b => b.sampleRate !== BLOCK_RATE || b.length !== BLOCK_SECONDS * BLOCK_RATE ||
+          b.numberOfChannels !== 1)) throw new Error(`Invalid decoded block ${index + 1}.`);
+    entry.buffers = buffers;
+    this.write(`Block ${index + 1}/${this.totalBlocks} loaded in ${((performance.now()-started)/1000).toFixed(2)} s; reserved ${(r.blocks.size*this.blockBytes/1048576).toFixed(2)} MiB PCM.`);
+    return entry;
+  }
+  schedule(r, entry) {
+    const when = r.startTime + entry.index * BLOCK_SECONDS;
+    // Every source is created before calling start; do not log in the start loop.
+    for (let i = 0; i < this.tracks; i++) {
+      const source = this.context.createBufferSource();
+      source.buffer = entry.buffers[i];
+      entry.sources.add(source);
+      source.connect(this.gains[i]);
+      source.onended = () => this.sourceEnded(r, entry, source);
+    }
+    if (when - this.context.currentTime < MIN_LEAD_SECONDS) throw new Error(`Underrun: block ${entry.index + 1} missed its scheduling deadline.`);
+    for (const source of entry.sources) source.start(when);
+    if (this.context.currentTime > when) throw new Error(`Underrun: block ${entry.index + 1} start calls crossed deadline.`);
+    entry.buffers = null; // BufferSources now own the decoded samples.
+    this.stats.scheduled++;
+    this.write(`Block ${entry.index + 1} scheduled at ${when.toFixed(3)} s; lead ${(when-this.context.currentTime).toFixed(3)} s; ${this.tracks} sources.`);
+  }
+  sourceEnded(r, entry, source) {
+    source.onended = null;
+    source.disconnect();
+    entry.sources.delete(source);
+    if (!this.current(r) || entry.sources.size) return;
+    r.blocks.delete(entry.index);
+    this.stats.completed++;
+    this.write(`Block ${entry.index + 1} ended; ${this.stats.completed}/${this.totalBlocks} complete.`);
+    if (this.stats.completed === this.totalBlocks) {
+      this.run = null;
+      this.state = 'ended';
+      this.write('Test complete; all blocks ended.');
+      return;
+    }
+    this.pump(r);
+  }
+  pump(r) {
+    if (!this.current(r) || this.pending || r.next >= this.totalBlocks || r.blocks.size >= MAX_BLOCKS_IN_MEMORY) return;
+    this.launch(r, async () => {
+      if (!this.current(r)) return;
+      const entry = await this.reserveAndLoad(r);
+      if (this.current(r)) this.schedule(r, entry);
+    });
+  }
+  /** Called by a UI timer as a watchdog; scheduling itself uses audio time. */
+  check() {
+    const r = this.run;
+    if (this.state === 'playing' && r && this.stats.scheduled < this.totalBlocks &&
+        this.context.currentTime >= r.startTime + this.stats.scheduled * BLOCK_SECONDS - MIN_LEAD_SECONDS)
+      this.fail(r, new Error(`Underrun: next block ${this.stats.scheduled + 1} was not ready.`));
+    return this.snapshot();
+  }
+  fail(r, error) {
+    this.error = String(error.message ?? error);
+    if (this.error.startsWith('Underrun')) this.stats.underruns++;
+    this.write(this.error);
+    this.stopRun(r, 'error');
+  }
+  stopRun(r, state) {
+    this.run = null;
+    r.controller.abort();
+    for (const entry of r.blocks.values()) {
+      for (const source of entry.sources) {
+        source.onended = null;
+        try { source.stop(); } catch { /* not started/already ended */ }
+        source.disconnect();
+      }
+      entry.sources.clear();
+      entry.buffers = null;
+    }
+    r.blocks.clear();
+    this.state = state;
+  }
+  stop() {
+    if (this.run) this.stopRun(this.run, 'stopped');
+  }
+  dispose() {
+    this.stop();
+    this.gains.forEach(g => g.disconnect());
+    this.state = 'disposed';
+  }
+}

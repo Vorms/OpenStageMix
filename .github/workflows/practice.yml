@@ -42,3 +42,18 @@ jobs:
           python tools/generate_test_audio.py --rate 44100 --output fixtures/44100 --m4a
           python tools/generate_test_audio.py --rate 48000 --output fixtures/48000 --m4a
       - run: python tests/run_browser.py
+
+  block-browser:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: practice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/generate_block_fixtures.py --seconds 30
+      - run: python tests/run_block_browser.py

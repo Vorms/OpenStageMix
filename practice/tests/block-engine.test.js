@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {BlockEngine, BLOCK_RATE, BLOCK_SECONDS} from '../src/block-engine.js';
+import {loadWavBlock} from '../src/block-loader.js';
+
+function fakeContext() {
+  const sources = [];
+  const context = {sampleRate: BLOCK_RATE, state:'running', currentTime: 0, destination: {},
+    resume: async()=>{},
+    createGain:()=>({gain:{value:0,setValueAtTime(v){this.value=v}},connect(){},disconnect(){}}),
+    createBufferSource:()=>{
+      const s={start(when){this.when=when},stop(){this.stopped=true},connect(){},disconnect(){this.disconnected=true}};
+      sources.push(s); return s;
+    }};
+  return {context,sources};
+}
+const fakeBlock = tracks => Array.from({length:tracks},()=>({sampleRate:BLOCK_RATE,length:BLOCK_RATE*BLOCK_SECONDS,numberOfChannels:1}));
+async function settle(engine) {while(engine.pending) await engine.pending;}
+function endBlock(sources,index,tracks) {
+  for (const source of sources.slice(index*tracks,(index+1)*tracks)) source.onended?.();
+}
+
+test('60 blocks share one frame-aligned timeline and reserve at most two blocks',async()=>{
+  const {context,sources}=fakeContext(), requests=[], log=[];
+  const engine=new BlockEngine(context,{tracks:16,totalBlocks:60,loadBlock:async(index)=>{requests.push(index);return fakeBlock(16)},log:m=>log.push(m)});
+  await engine.start();
+  assert.deepEqual(requests,[0,1]);
+  assert.equal(engine.snapshot().residentBlocks,2);
+  const origin=sources[0].when;
+  for(let i=0;i<60;i++){
+    const block=sources.slice(i*16,(i+1)*16);
+    assert.equal(block.length,16);
+    assert.ok(block.every(s=>s.when===origin+i*BLOCK_SECONDS));
+    context.currentTime=origin+(i+1)*BLOCK_SECONDS;
+    endBlock(sources,i,16);
+    await settle(engine);
+    assert.ok(engine.snapshot().residentBlocks<=2);
+  }
+  assert.equal(engine.state,'ended');
+  assert.equal(engine.snapshot().completed,60);
+  assert.equal(engine.snapshot().underruns,0);
+  assert.equal(engine.snapshot().peakPcmBytes,2*16*48000*5*4);
+  assert.equal(engine.snapshot().reservedPcmBytes,0);
+  assert.equal(requests.length,60);
+  assert.ok(sources.every(s=>s.disconnected));
+  assert.match(log.at(-1),/Test complete/);
+});
+
+test('late block is reported as underrun and stops all queued nodes',async()=>{
+  const {context,sources}=fakeContext();
+  let release;
+  const engine=new BlockEngine(context,{tracks:2,totalBlocks:3,loadBlock:async(index)=>index===2 ?
+    new Promise(resolve=>release=resolve):fakeBlock(2)});
+  await engine.start();
+  context.currentTime=sources[0].when+5;
+  endBlock(sources,0,2);
+  await Promise.resolve();
+  context.currentTime=sources[0].when+10;
+  engine.check();
+  assert.equal(engine.state,'error');
+  assert.equal(engine.snapshot().underruns,1);
+  assert.ok(sources.slice(2).every(s=>s.stopped));
+  release(fakeBlock(2));
+  await settle(engine);
+  assert.equal(sources.length,4);
+});
+
+test('stop during prebuffer cancels run and blocks restart until outstanding decode settles',async()=>{
+  const {context,sources}=fakeContext();
+  let release, signal, delayed=true;
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:2,loadBlock:async(index,s)=>{
+    signal=s;
+    if(delayed){delayed=false; return new Promise(resolve=>release=resolve);}
+    return fakeBlock(1);
+  }});
+  const pending=engine.start();
+  await Promise.resolve(); await Promise.resolve();
+  engine.stop();
+  assert.equal(signal.aborted,true);
+  assert.throws(()=>engine.start(),/wait/);
+  release(fakeBlock(1));
+  await pending;
+  assert.equal(sources.length,0);
+  await engine.start();
+  assert.equal(engine.state,'playing');
+  engine.dispose();
+  assert.equal(engine.state,'disposed');
+  assert.ok(sources.every(s=>s.stopped));
+});
+
+test('wrong decoded block fails before scheduling; gain controls persist across blocks',async()=>{
+  const {context,sources}=fakeContext();
+  const invalid=new BlockEngine(context,{tracks:1,totalBlocks:2,loadBlock:async()=>[]});
+  await invalid.start();
+  assert.equal(invalid.state,'error');
+  assert.equal(sources.length,0);
+  const engine=new BlockEngine(context,{tracks:2,totalBlocks:3,loadBlock:async()=>fakeBlock(2)});
+  engine.setTrack(0,'level',1); engine.setTrack(1,'mute',true);
+  await engine.start();
+  assert.equal(engine.gains[0].gain.value,.5);
+  assert.equal(engine.gains[1].gain.value,0);
+  engine.setTrack(0,'solo',true);
+  assert.equal(engine.gains[0].gain.value,.5);
+  engine.dispose();
+});
+
+test('loader requests one block sequentially and validates decoded format',async()=>{
+  const urls=[], signal=new AbortController().signal;
+  const context={decodeAudioData:async()=>fakeBlock(1)[0]};
+  const decoded=await loadWavBlock(context,3,2,signal,async(url,options)=>{
+    urls.push(url); assert.equal(options.signal,signal); assert.equal(options.cache,'no-store');
+    return new Response(new Uint8Array(44+48000*5*2));
+  });
+  assert.equal(decoded.length,2);
+  assert.deepEqual(urls,['./fixtures/blocks/block-003/track-01.wav','./fixtures/blocks/block-003/track-02.wav']);
+  await assert.rejects(loadWavBlock(context,0,1,signal,async()=>new Response('bad')),/Wrong WAV size/);
+  await assert.rejects(loadWavBlock(context,0,1,signal,async()=>new Response(null,{status:404})),/HTTP 404/);
+});
+
+test('loader aborts without requesting another track',async()=>{
+  const controller=new AbortController(); let fetches=0;
+  const context={decodeAudioData:async()=>{controller.abort();return fakeBlock(1)[0]}};
+  await assert.rejects(loadWavBlock(context,0,2,controller.signal,async()=>{
+    fetches++; return new Response(new Uint8Array(44+48000*5*2));
+  }),{name:'AbortError'});
+  assert.equal(fetches,1);
+});

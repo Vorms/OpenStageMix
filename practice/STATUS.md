@@ -183,3 +183,30 @@ physical playback and automated browser test status.
    encoded data, decoder and browser overhead must be measured). Validate
    shared-clock continuity, prebuffering, underrun reporting and recovery.
    This is a proposal, not an approved implementation or measured result.
+
+## 2026-12-27 — approved bounded-buffer experiment
+
+The maintainer confirmed continuation after the successful tablet tests.
+The response followed a question about both 8x60 and 16x30, but does not
+provide individual timing, CPU or logs. Treat short playback as reported
+functional success; retain the prior incomplete measurement qualifications.
+Approval covers the separate block playback proof of concept. No changes to
+reference player audio code, mixer policy or guardrails.
+
+Initial scope: 16 tracks, 48 kHz mono PCM16, five-second blocks prepared
+locally; two-block logical reservation, common scheduling clock, explicit
+underrun/error and Stop cleanup. Real browser testing is separate from
+the existing AAC/marker CI job. See README, architecture, requirements
+and test plan for design and acceptance. Next: actual short and five-minute
+playback on PC then Nemone; 10 minutes only after 5 minutes pass.
+
+Local verification: Node 24.24.0, 26/26 JS tests; Python 3.12.16, 6/6
+generator tests. Mock 60-block timeline (960 sources) verifies maximum
+two reserved blocks, shared timestamps, completion, late-load failure,
+cancellation and controls. Generated and inspected all 960 five-second
+WAVs (439.49 MiB on disk), each mono PCM16 48 kHz with exactly 240000 frames.
+Python tests verify waveform continuity across split boundaries.
+Syntax checks passed for block UI and browser runner. Chromium is not
+installed in this local environment; the new dedicated browser test and
+physical-device playback have not been verified yet. Do not describe the
+mock run as an actual five-minute audible test.

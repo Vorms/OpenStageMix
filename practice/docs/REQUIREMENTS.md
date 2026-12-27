@@ -13,3 +13,16 @@ AAC priming and browser-specific decoding may change sample length; do not
 silently pad or trim unverified inputs. Reject unequal decoded grids.
 A shared start timestamp is necessary but is not an empirical proof of
 synchronization. Track audio must be aligned at source.
+
+## Phase 1 experiment acceptance targets (approved)
+
+| Item | Target | Status |
+|---|---|---|
+| Block playback | 16 mono tracks, five-second blocks, 5 minutes | Simulated schedule and fixture generation tested; actual browser pending |
+| Application PCM reservation | At most two blocks / 29.30 MiB at 48 kHz | Mock-node verified, actual device pending |
+| Boundary continuity | Common clock; no audible gaps or underruns | Schedule verified in mock; real output pending |
+| Failure | Stop and report missing or late block | Unit tests; browser/device pending |
+| Controls | Same independent level/mute/solo law | Unit tests; physical test pending |
+
+Ten minutes follow five-minute validation. This is a separate proof of
+concept; AAC/M4A, stereo, generic file imports and Nextcloud are out of scope.

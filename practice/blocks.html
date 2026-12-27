@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenStageMix Practice · block playback test</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#18283a;background:#f6f8fa}
+main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px}button,input,select{font:inherit}button{padding:.45rem .8rem}.track{display:grid;grid-template-columns:1fr 1fr auto auto;gap:.5rem;align-items:center;border-bottom:1px solid #e8edf2;padding:.65rem 0}@media(max-width:480px){.track{grid-template-columns:1fr 1fr}.track input[type=range]{width:100%}}
+#start[data-state=playing]{background:#176b38;color:white}#start[data-state=buffering]{background:#855900;color:white}
+#log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto;background:#17212d;color:#edf3fa;padding:.75rem;font:12px/1.5 ui-monospace,monospace}progress{width:100%}
+</style>
+<main>
+<a href="./">Reference player</a>
+<h1>Block playback test</h1>
+<p>16 synthetic WAV tracks, five-second blocks. Start at low listening volume.</p>
+<label>Duration <select id="duration"><option value="6">30 seconds</option><option value="60">5 minutes</option><option value="120">10 minutes (if generated)</option></select></label>
+<button id="start" type="button">Play</button> <button id="stop" type="button" disabled>Stop</button>
+<p id="status" role="status">Ready.</p>
+<progress id="progress" max="30" value="0" aria-label="Playback progress"></progress>
+<h2>Diagnostic log</h2><button id="clear" type="button">Clear log</button><pre id="log" tabindex="0" aria-label="Diagnostic messages"></pre>
+<section id="tracks" aria-label="Track controls"></section>
+</main>
+<script type="module" src="./src/block-app.js"></script>
+</html>

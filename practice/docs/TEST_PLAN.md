@@ -95,3 +95,21 @@ Use the engine log for diagnosis if still inaudible; do not increase mixer
 gain or change the engine. Python regression tests check exact original
 marker bytes, tone slot isolation, frequency/amplitude, exact duration
 and repeated partial cycles at both supported sample rates.
+
+## Phase 1 block experiment
+
+1. Generate 16 tracks, 5s blocks, 48 kHz mono PCM16, first 30s then 300s.
+   Check exact frame counts, byte sizes and continuity of synthetic source
+   waveform across file splits. Run all JS and Python unit tests.
+2. Mock-clock simulation: 60 blocks, 960 source start calls; check common
+   origin + index * 5s timestamps, two-block reservation cap, natural finish,
+   persistent gains, cancellation, invalid format and explicit underrun.
+3. Run dedicated real Chromium test (`run_block_browser.py`) for six blocks,
+   then optionally 60. Acceptance: all blocks complete, peak reserved
+   PCM 29.30 MiB, zero underruns, and missing-file error visible.
+4. PC then Nemone tablet, 30s then 300s: record OS/browser, Wi-Fi, sample
+   rate, load times, reserved PCM, CPU/process memory if available, continuity,
+   independent controls, natural end and restart. The new synthetic signals
+   overlap on all 16 tracks. Do not claim sample-accurate acoustic timing
+   without a separate quantitative capture. Keep foreground.
+5. Generate 600s only after 300s acceptance; repeat on both devices.

@@ -135,3 +135,43 @@ measurement is not a continuous capture and stereo cancellation in a mono
 downmix is possible. If the analyser is unavailable, the log reports it
 and playback keeps the original routing. Share the log from the synthetic
 test and the listening result; do not share private file names.
+
+## Phase 1 experiment: bounded block playback
+
+The maintainer approved a separate proof of concept after the successful
+short playback tests. The existing reference player and its limits remain
+unchanged. The new page only handles generated 48 kHz mono PCM16 WAV chunks
+(no AAC/MP3 import, Nextcloud, Range requests, pause or seek).
+
+From `practice`, generate five minutes of aligned blocks locally:
+
+```sh
+python tools/generate_block_fixtures.py --seconds 300
+npm test
+python -m unittest discover -s tests -p 'test_*.py'
+```
+
+The generated `fixtures/blocks` directory contains 60 directories of 16
+five-second WAV chunks (about 439.49 MiB total). It is ignored by Git.
+The waveform is 16 overlapping low-amplitude modulated test tones, continuous
+across chunk boundaries. Start listening at low volume. Open **Experimental
+long-duration block test** on the original page (or `/blocks.html`). Select
+30 seconds first (six blocks), then five minutes (60 blocks). Close other
+reference-player tabs on the tablet to avoid retaining their audio buffers.
+For ten minutes, generate again with `--seconds 600` before selecting it.
+
+The status shows completed blocks, elapsed audio time, underruns and logical
+PCM reservation. Expected peak: 29.30 MiB for two blocks with 16 tracks.
+This is not browser process memory: encoded bytes, decoder work, HTTP cache,
+audio nodes and garbage-collection overhead are separate. While stopping,
+an in-flight decode may finish before the next run can start. If a block is
+late or fails, the test stops and reports it; no silent skipping or clock
+reset. Record the log, whether the whole run sounded continuous, and CPU/peak
+memory separately when available. Keep the page in the foreground.
+
+The browser automation test uses real Chromium, but does not establish sound
+at physical speakers. Install Playwright/Chromium as for the existing tests,
+then run `python tests/run_block_browser.py` (30 s) or
+`python tests/run_block_browser.py --blocks 60` (five minutes). It starts
+a local static server automatically, or accepts an existing `--url`.
+The original browser test and its known M4A issue remain separate.
