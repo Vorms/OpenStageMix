@@ -53,3 +53,30 @@ is difficult. The regular file selector remains available. See attribution in
 examples. A successful Android tablet demo was reported by the maintainer on
 2026-12-27; wider compatibility and quantitative measurements remain pending.
 See [STATUS.md](STATUS.md) for test evidence and CI limitations.
+
+## Physical-device load tests (consolidation only)
+
+Generate the two WAV fixture sets once from the `practice` directory.
+No FFmpeg, music files or additional packages are needed.
+
+```sh
+python tools/generate_test_audio.py --rate 48000 --seconds 60 --count 16 --output fixtures/device-60s
+python tools/generate_test_audio.py --rate 48000 --seconds 30 --count 16 --output fixtures/device-30s
+```
+
+The files are generated locally and ignored by Git (about 132 MiB total).
+With the existing static server running on the PC, refresh the tablet page.
+Use **Test: 8 tracks · 60 s**, then **Test: 16 tracks · 30 s**; press Play
+after each load. On the low-end tablet, reload the page between cases to
+reduce retained memory from the previous run. Listen at low volume, adjust levels, mute/solo, stop and
+restart. These are non-musical impulse signals, not songs. Record the
+status line (sample rate, PCM MiB, load/decode seconds), any glitches,
+control response, device/browser versions and whether the full duration played.
+The time shown is fetch/file acquisition plus decoding and engine creation,
+not a network-only or CPU benchmark.
+
+On the PC only, select all 16 WAVs from `fixtures/device-60s` with the regular
+file selector. Expect a rejection by the unchanged 64 MiB encoded limit.
+Do not download this oversized set to the low-end tablet. For the 5- and
+10-minute targets see [the test plan](docs/TEST_PLAN.md); they exceed the
+full-buffer design limits and are not playable acceptance tests yet.

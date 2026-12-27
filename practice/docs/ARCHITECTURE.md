@@ -10,6 +10,9 @@ Full decoding provides a reference for later chunked playback. Float32
 PCM memory is frames × channels × 4 bytes plus decoder/browser overhead.
 A temporary validation button fetches the three bundled M4A fixtures over HTTP
 from the same static server and passes them through the regular File/decode path.
+Two temporary device-load buttons use the same path for generated WAV fixtures.
+The loader reports elapsed acquisition/decode time; the audio engine and its
+memory guardrails are unchanged.
 No Nextcloud credentials, live network audio, scores, or server state in this phase.
 Later phases may share song metadata, timing maps, channel IDs, test data
 and protocol definitions with OpenStageMix live monitoring, NOT necessarily

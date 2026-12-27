@@ -18,3 +18,31 @@
 
 No pass claimed until evidence is recorded. Do not use commercially licensed
 music in CI. The public-domain example is for subjective listening only.
+
+## Progressive device load matrix
+
+Mono PCM16 WAV at 48 kHz; decoded Float32 assumes a 48 kHz AudioContext.
+Actual decoded sizes depend on the browser sample rate.
+
+| Case | Tracks | Duration | WAV payload (MiB) | Decoded PCM (MiB) | Expected |
+|---|---:|---:|---:|---:|---|
+| A | 8 | 60 s | 43.95 | 87.89 | Load/play |
+| B | 16 | 30 s | 43.95 | 87.89 | Load/play |
+| C | 16 | 60 s | 87.89 | 175.78 | Encoded limit rejection on PC |
+| D | 16 | 300 s | 439.45 | 878.91 | Exceeds limits; calculated only |
+| E | 16 | 600 s | 878.91 | 1757.81 | Exceeds limits; calculated only |
+
+WAV headers add 44 bytes per track. The encoded and decoded limits remain
+64 MiB and 128 MiB. Compressed M4A could lower the encoded size but not the
+decoded allocation. Do not attempt D/E on constrained devices or claim
+playback success; revisiting long-duration architecture requires approval.
+
+For A/B, acceptance: correct number of tracks, reported duration within
+0.01 s of fixture duration, all tracks start, no audible dropout during
+the complete run, responsive level/mute/solo/stop/restart. Record the
+load/decode time and PCM allocation from the status line. Subjective
+listening is not a quantitative clock/latency measurement. CPU and peak
+process memory require separate device tooling; record unavailable if not
+measured. Case C acceptance: expected error, Play stays disabled, no crash.
+Use the Nemone tablet (maintainer-reported low-performance device) and PC;
+record exact model, OS/browser and SHA when available.

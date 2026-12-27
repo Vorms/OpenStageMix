@@ -39,7 +39,7 @@ limitations above remain unresolved.
 
 Tested implementation reference: `b797dcbe4cc403b50ab6f368af4ff5e7bf19469c` (demo-loading correction).
 The maintainer reports that the test was completely successful on the Android
-tablet, following the instructions to use the bundled three-track M4A demo.
+tablet (Nemone brand, described by the maintainer as low-performance), following the instructions to use the bundled three-track M4A demo.
 This is a user-reported short functional success on one physical device, not
 an independent measurement. Exact checked-out SHA, tablet model, Android and
 browser versions, individual control-by-control observations, CPU, memory,
@@ -62,3 +62,22 @@ unresolved; the tablet success does not establish universal AAC compatibility.
    until the maintainer approves. Do not start TypeScript migration, tempo,
    scores, Nextcloud, buffering or new features during consolidation.
 5. Keep the draft PR open; phase 0 is not fully validated.
+
+## 2026-12-27 — progressive device-load validation preparation
+
+Maintainer approved further tests only. The approved UI aids load 8 mono
+WAV tracks for 60 seconds and 16 mono WAV tracks for 30 seconds from locally
+generated fixtures. At a 48 kHz context both allocate about 87.89 MiB PCM.
+16 tracks for 60 seconds exceed both limits in WAV; test rejection on PC.
+Five and ten minutes exceed the current full-buffer design and remain
+calculated limits, not measured playback results. See README and test plan.
+The playback engine and guardrails are unchanged. Device test results pending.
+
+Local preflight: Node 24.24.0, Python 3.12.16. `npm test` passed 12/12
+(including three new profile-loader tests); `node --check src/app.js`
+passed. Both generator commands in README succeeded: 16 WAV files per
+directory, mono PCM16/48 kHz, exact 30/60-second frame counts verified.
+A local Node HTTP server test using the actual loader retrieved 8x60 and
+16x30 profiles and verified counts, sizes and headers (43.95 MiB per
+profile). No browser executable was available in this environment, so real
+browser decoding/playback, CPU and peak memory are not validated.

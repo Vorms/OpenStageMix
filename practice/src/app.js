@@ -1,9 +1,15 @@
 import {PracticeEngine, MAX_TRACKS} from './engine.js';
-import {loadDemoFiles} from './demo.js';
+import {loadDemoFiles, loadTestFiles} from './demo.js';
 const $ = id => document.getElementById(id);
 let context, engine;
+const loadControls = ['files', 'demo', 'test8', 'test16'];
+function setLoading(loading) {
+  for (const id of loadControls) $(id).disabled = loading;
+}
 async function loadTracks(getFiles) {
-  $('start').disabled = $('stop').disabled = $('files').disabled = $('demo').disabled = true;
+  $('start').disabled = $('stop').disabled = true;
+  setLoading(true);
+  const loadStart = performance.now();
   $('tracks').replaceChildren();
   engine?.dispose(); engine = undefined;
   try {
@@ -22,7 +28,7 @@ async function loadTracks(getFiles) {
       buffers.push(b);
     }
     engine = new PracticeEngine(context,buffers);
-    $('status').textContent = `${files.length} tracks · ${context.sampleRate} Hz · ${engine.duration.toFixed(2)} s · ${(pcmBytes/1048576).toFixed(1)} MiB PCM`;
+    $('status').textContent = `${files.length} tracks · ${context.sampleRate} Hz · ${engine.duration.toFixed(2)} s · ${(pcmBytes/1048576).toFixed(1)} MiB PCM · ${((performance.now()-loadStart)/1000).toFixed(1)} s load/decode`;
     files.forEach((f,i)=>{
       const row=document.createElement('div'); row.className='track';
       const name=document.createElement('span'); name.textContent=f.name;
@@ -37,12 +43,18 @@ async function loadTracks(getFiles) {
     });
     $('start').disabled=false;$('stop').disabled=false;
   } catch(e) { $('status').textContent=String(e.message??e); }
-  finally { $('files').disabled = $('demo').disabled = false; }
+  finally { setLoading(false); }
 }
 $('files').addEventListener('change', () => loadTracks(() => [...$('files').files]));
 $('demo').addEventListener('click', () => {
   $('files').value = '';
   loadTracks(loadDemoFiles);
 });
+for (const [id, profile] of [['test8', '8x60'], ['test16', '16x30']]) {
+  $(id).addEventListener('click', () => {
+    $('files').value = '';
+    loadTracks(() => loadTestFiles(profile));
+  });
+}
 $('start').onclick=async()=>{try{await context.resume();engine?.start();}catch(e){$('status').textContent=String(e.message??e);}};
 $('stop').onclick=()=>engine?.stop();
