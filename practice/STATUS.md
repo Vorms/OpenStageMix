@@ -101,3 +101,30 @@ the bounded log, PCM stats, monitor lifecycle and mock-DOM/audio UI
 integration tests (including cancellation of a pending resume).
 `node --check src/app.js` passed. No actual audio output or browser
 playback was verified in this environment. User/Codex PC validation pending.
+
+## 2026-12-27 — 8-track PC diagnostic log and engine instrumentation
+
+Reference: `1b6ba080e95391591cb2b2b8646264168d16d255`. The maintainer provided a PC log:
+eight 60-second mono WAV tracks at 48 kHz, 2,880,000 frames each, decoded
+successfully (87.9 MiB PCM, 43.95 MiB encoded, 0.5 s load/decode). Each
+first-second PCM peak was 0.48830 and RMS 0.00223. AudioContext was running;
+eight sources were scheduled at context time 0.711 s; the clock advanced
+normally and all sources ended at about 61.112 s. Still no audible output.
+The initial AudioParam.value was reported as 1.00000; effective target for
+eight tracks at default 0.5 level is 0.06250, but an immediate main-thread
+value read does not establish the rendered gain.
+
+The existing fixture is a single-frame impulse per track per second, which
+matches the reported peak and low RMS; inaudibility from sparse signal and
+gain normalization is plausible but not yet proven. Maintainer approved
+engine-level logs. New optional diagnostics log routing, gain targets,
+source start/end and a parallel mono post-gain probe. The direct output
+routing, scheduling, gain law, limits, and fixture data are not changed.
+No real-device output measurement has yet been received.
+
+Local verification (Node 24.24.0): `npm test` passed 20/20, including
+three new engine diagnostic tests covering routing, shared scheduling, probe
+statistics, disposal, and failure fallback. Syntax checks for app.js,
+engine.js and engine-diagnostics.js passed. The browser executable is not
+available locally; real analyser and acoustic output validation remain
+pending on the PC.

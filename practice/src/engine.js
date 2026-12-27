@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Phase 0: decoded-buffer reference implementation, not a streaming engine.
+import {EngineDiagnostics} from './engine-diagnostics.js';
 export const MAX_TRACKS = 16;
 
 export function validateBuffers(buffers) {
@@ -21,9 +22,13 @@ export function effectiveGains(levels, muted, solo) {
   return levels.map((v, i) => (muted[i] || (anySolo && !solo[i])) ? 0 : v / levels.length);
 }
 
-/** All source nodes are started against one AudioContext clock. */
+/**
+ * All source nodes are started against one AudioContext clock.
+ * Optional fourth argument {log} enables diagnostic messages and a mix tap.
+ * The destination, gain policy and scheduling remain unchanged.
+ */
 export class PracticeEngine {
-  constructor(context, buffers, destination = context.destination) {
+  constructor(context, buffers, destination = context.destination, {log} = {}) {
     this.duration = validateBuffers(buffers);
     this.context = context;
     this.buffers = [...buffers];
@@ -37,12 +42,16 @@ export class PracticeEngine {
     });
     this.sources = [];
     this.generation = 0;
+    this.diagnostics = typeof log === 'function' ? new EngineDiagnostics(context, this.gains, log) : undefined;
+    this.diagnostics?.write(`Created ${this.gains.length} gain nodes connected directly to destination; context=${context.state}; duration=${this.duration.toFixed(2)} s.`);
     this.updateGains();
   }
   updateGains() {
-    effectiveGains(this.levels, this.muted, this.solo).forEach((v, i) => {
+    const values = effectiveGains(this.levels, this.muted, this.solo);
+    values.forEach((v, i) => {
       this.gains[i].gain.setValueAtTime(v, this.context.currentTime);
     });
+    this.diagnostics?.write(`Effective gains: ${values.map(v => v.toFixed(5)).join(', ')}`);
   }
   setLevel(i, value) {
     this.checkIndex(i);
@@ -68,22 +77,45 @@ export class PracticeEngine {
       source.connect(this.gains[i]);
       source.onended = () => {
         source.disconnect();
-        if (this.generation === generation) this.sources = this.sources.filter(s => s !== source);
+        if (this.generation === generation) {
+          this.sources = this.sources.filter(s => s !== source);
+          this.diagnostics?.write(`Track ${i+1} ended at ${this.context.currentTime.toFixed(3)} s; remaining=${this.sources.length}`);
+        }
       };
       return source;
     });
     try {
       for (const source of this.sources) source.start(when, offset);
-    } catch (err) { this.stop(); throw err; }
+    } catch (err) {
+      this.diagnostics?.write(`Source start failed: ${err.message ?? err}`);
+      this.stop(); throw err;
+    }
+    // Emit after all start calls so logging does not delay sibling scheduling.
+    this.diagnostics?.write(`start(): generation=${generation}; scheduled=${when.toFixed(3)} s; offset=${offset.toFixed(3)} s; clock after start calls=${this.context.currentTime.toFixed(3)} s; context=${this.context.state}`);
+    if (this.diagnostics) {
+      const targets = effectiveGains(this.levels, this.muted, this.solo);
+      this.buffers.forEach((buffer, i) => {
+        this.diagnostics.write(`Track ${i+1}: source connected to gain; start accepted; frames=${buffer.length}; rate=${buffer.sampleRate}; gain target=${targets[i].toFixed(5)}; AudioParam.value=${this.gains[i].gain.value.toFixed(5)}`);
+      });
+    }
     return when;
   }
+  /** Diagnostic only: read the post-gain mono mix, or null when unavailable. */
+  sampleOutput() { return this.diagnostics?.sample() ?? null; }
   stop() {
+    const count = this.sources.length;
     this.generation++;
     for (const source of this.sources) {
       try { source.stop(); } catch { /* already ended or not started */ }
       source.disconnect();
     }
     this.sources = [];
+    if (count) this.diagnostics?.write(`Stopped/disconnected ${count} sources at ${this.context.currentTime.toFixed(3)} s`);
   }
-  dispose() { this.stop(); this.gains.forEach(g => g.disconnect()); }
+  dispose() {
+    this.stop();
+    this.diagnostics?.dispose();
+    this.gains.forEach(g => g.disconnect());
+    this.diagnostics?.write('Disposed gain nodes and mix probe.');
+  }
 }

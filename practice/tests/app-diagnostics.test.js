@@ -35,6 +35,7 @@ test('UI logs decoding, Play, audio-clock monitoring, Stop and rejected input', 
     await pending;
     assert.equal(ui.start.dataset.playback, 'active');
     assert.match(ui['diagnostic-log'].textContent, /Scheduled 1 sources/);
+    assert.match(ui['diagnostic-log'].textContent, /\[engine\] Track 1: source connected to gain; start accepted/);
     ui.stop.onclick();
     assert.equal(ui.start.dataset.playback, 'idle');
     assert.match(ui['diagnostic-log'].textContent, /Stop requested; sources=0/);

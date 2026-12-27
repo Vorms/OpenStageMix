@@ -53,10 +53,10 @@ async function loadTracks(getFiles, label) {
       const levels = firstSecondLevels(b);
       log(`Decoded ${f.name}: ${b.length} frames, ${b.numberOfChannels} ch, ${b.sampleRate} Hz; first-second peak=${levels.peak.toFixed(5)}, RMS=${levels.rms.toFixed(5)}`);
     }
-    engine = new PracticeEngine(context,buffers);
+    engine = new PracticeEngine(context,buffers,context.destination,{log});
     $('status').textContent = `${files.length} tracks · ${context.sampleRate} Hz · ${engine.duration.toFixed(2)} s · ${(pcmBytes/1048576).toFixed(1)} MiB PCM · ${((performance.now()-loadStart)/1000).toFixed(1)} s load/decode`;
     log($('status').textContent);
-    log(`Mixer ready: initial gain per track=${engine.gains[0].gain.value.toFixed(5)}.`);
+    log(`Mixer ready: initial AudioParam.value per track=${engine.gains[0].gain.value.toFixed(5)}.`);
     files.forEach((f,i)=>{
       const row=document.createElement('div'); row.className='track';
       const name=document.createElement('span'); name.textContent=f.name;
@@ -98,10 +98,15 @@ $('start').onclick = async () => {
     log(`AudioContext resume resolved: ${context.state}; clock=${context.currentTime.toFixed(3)} s`);
     const when = selectedEngine.start();
     log(`Scheduled ${selectedEngine.sources.length} sources at ${when.toFixed(3)} s; duration=${selectedEngine.duration.toFixed(2)} s`);
-    monitor.start(() => ({
-      contextState: context.state, currentTime: context.currentTime,
-      sources: selectedEngine.sources.length, duration: selectedEngine.duration, when
-    }));
+    monitor.start(() => {
+      if (selectedEngine.sources.length && context.state === 'running' && context.currentTime >= when) {
+        selectedEngine.sampleOutput();
+      }
+      return {
+        contextState: context.state, currentTime: context.currentTime,
+        sources: selectedEngine.sources.length, duration: selectedEngine.duration, when
+      };
+    });
   } catch(e) {
     if (request !== playRequest) return;
     $('status').textContent = String(e.message??e);

@@ -61,3 +61,20 @@ record exact model, OS/browser and SHA when available.
   after per-track gain normalization; that is a hypothesis, not a diagnosis.
 - Unit tests use fake audio/DOM/timers; check actual browser and physical
   speakers separately. Original fixtures remain unchanged for comparison.
+
+## Engine diagnostic acceptance
+
+- With diagnostics disabled, the original audio graph and scheduling remain
+  unchanged. With diagnostics enabled, every gain remains connected to the
+  destination and has one parallel analyser tap; the analyser never connects
+  to the destination.
+- Log effective gain targets, observed parameter values, scheduled timestamp,
+  clock after all start calls, per-track start acceptance and source end/stop.
+- During the 8x60 test, record several 32768-sample post-gain mono windows
+  (read every 500 ms). Seek nonzero peak/RMS/nonzero count; single zero windows
+  are inconclusive with sparse impulse signals. Record the actual audible
+  result separately. Compare with the short M4A reference and do not change
+  fixtures or gain policy yet.
+- Unit tests check tap routing, probe statistics, lifecycle, unchanged shared
+  scheduling and fallback when the analyser or logger fails. A mock-node
+  result is not proof of real browser rendering.

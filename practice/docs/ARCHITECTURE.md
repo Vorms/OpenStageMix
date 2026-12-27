@@ -11,10 +11,12 @@ PCM memory is frames × channels × 4 bytes plus decoder/browser overhead.
 A temporary validation button fetches the three bundled M4A fixtures over HTTP
 from the same static server and passes them through the regular File/decode path.
 Two temporary device-load buttons use the same path for generated WAV fixtures.
-The loader reports elapsed acquisition/decode time; the audio engine and its
-memory guardrails are unchanged. A bounded local diagnostic log and read-only
-playback monitor observe decoded metadata, context state and source lifetime;
-no analyser or changes to the audio graph are required.
+The loader reports elapsed acquisition/decode time; the memory guardrails
+and audio engine scheduling/gain policy are unchanged. A bounded local log and
+read-only playback monitor observe decoded metadata, context state and source
+lifetime. Optional engine diagnostics attach a parallel mono analyser to the
+post-gain signals; the existing gain-to-destination connections are preserved.
+The analyser output is not connected, so it does not feed the speakers.
 No Nextcloud credentials, live network audio, scores, or server state in this phase.
 Later phases may share song metadata, timing maps, channel IDs, test data
 and protocol definitions with OpenStageMix live monitoring, NOT necessarily

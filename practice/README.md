@@ -100,3 +100,25 @@ Use Codex or browser developer tools on the PC to verify source scheduling,
 clock advancement, control states and completion; report physical sound
 separately. Existing tests can be run with `npm test`; the browser integration
 suite remains separate.
+
+### Engine-level diagnostic probe
+
+The same panel now includes `[engine]` messages for gain creation, effective
+gain targets, source scheduling (including the clock after all start calls),
+per-track start acceptance, end/stop/dispose, and a post-gain mix reading.
+The UI enables the optional probe; existing engine callers without a log
+callback retain the original audio graph. The probe is a parallel mono
+AnalyserNode with a 32768-frame window, sampled every 500 ms during playback.
+No probe output is connected to speakers; it cannot double the output signal.
+Note that `AudioParam.value` is the value read on the main thread and can
+differ temporarily from the programmed target. No gain policy is changed.
+
+For the same 8x60 WAV test, press Play and let it run for five to ten seconds.
+Look for `[engine] Mix probe:` lines with peak, RMS, and nonzero sample counts.
+A nonzero reading demonstrates signal at this mono post-gain tap, but not
+physical speaker output. A zero reading can occur during silence or between
+short impulses; check several windows before drawing a conclusion. The
+measurement is not a continuous capture and stereo cancellation in a mono
+downmix is possible. If the analyser is unavailable, the log reports it
+and playback keeps the original routing. Share the log from the synthetic
+test and the listening result; do not share private file names.
