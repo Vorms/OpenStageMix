@@ -1,0 +1,43 @@
+name: Practice proof of concept
+on:
+  push:
+    paths:
+      - 'practice/**'
+      - '.github/workflows/practice.yml'
+  pull_request:
+    paths:
+      - 'practice/**'
+      - '.github/workflows/practice.yml'
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: practice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm test
+      - run: python3 tools/generate_test_audio.py --seconds 1
+      - run: python3 tools/generate_hymn.py
+  browser:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: practice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: |
+          python tools/generate_test_audio.py --rate 44100 --output fixtures/44100 --m4a
+          python tools/generate_test_audio.py --rate 48000 --output fixtures/48000 --m4a
+      - run: python tests/run_browser.py
