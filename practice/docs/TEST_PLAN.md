@@ -128,3 +128,12 @@ and repeated partial cycles at both supported sample rates.
 - Optional scripts use a private local virtual environment, not runtime
   dependencies; tests check alignment, injected discontinuity and short capture
   rejection. The audio player itself remains unchanged.
+
+### Alternate loopback method
+
+If SoundCard fails, record the exact error and try PyAudioWPatch/PortAudio
+using the same 48 kHz stereo Float32 capture on the same WASAPI endpoint.
+Reject non-loopback devices, short reads and overflows; do not claim a
+clean recording until a whole-run capture is available. Audacity WASAPI
+loopback is an independent GUI fallback. Compare with the same reference
+using the existing analysis script; do not change the mixer or fixtures.

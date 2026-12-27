@@ -227,3 +227,31 @@ never commit or upload unrelated audio. A low correlation or nonzero residual
 does not prove an engine fault (clock drift, OS audio effects, resampling,
 capture defects and endpoint processing may contribute). The output loopback
 does not measure physical speaker acoustics.
+
+### Alternate WASAPI capture (PyAudioWPatch)
+
+If SoundCard cannot capture, retain the same physical playback endpoint,
+level and 48 kHz stereo test. The independent PortAudio wrapper
+PyAudioWPatch can enumerate WASAPI loopback devices; see
+https://github.com/s0d3s/PyAudioWPatch. Install only in the existing local
+diagnostic virtual environment:
+
+```powershell
+.\.venv-diagnostics\Scripts\python.exe -m pip install pyaudiowpatch
+.\.venv-diagnostics\Scripts\python.exe -m pyaudiowpatch
+.\.venv-diagnostics\Scripts\python.exe tools/capture_loopback_portaudio.py --confirm-synthetic-only --output fixtures/diagnostics/capture-portaudio.wav
+.\.venv-diagnostics\Scripts\python.exe tools/analyze_block_capture.py --capture fixtures/diagnostics/capture-portaudio.wav
+```
+
+Check the reported loopback matches the original physical endpoint; use
+`--device-index N` only with a verified loopback. The script requests
+48 kHz, stereo Float32, 40 seconds, and rejects short reads/overflows.
+If the requested format cannot be opened, record the exact error rather
+than changing format/device silently. If both Python capture methods fail,
+try Audacity with Windows WASAPI, the same (loopback) device, stereo 48 kHz,
+audible input monitoring off, and export WAV without normalization:
+https://manual.audacityteam.org/man/tutorial_recording_computer_playback_on_windows.html.
+Audacity may need an active playback stream to start recording. If it
+misses any of the reference, retain the capture for listening but repeat
+before whole-run correlation. Record only the synthetic fixture, never
+unrelated system audio. No audio engine change is authorized by this test.

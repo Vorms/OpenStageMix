@@ -232,3 +232,19 @@ Local preflight: Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0; three optional
 diagnostic tests passed, including short-capture rejection. Both diagnostic
 scripts passed Python syntax checks. Windows capture script has not been
 exercised against actual hardware. No application or engine source changed.
+
+## 2026-12-27 — local Codex diagnostic handoff
+
+The maintainer supplied a local Codex report: six blocks complete without
+detected underruns; theoretical signal has strong 37 Hz beating; origin of
+audible claquements remains undetermined because a loopback capture was not
+obtained. No engine source modified; local Git checkout reported clean.
+Exact SoundCard failure, endpoint and capture error were not supplied.
+Next approved diagnostic: try an independent WASAPI capture implementation
+(PyAudioWPatch/PortAudio, optional local venv), retain the same endpoint and
+48 kHz stereo settings, then compare captured data against the existing
+reference. Audacity is a GUI fallback. No Practice playback source changes.
+
+Local regression: Node 24.24.0 JS tests 26/26; Python 3.12.16 standard tests
+9/9 including three new fake-stream/device tests; syntax check passed for the
+alternate capture script. No actual Windows endpoint capture was performed.
