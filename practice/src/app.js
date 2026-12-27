@@ -1,12 +1,14 @@
 import {PracticeEngine, MAX_TRACKS} from './engine.js';
+import {loadDemoFiles} from './demo.js';
 const $ = id => document.getElementById(id);
 let context, engine;
-$('files').addEventListener('change', async () => {
-  const files = [...$('files').files];
-  $('start').disabled = $('stop').disabled = $('files').disabled = true;
+async function loadTracks(getFiles) {
+  $('start').disabled = $('stop').disabled = $('files').disabled = $('demo').disabled = true;
   $('tracks').replaceChildren();
   engine?.dispose(); engine = undefined;
   try {
+    $('status').textContent = 'Loading…';
+    const files = await getFiles();
     if (!files.length || files.length > MAX_TRACKS) throw new Error('Select 1–16 tracks.');
     if (files.reduce((n,f)=>n+f.size,0) > 64*1024*1024) throw new Error('Prototype input limit: 64 MiB encoded.');
     context ??= new AudioContext();
@@ -35,7 +37,12 @@ $('files').addEventListener('change', async () => {
     });
     $('start').disabled=false;$('stop').disabled=false;
   } catch(e) { $('status').textContent=String(e.message??e); }
-  finally { $('files').disabled=false; }
+  finally { $('files').disabled = $('demo').disabled = false; }
+}
+$('files').addEventListener('change', () => loadTracks(() => [...$('files').files]));
+$('demo').addEventListener('click', () => {
+  $('files').value = '';
+  loadTracks(loadDemoFiles);
 });
 $('start').onclick=async()=>{try{await context.resume();engine?.start();}catch(e){$('status').textContent=String(e.message??e);}};
 $('stop').onclick=()=>engine?.stop();

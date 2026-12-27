@@ -19,9 +19,25 @@ Source of Windows/Android observations: maintainer and local Codex handoff
 reported in conversation. CI evidence: [run 52068381210](https://github.com/Vorms/OpenStageMix/actions/runs/52068381210).
 No private network details recorded.
 
+## Android phone — approved test-only correction
+
+The maintainer reports downloading the three demonstration files to Android
+but being unable to select multiple files at once. The approved change adds
+one button to fetch those fixed files from the same static HTTP server. It does
+not access Android Downloads or change the existing audio engine or file picker.
+Acceptance: three tracks appear in order without selection; playback and
+independent controls work; missing files report an error. Physical-device
+validation remains pending.
+
+Local verification (Node 24.24.0): `npm test` passed 9/9, including three
+new loader tests (fixed names/order, missing file, network failure);
+`node --check src/app.js` passed. Browser UI test could not run because the
+Chromium executable was missing in the test environment. Existing CI M4A
+limitations above remain unresolved.
+
 ## Next action (validation only)
 
-1. Preserve the prototype unchanged.
+1. Preserve the validated audio engine; use the approved demo-loading aid.
 2. Capture Android model, OS/browser version, exact URL scheme and error
    (without private address), then attempt a short WAV fixture where appropriate.
 3. Record loading, playback, independent level/mute/solo and any interruption.

@@ -45,5 +45,9 @@ Open http://127.0.0.1:8080/tests/browser.html or use
 See [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md),
 [validation](docs/TEST_PLAN.md) and [example attribution](examples/README.md).
 
-For a quick test without generating files, select the three public-domain
-M4A excerpts from `examples/public-domain/`. See attribution in examples.
+For a quick test without generating or downloading files, click **Load demo
+(3 tracks)** and then **Play**. The browser fetches `click.m4a`, `melody.m4a`
+and `octave.m4a` from `examples/public-domain/` on the same static server.
+This is a temporary validation aid for mobile devices where multi-file selection
+is difficult. The regular file selector remains available. See attribution in
+examples. Android playback still requires physical-device validation.

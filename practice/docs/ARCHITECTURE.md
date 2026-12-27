@@ -8,7 +8,9 @@ headroom; solo does not amplify. Stop/restart creates fresh sources.
 
 Full decoding provides a reference for later chunked playback. Float32
 PCM memory is frames × channels × 4 bytes plus decoder/browser overhead.
-No Nextcloud credentials, network audio, scores, or server state in this phase.
+A temporary validation button fetches the three bundled M4A fixtures over HTTP
+from the same static server and passes them through the regular File/decode path.
+No Nextcloud credentials, live network audio, scores, or server state in this phase.
 Later phases may share song metadata, timing maps, channel IDs, test data
 and protocol definitions with OpenStageMix live monitoring, NOT necessarily
 the same real-time audio engine (browser vs Linux/ESP32).

@@ -10,7 +10,11 @@
    glitch count and playback interruptions. Repeat 10 min. If the PCM
    guard prevents loading, report the failure and implement bounded buffering
    before long-playback acceptance; do not increase the limit blindly.
-4. Verify pause/seek, tempo, score and network only in their later phases.
+4. Mobile demonstration aid: load the three bundled files with one button;
+   verify all three names in order, playback and independent controls. Repeat
+   using the local file selector on a supported device. Confirm a missing file
+   produces an error. Unit tests exercise the download helper with fake responses.
+5. Verify pause/seek, tempo, score and network only in their later phases.
 
 No pass claimed until evidence is recorded. Do not use commercially licensed
 music in CI. The public-domain example is for subjective listening only.
