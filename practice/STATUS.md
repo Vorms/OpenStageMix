@@ -81,3 +81,23 @@ A local Node HTTP server test using the actual loader retrieved 8x60 and
 16x30 profiles and verified counts, sizes and headers (43.95 MiB per
 profile). No browser executable was available in this environment, so real
 browser decoding/playback, CPU and peak memory are not validated.
+
+## 2026-12-27 — inaudible 8-track device test
+
+Implementation reference: `fababad6b64b61adb1ba2f84a2f3fe1cbdabf657`.
+The maintainer reports 8x60 WAV load/decode in 6.8 s on the Nemone tablet
+and 0.6 s on the Windows PC, but no audible output on either device.
+The actual status line, context state, source lifetime, browser versions and
+PCM measurements were not provided. The timing is the prototype's displayed
+load/decode time, not isolated network time. A one-sample impulse at reduced
+mixer gain may be hard to hear; the cause remains unverified.
+
+Approved correction: diagnostics only (bounded log, observed source/context
+activity indicator), without changing fixtures, engine, or gain policy.
+Retest on PC using the same data before any further corrections.
+
+Local verification: Node 24.24.0; `npm test` 17/17 passed, including
+the bounded log, PCM stats, monitor lifecycle and mock-DOM/audio UI
+integration tests (including cancellation of a pending resume).
+`node --check src/app.js` passed. No actual audio output or browser
+playback was verified in this environment. User/Codex PC validation pending.

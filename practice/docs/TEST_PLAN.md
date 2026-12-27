@@ -46,3 +46,18 @@ process memory require separate device tooling; record unavailable if not
 measured. Case C acceptance: expected error, Play stays disabled, no crash.
 Use the Nemone tablet (maintainer-reported low-performance device) and PC;
 record exact model, OS/browser and SHA when available.
+
+## Diagnostic UI acceptance (no engine correction)
+
+- After load, log each decoded track, sample count/rate and first-second
+  PCM peak/RMS. These statistics do not establish audible output.
+- Play: log requested/resolved resume, scheduled source count/time and
+  advancing AudioContext clock (five-second heartbeat).
+- Green active state when sources exist and context is running; amber
+  while waiting/suspended. Restore normal state on natural end, Stop,
+  new load or error. Confirm Stop during pending resume does not later
+  restart playback.
+- Report user-heard output separately. The impulse test may be too quiet
+  after per-track gain normalization; that is a hypothesis, not a diagnosis.
+- Unit tests use fake audio/DOM/timers; check actual browser and physical
+  speakers separately. Original fixtures remain unchanged for comparison.

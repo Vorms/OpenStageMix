@@ -80,3 +80,23 @@ file selector. Expect a rejection by the unchanged 64 MiB encoded limit.
 Do not download this oversized set to the low-end tablet. For the 5- and
 10-minute targets see [the test plan](docs/TEST_PLAN.md); they exceed the
 full-buffer design limits and are not playable acceptance tests yet.
+
+## Diagnostic playback log
+
+The temporary **Diagnostic log** panel is local and bounded to 200 entries.
+It records UTC timestamps, encoded file counts/sizes, per-track decode
+metadata and first-second PCM peak/RMS, AudioContext states, source scheduling,
+clock/source counts every five seconds, completion, stop and errors.
+Green **Play (active)** means scheduled sources exist with a running context;
+amber **Play (waiting)** means resume is pending or the context is not running.
+The button returns to normal when sources end, Stop is pressed, another load
+starts or playback fails. This is not proof of acoustic output. First-second
+PCM stats do not measure the final mix or the speakers.
+
+Retest the three-track demo, then 8x60, then 16x30. Share the diagnostic log
+for the synthetic fixtures if audio remains inaudible; avoid sharing private
+file names. The displayed load/decode time now includes diagnostic scanning.
+Use Codex or browser developer tools on the PC to verify source scheduling,
+clock advancement, control states and completion; report physical sound
+separately. Existing tests can be run with `npm test`; the browser integration
+suite remains separate.
