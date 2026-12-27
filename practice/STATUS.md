@@ -151,3 +151,35 @@ Track 1 first-second measured peak 0.48828, RMS 0.14916 in both sets
 (compared with original impulse RMS 0.00223). This is file analysis,
 not a real-time audio or acoustic measurement. No browser/physical
 listening test performed here. CI now also runs generator unit tests.
+
+## 2026-12-27 — audible tone playback reports
+
+Implementation reference: `9ceba59fd7b24d38897cea81dc47524c1fa3f58b` (tone generator correction).
+The maintainer reports that the corrected test works on the Windows PC
+and on the low-performance Nemone Android tablet. This confirms reported
+audible functional playback following the fixture-only change and supports
+the sparse-impulse audibility hypothesis. Exact checked-out SHA, profile
+(8x60 and/or 16x30), control-by-control checks, full-run completion, updated
+timings, probe output, CPU and peak process memory were not specified;
+do not mark both profiles or all performance criteria as separately passed.
+
+CI [run 52159979155](https://github.com/Vorms/OpenStageMix/actions/runs/52159979155)
+for the tone change: unit job succeeded; browser integration job failed at
+`python tests/run_browser.py`. Keep the distinction between reported
+physical playback and automated browser test status.
+
+### Proposed next gate (requires maintainer approval for implementation)
+
+1. Confirm 8x60 and 16x30 separately on PC/tablet, independent controls,
+   natural end and expected 16x60 WAV limit rejection on PC. Record timing,
+   CPU and peak process memory where available. Preserve the current baseline.
+2. The existing sequential tones exercise 16 scheduled sources but do not
+   represent 16 simultaneously non-silent signals. Consider a separate
+   overlapping synthetic fixture within the existing memory limits.
+3. Plan a separate bounded-memory playback proof of concept for a 5-minute,
+   16-track piece; do not simply increase the current guardrails. At 48 kHz
+   mono Float32 this would be 878.9 MiB fully decoded. A proposed 5-second
+   block is 14.65 MiB for all 16 tracks (29.30 MiB for two blocks; additional
+   encoded data, decoder and browser overhead must be measured). Validate
+   shared-clock continuity, prebuffering, underrun reporting and recovery.
+   This is a proposal, not an approved implementation or measured result.

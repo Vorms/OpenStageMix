@@ -52,7 +52,9 @@ This is a temporary validation aid for mobile devices where multi-file selection
 is difficult. The regular file selector remains available. See attribution in
 examples. A successful Android tablet demo was reported by the maintainer on
 2026-12-27; wider compatibility and quantitative measurements remain pending.
-See [STATUS.md](STATUS.md) for test evidence and CI limitations.
+The corrected audible-tone load test was also reported successful on PC and
+Nemone Android tablet; individual profile and performance acceptance remains
+pending. See [STATUS.md](STATUS.md) for test evidence and CI limitations.
 
 ## Physical-device load tests (consolidation only)
 
