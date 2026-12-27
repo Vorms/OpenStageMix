@@ -9,3 +9,5 @@ __pycache__/
 .env*
 # Only the explicitly identified, generated public-domain example is tracked.
 !/examples/public-domain/*.m4a
+
+/.venv-diagnostics/

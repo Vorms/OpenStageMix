@@ -175,3 +175,55 @@ then run `python tests/run_block_browser.py` (30 s) or
 `python tests/run_block_browser.py --blocks 60` (five minutes). It starts
 a local static server automatically, or accepts an existing `--url`.
 The original browser test and its known M4A issue remain separate.
+
+## Optional Windows loopback diagnostic (synthetic fixtures only)
+
+No browser/audio-engine code is changed. The maintainer reported frequent
+claquements (not every 5 seconds). Use this test to distinguish beating in
+the reference waveform from playback artifacts. SoundCard's Windows
+loopback capture uses stereo because single-channel WASAPI capture is a
+documented limitation. See https://soundcard.readthedocs.io/en/stable/.
+
+On the Windows PC, from `practice`, use a separate local diagnostic virtual
+environment. Do not add these packages to the application or CI dependencies.
+
+```powershell
+python -m venv .venv-diagnostics
+.\.venv-diagnostics\Scripts\python.exe -m pip install numpy scipy soundcard
+.\.venv-diagnostics\Scripts\python.exe tools/analyze_block_capture.py
+.\.venv-diagnostics\Scripts\python.exe -m unittest discover -s tests -p "diagnostic_capture_checks.py"
+```
+
+The first command for analysis reconstructs the exact default-gain sum of
+the six generated 5-second blocks, all sixteen tracks, and writes a local
+Float32 WAV and JSON to `fixtures/diagnostics/`. Listen to reference.wav
+directly in a supported player at low volume, outside Practice. Do the same
+with the block playback. If needed use the following capture:
+
+```powershell
+.\.venv-diagnostics\Scripts\python.exe tools/capture_loopback.py --confirm-synthetic-only --output fixtures/diagnostics/capture.wav
+```
+
+Before recording, close or silence other audio applications and notifications.
+Capture records system output, not a physical microphone; it must contain
+only the synthetic test. Confirm Chrome is routed to the default output.
+Wait for RECORDING, then start the 30-second block test promptly. Keep
+default track levels, no mute or solo changes, and do not change endpoint
+volume while recording. Save the Practice log locally. The tool records 40s
+of stereo PCM float at requested 48 kHz with pre/post-roll. If the target
+endpoint is not stereo or the recorder fails, stop and report; do not change
+the output routing or select a physical microphone without approval.
+
+```powershell
+.\.venv-diagnostics\Scripts\python.exe tools/analyze_block_capture.py --capture fixtures/diagnostics/capture.wav
+```
+
+The script compares each captured channel against the exact summed reference,
+aligns by correlation, fits constant gain/DC and reports RMS residual, dominant
+audio/envelope frequencies, ranked unexpected sample jumps and residuals around
+the five-second boundaries. The local files stay under the ignored fixtures
+directory. Share only numerical results/logs without private device details;
+never commit or upload unrelated audio. A low correlation or nonzero residual
+does not prove an engine fault (clock drift, OS audio effects, resampling,
+capture defects and endpoint processing may contribute). The output loopback
+does not measure physical speaker acoustics.

@@ -113,3 +113,18 @@ and repeated partial cycles at both supported sample rates.
    overlap on all 16 tracks. Do not claim sample-accurate acoustic timing
    without a separate quantitative capture. Keep foreground.
 5. Generate 600s only after 300s acceptance; repeat on both devices.
+
+## Windows loopback comparison (approved diagnostic only)
+
+- Build the default-gain reference directly from the generated WAV chunks and
+  listen to it independently of Practice. Analyze its envelope spectrum.
+- Capture the 30-second block test at constant settings with stereo WASAPI
+  loopback, only synthetic signals, with pre/post-roll. Record the browser log.
+- Compare reference and each channel after integer-sample alignment and gain/DC
+  fitting. Check correlation and residual jumps, especially around five-second
+  junctions; do not assume residuals are defects without accounting for device
+  DSP and drift. A separate capture of known-good standalone reference playback
+  can establish whether the capture/endpoint itself introduces differences.
+- Optional scripts use a private local virtual environment, not runtime
+  dependencies; tests check alignment, injected discontinuity and short capture
+  rejection. The audio player itself remains unchanged.

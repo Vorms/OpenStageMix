@@ -210,3 +210,25 @@ Syntax checks passed for block UI and browser runner. Chromium is not
 installed in this local environment; the new dedicated browser test and
 physical-device playback have not been verified yet. Do not describe the
 mock run as an actual five-minute audible test.
+
+## 2026-12-27 — frequent audible transients in block test
+
+Maintainer reports frequent "paf paf" sounds, much more often than the
+five-second boundaries. Exact device, control settings, underrun count and
+engine log not provided. Approved: Windows loopback capture and comparison
+with theoretical mix, without changing audio playback code.
+
+Local reference reconstruction from generated six-block/16-track fixture at
+default 0.5/16 gain yields peak 0.06094074, RMS 0.00762733, crest factor 7.99,
+maximum adjacent sample step 0.00484657. Envelope spectrum dominant
+frequencies 37, 74, 111, 148, 185 Hz; the evenly spaced tone frequencies create
+rapid constructive/destructive interference, a plausible cause of the subjective
+sound independent of block transitions. This is theoretical file analysis,
+not a recorded PC result. A synthetic gain/delay comparison and injected
+sample jump at 2.0021 s were detected in local validation. Real WASAPI capture
+must run on the user's PC; no physical capture performed in this environment.
+
+Local preflight: Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0; three optional
+diagnostic tests passed, including short-capture rejection. Both diagnostic
+scripts passed Python syntax checks. Windows capture script has not been
+exercised against actual hardware. No application or engine source changed.
