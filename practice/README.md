@@ -260,3 +260,31 @@ Audacity may need an active playback stream to start recording. If it
 misses any of the reference, retain the capture for listening but repeat
 before whole-run correlation. Record only the synthetic fixture, never
 unrelated system audio. No audio engine change is authorized by this test.
+
+## Block loader timing diagnostics (consolidation)
+
+The separate block page now reports one `[load]` line per successfully
+loaded track and one summary per block. Times are monotonic wall-clock
+milliseconds: `headers` covers the fetch call through response headers,
+`body` covers reading the response into an ArrayBuffer, `fetch` sums
+these two, and `decode` covers the decodeAudioData promise. `total`
+includes validation, other overhead and, at block level, prior log rendering.
+Payload Mbit/s is bytes times eight divided by measured fetch seconds and
+one million; it includes request overhead but is not a Wi-Fi PHY rate.
+Browser scheduling, server latency, cache and copying can affect these
+measurements. A zero measured fetch interval reports n/a.
+
+On stop, failure or underrun, a pending track reports the active phase and its
+elapsed time, even if an asynchronous decode has not settled. Audio-clock
+lead is reported by the existing scheduler; a lead below 50 ms is still a
+deadline failure. These extra logs can add main-thread overhead. They do not
+change request order, the two-block logical PCM cap, gain policy, scheduling
+threshold or audio format. The optional instrumentation is off for loader
+callers that do not supply a log callback.
+
+Repeat the same 30-second fixture three times on PC and Nemone with the page
+in the foreground; retain each log (clear before Play), note fixture type,
+device/browser and audible result. The panel keeps the latest 400 lines;
+capture the log promptly after each run. Do not regenerate or replace the
+music fixture unintentionally. Compare per-block fetch/decode sums and
+deadline lead before proposing changes to buffering or transport.

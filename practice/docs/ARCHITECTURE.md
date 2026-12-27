@@ -46,3 +46,18 @@ process memory. At 16 mono tracks, two 5s blocks reserve 29.30 MiB PCM and
 each individual encoded WAV is about 0.46 MiB. Aggregate WAV network data
 rate for real-time replenishment is 1.536 MB/s (12.288 Mbit/s), before
 protocol overhead. This is a fixture experiment, not general streaming.
+
+### Block acquisition observations
+
+An opt-in BlockLoadDiagnostics observer uses performance.now() (wall-clock
+milliseconds, not audio-clock seconds). It records response-header wait,
+body-read time and decode promise duration per sequential track, block totals
+and effective application payload rate. Validation and UI/log overhead remain
+in the end-to-end elapsed time; the measurements do not isolate Wi-Fi,
+decoder CPU or garbage collection. An abort listener reports the current
+track/phase immediately, including non-abortable decoding, and is removed
+when loading settles. It retains no audio payload. Scheduler errors now
+show the measured lead and existing 50 ms minimum; deadline decisions and
+two-block reservations are unchanged. The browser page enables diagnostics;
+other loader callers may omit the observer. Log rendering itself can affect
+main-thread timing; no performance improvement is claimed.

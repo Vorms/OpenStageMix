@@ -307,3 +307,43 @@ This is file analysis only, not a physical listening or real-time result.
 Next: listen to new reference, run 30 seconds then 300 seconds on PC and
 Nemone, record underruns and peak logical PCM reservation; capture any
 unexpected issues. No changes to engine, mixer or loader.
+
+## 2026-12-27 — intermittent Nemone block deadline failures
+
+Source: two maintainer-supplied 30-second device logs, 16 tracks, six planned
+blocks. Base implementation reference: `13779bb30793e15cb9fbfd0fcba1f4b882355d7b`
+(branch head at preparation; actual tablet checkout and fixture type/OS/browser
+version not independently verified). First run reported five blocks completed,
+one underrun (block 6 not ready); completed load times 1.76, 1.71, 1.74,
+2.61, 1.66 s. Second run: 6.39, 4.91, 4.42, 3.57, 4.97 s; block 5 missed
+the scheduling deadline. The reported times combine HTTP acquisition and
+decoding. Peak logical PCM reservation 29.30 MiB. Five completed loads average
+1.896 versus 4.852 s; actual bottleneck not established. Audible quality and
+full-run acceptance remain pending. No private mail content or addresses
+are published.
+
+Maintainer approved timing diagnostics, not a transport or buffering change.
+The block loader optionally measures response-header wait, body-read,
+decode promise duration, block totals and application payload rates. A pending
+phase is reported immediately on abort; a load exception preserves the original
+failure. Deadline error messages report audio-clock lead. Sequential requests,
+48 kHz mono PCM16 grid, gain law, two-block cap and 50 ms threshold are unchanged.
+Log overhead and main-thread scheduling may influence measured durations;
+the figures are not isolated CPU or radio measurements.
+
+Local verification (Node 24.24.0, Python 3.12.16): baseline JS 26/26 and
+Python 11/11; after instrumentation `npm test` 32/32, Python
+`python -m unittest discover -s tests -p 'test_*.py'` 11/11. Node syntax
+checks passed on the new/modified modules. Mock-clock unit tests verify
+timing, payload rates, abort and error reporting, unchanged deadline policy
+and logger failure isolation. A localhost HTTP test with generated smooth
+WAVs retrieved all 16 files (7,680,704 bytes), validated headers and used
+a mock decoder; this is not a physical-device throughput measurement.
+Generated 30-second fixtures locally; the dedicated Playwright browser
+test was attempted but the Chromium executable is missing in this environment.
+No actual browser decode or physical audio validated here.
+
+Next: pull the diagnostic commit locally and run the same 30-second fixture
+three times each on Windows and Nemone, retaining the diagnostic logs.
+Compare fetch/body and decode proportions, deadline lead and the in-flight
+phase on failure; review before any buffer or network-policy change.

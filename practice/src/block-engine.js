@@ -127,9 +127,11 @@ export class BlockEngine {
       source.connect(this.gains[i]);
       source.onended = () => this.sourceEnded(r, entry, source);
     }
-    if (when - this.context.currentTime < MIN_LEAD_SECONDS) throw new Error(`Underrun: block ${entry.index + 1} missed its scheduling deadline.`);
+    const lead = when - this.context.currentTime;
+    if (lead < MIN_LEAD_SECONDS) throw new Error(`Underrun: block ${entry.index + 1} missed its scheduling deadline. Lead=${(lead * 1000).toFixed(1)} ms; minimum=${MIN_LEAD_SECONDS * 1000} ms.`);
     for (const source of entry.sources) source.start(when);
-    if (this.context.currentTime > when) throw new Error(`Underrun: block ${entry.index + 1} start calls crossed deadline.`);
+    const remaining = when - this.context.currentTime;
+    if (remaining < 0) throw new Error(`Underrun: block ${entry.index + 1} start calls crossed deadline. Lead=${(remaining * 1000).toFixed(1)} ms.`);
     entry.buffers = null; // BufferSources now own the decoded samples.
     this.stats.scheduled++;
     this.write(`Block ${entry.index + 1} scheduled at ${when.toFixed(3)} s; lead ${(when-this.context.currentTime).toFixed(3)} s; ${this.tracks} sources.`);
@@ -161,9 +163,12 @@ export class BlockEngine {
   /** Called by a UI timer as a watchdog; scheduling itself uses audio time. */
   check() {
     const r = this.run;
-    if (this.state === 'playing' && r && this.stats.scheduled < this.totalBlocks &&
-        this.context.currentTime >= r.startTime + this.stats.scheduled * BLOCK_SECONDS - MIN_LEAD_SECONDS)
-      this.fail(r, new Error(`Underrun: next block ${this.stats.scheduled + 1} was not ready.`));
+    if (this.state === 'playing' && r && this.stats.scheduled < this.totalBlocks) {
+      const when = r.startTime + this.stats.scheduled * BLOCK_SECONDS;
+      const clock = this.context.currentTime;
+      if (clock >= when - MIN_LEAD_SECONDS)
+        this.fail(r, new Error(`Underrun: next block ${this.stats.scheduled + 1} was not ready. Lead=${((when-clock)*1000).toFixed(1)} ms; minimum=${MIN_LEAD_SECONDS * 1000} ms.`));
+    }
     return this.snapshot();
   }
   fail(r, error) {

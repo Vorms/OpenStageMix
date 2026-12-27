@@ -46,7 +46,8 @@ $('start').onclick = async () => {
     engine?.dispose();
     context ??= new AudioContext({sampleRate:48000});
     engine = new BlockEngine(context,{totalBlocks:Number($('duration').value),
-      loadBlock:(index,signal)=>loadWavBlock(context,index,16,signal), log:s=>log.write(s)});
+      loadBlock:(index,signal)=>loadWavBlock(context,index,16,signal,fetch,{log:s=>log.write(s)}),
+      log:s=>log.write(s)});
     buildControls();
     const pending = engine.start();
     refresh();

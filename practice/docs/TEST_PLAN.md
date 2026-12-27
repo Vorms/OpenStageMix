@@ -152,3 +152,24 @@ to the new theoretical reference before running the 30-second playback,
 then 300 seconds on PC and Nemone, zero underruns, 29.30 MiB peak logical PCM
 reservation and no unexpected audible glitches. Report CPU/process memory
 separately. A steady synthetic tone is not evidence of music quality.
+
+## Block acquisition timing (diagnostic only)
+
+- Verify deterministic mock timing for response headers/body/decode and
+  payload-rate arithmetic, track order and block totals, including zero-time
+  rate handling. Ensure a throwing log does not break playback.
+- Abort during receipt and during a non-abortable decode; report the pending
+  track and active phase immediately, once, without loading later tracks.
+  Validate missing/invalid data still fails, and completed loads remove their
+  abort listeners.
+- Reproduce a block that arrives with 29 ms lead: the unchanged 50 ms limit
+  rejects it, reports the lead and clears PCM reservations. Check watchdog
+  deadline reporting and all existing scheduling/cleanup regressions.
+- Repeat the same actual 30-second fixture on Windows and Nemone three times,
+  recording per-track and block timings, scheduler lead, underruns, PCM
+  reservation and audible observations. Keep page foreground and settings
+  stable; no licensed audio or private network addresses in reports. A fast
+  local HTTP mock-decode test is not a browser or Wi-Fi benchmark.
+- The acceptance criterion remains zero underruns, six completed blocks,
+  29.30 MiB logical peak reservation and no unexpected glitches. Do not
+  alter transport or buffer capacity based on a single log.

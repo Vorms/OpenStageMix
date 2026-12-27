@@ -59,6 +59,7 @@ test('late block is reported as underrun and stops all queued nodes',async()=>{
   engine.check();
   assert.equal(engine.state,'error');
   assert.equal(engine.snapshot().underruns,1);
+  assert.match(engine.snapshot().error,/Lead=0.0 ms; minimum=50 ms/);
   assert.ok(sources.slice(2).every(s=>s.stopped));
   release(fakeBlock(2));
   await settle(engine);
@@ -124,4 +125,24 @@ test('loader aborts without requesting another track',async()=>{
     fetches++; return new Response(new Uint8Array(44+48000*5*2));
   }),{name:'AbortError'});
   assert.equal(fetches,1);
+});
+
+test('block that completes with only 29 ms lead reports the missed 50 ms deadline',async()=>{
+  const {context,sources}=fakeContext();
+  let release;
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:3,loadBlock:async index=>index===2 ?
+    new Promise(resolve=>release=resolve):fakeBlock(1)});
+  await engine.start();
+  const origin=sources[0].when;
+  context.currentTime=origin+5;
+  endBlock(sources,0,1);
+  await Promise.resolve();
+  context.currentTime=origin+10-.029;
+  release(fakeBlock(1));
+  await settle(engine);
+  assert.equal(engine.state,'error');
+  assert.equal(engine.snapshot().underruns,1);
+  assert.match(engine.snapshot().error,/Lead=29.0 ms; minimum=50 ms/);
+  assert.equal(engine.snapshot().reservedPcmBytes,0);
+  assert.equal(sources[2].when,undefined);
 });
