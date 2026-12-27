@@ -1,0 +1,11 @@
+/fixtures/
+/examples/generated/
+/node_modules/
+__pycache__/
+*.wav
+*.m4a
+*.mp3
+*.flac
+.env*
+# Only the explicitly identified, generated public-domain example is tracked.
+!/examples/public-domain/*.m4a
