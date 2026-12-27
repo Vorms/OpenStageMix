@@ -248,3 +248,39 @@ reference. Audacity is a GUI fallback. No Practice playback source changes.
 Local regression: Node 24.24.0 JS tests 26/26; Python 3.12.16 standard tests
 9/9 including three new fake-stream/device tests; syntax check passed for the
 alternate capture script. No actual Windows endpoint capture was performed.
+
+## 2026-12-27 — Practice and independent WASAPI playback comparison
+
+Windows, commit 1457b58. Chrome 159.0.8154.108 completed 6/6 blocks with
+zero reported underruns. For the control, a standalone PyAudioWPatch player
+read the original Float32 reference WAV, duplicated mono to stereo and wrote
+the full signal once with silent margins. No output underflow was reported.
+The default output and Windows volume (96%) stayed fixed during this control.
+The earlier capture lacks an endpoint ID and volume record, so historical
+identity cannot be verified. Excluded exploratory VLC and Windows player
+runs with short tails and a discontinuous callback playback run.
+
+Both 40 s stereo 48 kHz Float32 captures used the diagnostic venv and
+`python tools/capture_loopback_portaudio.py --confirm-synthetic-only --output <wav>`
+followed by `python tools/analyze_block_capture.py --capture <wav> --output-dir <run>`.
+Separate local WAV and JSON files are retained outside the repository.
+Offsets were 0.352896 s (Practice) and 2.393896 s (direct). Left channel,
+30 s aligned windows, original linear levels, residual after gain and DC fit:
+
+| Signal | Peak | RMS | Correlation to reference | Gain | Residual RMS | Top frequencies (Hz) |
+|---|---:|---:|---:|---:|---:|---|
+| Reference | 0.060941 | 0.007627 | 1 | 1 | 0 | 478, 885, 737, 774, 700 |
+| Practice | 0.131820 | 0.020388 | 0.780890 | 2.087331 | 0.012736 | 404, 367, 441, 478, 330 |
+| Direct | 0.129797 | 0.020448 | 0.780519 | 2.092486 | 0.012783 | 404, 367, 441, 478, 330 |
+
+Direct versus Practice, L/R correlations 0.997156/0.997156, fitted gains
+1.000094/1.000090 and RMS residuals 0.00154109/0.00154112. No extra sample lag.
+The largest pairwise residual steps occurred near playback edges. At 5, 10,
+15, 20 and 25 s the left pairwise residual RMS in centered 20 ms windows
+was 0.00002524, 0.00002271, 0.00002835, 0.00003975 and 0.00003618.
+Both reference comparisons show recurring steps near 6.8934 s and every
+7 s thereafter, matching the signal cycle. All three envelopes peak at
+37 Hz. No distinctive five-second seam artifact was evident. Shared output
+processing is plausible. Loopback cannot identify the exact processing stage
+or establish audible clicks at the speakers. Next check would be a controlled
+endpoint processing comparison with maintainer approval.
