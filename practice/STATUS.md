@@ -284,3 +284,26 @@ Both reference comparisons show recurring steps near 6.8934 s and every
 processing is plausible. Loopback cannot identify the exact processing stage
 or establish audible clicks at the speakers. Next check would be a controlled
 endpoint processing comparison with maintainer approval.
+
+## 2026-12-27 — smooth endurance fixture, engine frozen
+
+After the comparative WASAPI report (0.997156 correlation, no distinctive
+five-second seam residual), the maintainer approved continuing endurance
+validation without changing the playback engine. The original beating
+generator mode remains default/reproducible for the archived captures;
+the new explicit smooth mode produces 16 constant-amplitude harmonic
+signals (225–1350 Hz), deterministic distributed phases, same per-track
+4000 PCM16 peak limit, exact same five-second block layout and continuous
+waveform. This is a diagnostic signal, not a musical piece.
+
+Local verification, Node 24.24.0: 26/26 JS tests; Python 3.12.16: 11/11
+tests, including new smooth waveform continuity and crest-factor tests.
+Generated and inspected all 960 five-second smooth WAVs for 300 seconds,
+mono PCM16/48 kHz, 240000 frames each. Seven-second theoretical
+default-gain summed waveform: beating peak 0.06094074, RMS 0.00750439,
+crest 8.12068; smooth peak 0.02003670, RMS 0.01078968, crest 1.85702.
+The 37 Hz envelope component is negligible in the ideal smooth reference.
+This is file analysis only, not a physical listening or real-time result.
+Next: listen to new reference, run 30 seconds then 300 seconds on PC and
+Nemone, record underruns and peak logical PCM reservation; capture any
+unexpected issues. No changes to engine, mixer or loader.

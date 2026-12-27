@@ -146,19 +146,24 @@ unchanged. The new page only handles generated 48 kHz mono PCM16 WAV chunks
 From `practice`, generate five minutes of aligned blocks locally:
 
 ```sh
-python tools/generate_block_fixtures.py --seconds 300
+python tools/generate_block_fixtures.py --mode smooth --seconds 300
 npm test
 python -m unittest discover -s tests -p 'test_*.py'
 ```
 
 The generated `fixtures/blocks` directory contains 60 directories of 16
 five-second WAV chunks (about 439.49 MiB total). It is ignored by Git.
-The waveform is 16 overlapping low-amplitude modulated test tones, continuous
-across chunk boundaries. Start listening at low volume. Open **Experimental
+The smooth endurance fixture uses 16 continuously overlapping distinct
+harmonics (225–1350 Hz), constant amplitude and distributed deterministic
+phases, continuous across chunk boundaries. The signal is synthetic, not music.
+The historical 37 Hz beating fixture remains the default generator mode for
+reproducibility; regenerate it with `--mode beating` in a separate output folder
+when comparing the archived loopback report. Do not overwrite archived capture
+files. Start listening at low volume. Open **Experimental
 long-duration block test** on the original page (or `/blocks.html`). Select
 30 seconds first (six blocks), then five minutes (60 blocks). Close other
 reference-player tabs on the tablet to avoid retaining their audio buffers.
-For ten minutes, generate again with `--seconds 600` before selecting it.
+For ten minutes, generate again with `--mode smooth --seconds 600` before selecting it.
 
 The status shows completed blocks, elapsed audio time, underruns and logical
 PCM reservation. Expected peak: 29.30 MiB for two blocks with 16 tracks.

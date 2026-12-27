@@ -137,3 +137,18 @@ Reject non-loopback devices, short reads and overflows; do not claim a
 clean recording until a whole-run capture is available. Audacity WASAPI
 loopback is an independent GUI fallback. Compare with the same reference
 using the existing analysis script; do not change the mixer or fixtures.
+
+## Smooth endurance fixture (fixture-only change)
+
+The comparative 30-second capture reported high agreement between Practice
+and independent playback, without distinctive errors at the five-second
+boundaries. Keep the original beating fixture reproducible. The approved
+smooth fixture replaces the equal-spaced modulated signals with 16 distinct
+steady harmonics (225–1350 Hz, 75 Hz spacing), distributed phases and the
+same 4000 PCM16 per-track amplitude limit. It remains continuous across
+blocks and all tracks are active. Check waveform continuity, reference crest
+factor below 2.2, unchanged track count, frame count and disk size. Listen
+to the new theoretical reference before running the 30-second playback,
+then 300 seconds on PC and Nemone, zero underruns, 29.30 MiB peak logical PCM
+reservation and no unexpected audible glitches. Report CPU/process memory
+separately. A steady synthetic tone is not evidence of music quality.
