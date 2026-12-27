@@ -128,3 +128,26 @@ statistics, disposal, and failure fallback. Syntax checks for app.js,
 engine.js and engine-diagnostics.js passed. The browser executable is not
 available locally; real analyser and acoustic output validation remain
 pending on the PC.
+
+## 2026-12-27 — audible fixture correction
+
+The maintainer reports the 3-track M4A demonstration remains audible and
+the 8-track impulse test is inaudible; direct playback of track-01.wav
+outside Practice produces small clicks. Approved change: add an optional
+audible test tone generator; preserve default impulse data exactly for
+synchronization measurements. Tone fixtures retain the same file paths,
+size, duration, sample rate, track count and peak source amplitude, but
+use 200 ms tones with 10 ms fades in exclusive 250 ms slots. The 8-track
+subset of a 16-track set has two expected silent seconds per four-second
+cycle. No changes to playback code, gain policy, diagnostics or limits.
+Device listening test remains pending.
+
+Local verification: Node 24.24.0 (20/20 JS tests), Python 3.12.16
+(4/4 generator tests via `python -m unittest discover -s tests -p 'test_*.py'`).
+Both 16-track tone sets were generated and inspected: each 30-second WAV
+has exactly 1,440,000 frames and each 60-second WAV exactly 2,880,000;
+all are mono PCM16 at 48 kHz. Total sizes 43.95 and 87.89 MiB respectively.
+Track 1 first-second measured peak 0.48828, RMS 0.14916 in both sets
+(compared with original impulse RMS 0.00223). This is file analysis,
+not a real-time audio or acoustic measurement. No browser/physical
+listening test performed here. CI now also runs generator unit tests.

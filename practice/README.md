@@ -60,8 +60,8 @@ Generate the two WAV fixture sets once from the `practice` directory.
 No FFmpeg, music files or additional packages are needed.
 
 ```sh
-python tools/generate_test_audio.py --rate 48000 --seconds 60 --count 16 --output fixtures/device-60s
-python tools/generate_test_audio.py --rate 48000 --seconds 30 --count 16 --output fixtures/device-30s
+python tools/generate_test_audio.py --mode tone --rate 48000 --seconds 60 --count 16 --output fixtures/device-60s
+python tools/generate_test_audio.py --mode tone --rate 48000 --seconds 30 --count 16 --output fixtures/device-30s
 ```
 
 The files are generated locally and ignored by Git (about 132 MiB total).
@@ -69,7 +69,17 @@ With the existing static server running on the PC, refresh the tablet page.
 Use **Test: 8 tracks · 60 s**, then **Test: 16 tracks · 30 s**; press Play
 after each load. On the low-end tablet, reload the page between cases to
 reduce retained memory from the previous run. Listen at low volume, adjust levels, mute/solo, stop and
-restart. These are non-musical impulse signals, not songs. Record the
+restart. These are non-musical sequential tones, not songs. Each track emits
+one 200 ms tone in its own 250 ms slot of a 4-second cycle, with a 10 ms fade
+at each edge. Frequencies are 440 Hz plus 55 Hz per zero-based track; peak
+PCM16 amplitude is 16000 (same as the original impulse). The 8-track button
+loads tracks 1–8 of the 16-track set, so expect two seconds of tones followed
+by two seconds of silence. In the 16-track case all slots sound in sequence.
+Regenerate both directories after updating the generator; existing files
+are overwritten in place. Refresh the browser; if its first-second stats
+still report peak 0.48830 and RMS 0.00223 for track 1, check the files and
+reload without cache. Later-slot tracks naturally have zero first-second RMS.
+Record the
 status line (sample rate, PCM MiB, load/decode seconds), any glitches,
 control response, device/browser versions and whether the full duration played.
 The time shown is fetch/file acquisition plus decoding and engine creation,
@@ -98,7 +108,8 @@ for the synthetic fixtures if audio remains inaudible; avoid sharing private
 file names. The displayed load/decode time now includes diagnostic scanning.
 Use Codex or browser developer tools on the PC to verify source scheduling,
 clock advancement, control states and completion; report physical sound
-separately. Existing tests can be run with `npm test`; the browser integration
+separately. Existing tests can be run with `npm test` and
+`python -m unittest discover -s tests -p 'test_*.py'`; the browser integration
 suite remains separate.
 
 ### Engine-level diagnostic probe
@@ -116,8 +127,8 @@ differ temporarily from the programmed target. No gain policy is changed.
 For the same 8x60 WAV test, press Play and let it run for five to ten seconds.
 Look for `[engine] Mix probe:` lines with peak, RMS, and nonzero sample counts.
 A nonzero reading demonstrates signal at this mono post-gain tap, but not
-physical speaker output. A zero reading can occur during silence or between
-short impulses; check several windows before drawing a conclusion. The
+physical speaker output. A zero reading can occur during intentional silence (or between
+short impulses in the original fixture); check several windows before drawing a conclusion. The
 measurement is not a continuous capture and stereo cancellation in a mono
 downmix is possible. If the analyser is unavailable, the log reports it
 and playback keeps the original routing. Share the log from the synthetic

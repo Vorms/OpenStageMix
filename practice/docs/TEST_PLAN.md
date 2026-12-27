@@ -78,3 +78,20 @@ record exact model, OS/browser and SHA when available.
 - Unit tests check tap routing, probe statistics, lifecycle, unchanged shared
   scheduling and fallback when the analyser or logger fails. A mock-node
   result is not proof of real browser rendering.
+
+## Audible-tone fixture correction
+
+After direct playback of the original WAV produced small clicks, the
+maintainer approved a fixture-only change. Use `--mode tone` for the
+device-load tests; keep default `impulse` for offline marker timing.
+At 48 kHz, expect 9600 tone frames per track slot, 2400 silent frames
+afterward, 480-frame fades, and a 192000-frame cycle for 16 tracks.
+Peak PCM16 magnitude must not exceed 16000. All WAV durations, sample
+rates, track counts and byte sizes remain unchanged. The 8-track subset
+plays the first eight slots then has two intentional silent seconds.
+Acceptance: hear distinct tones in order, each mute/solo affects only
+the corresponding track, no unplanned dropouts. Repeat on PC and tablet.
+Use the engine log for diagnosis if still inaudible; do not increase mixer
+gain or change the engine. Python regression tests check exact original
+marker bytes, tone slot isolation, frequency/amplitude, exact duration
+and repeated partial cycles at both supported sample rates.
