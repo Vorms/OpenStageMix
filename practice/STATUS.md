@@ -420,3 +420,44 @@ Next: generate M4A from the existing WAV set on the Windows PC without
 replacing the WAV data, run installed Chrome AAC test, and repeat on Nemone
 under comparable conditions. Confirm probe, full playback, audible seams,
 and timings before any wider change or longer test.
+
+## 2026-12-27 — approved offline music preprocessor (v0.0.4)
+
+Maintainer approved the preprocessor on the same proof-of-concept branch,
+separate from the audio engine. Baseline: v0.0.3,
+`8717d621263ec6559da29154f78866268abef327`. The approved scope is
+local import of 1–16 already-aligned stems, common 48 kHz mono PCM16 grid,
+explicit stereo averaging/selected duration, five-second WAV and optional
+AAC blocks, silent slots to keep the current 16-track UI, and a private
+JSON manifest. No changes to either player engine, loader, schedule,
+guardrails, gain or UI controls; version metadata incremented together
+as required. No Nextcloud integration, tempo or score processing, catalog,
+archive download/extraction or source separation. The UI still displays
+numbered tracks; operator uses the manifest and activates the private
+bundle at the existing fixture paths, without overwriting baseline data.
+Exact equal decoded lengths are required; no automatic alignment.
+
+Local validation (Node 24.24.0, Python 3.12.16, FFmpeg/ffprobe 7.1.6):
+baseline JS 38/38 and Python 14/14 passed; final `npm test` 38/38 and
+`python -m unittest discover -s tests -p 'test_*.py'` 21/21, including
+real FFmpeg conversion of WAV, FLAC, MP3 and M4A, resampling, stereo
+downmix, exact WAV join with crop/pad, error cleanup and AAC files.
+`python -m compileall -q tools/preprocess_song.py tools/preprocessor tests/test_preprocessor.py`
+and `node --check src/version.js` succeeded. CLI smoke using two locally
+generated one-second non-musical WAV inputs, `--seconds 30`, generated
+96 WAV files, 96 AAC files and one probe, with 14 silent track slots;
+WAV 46,084,224 bytes and AAC 297,819 bytes including the probe
+(not representative music bandwidth due to extensive silence). Every one
+of the 97 AAC files checked by ffprobe and FFmpeg had mono 48 kHz,
+time base 1/48000, duration 240640 frames and exact decoded frame count.
+No browser executable available (Playwright Chromium missing; system
+Chromium launcher has no executable); browser playback not tested.
+No real music was retrieved, imported, committed or measured.
+
+Next: preserve v0.0.3 baseline fixtures and complete prior AAC device
+tests. Download/extract the authorized multitracks on the Windows PC,
+select aligned stems only, run the README CLI for 30 seconds, review
+the manifest, activate both formats locally, test WAV then AAC on PC and
+Nemone. Record logs and subjective continuity/controls without private
+source names. A full song is a separate acceptance gate. Do not merge
+the draft PR before device validation.

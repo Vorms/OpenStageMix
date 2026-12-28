@@ -40,3 +40,17 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
   on each target device before longer endurance tests.
 - No generic import, production codec compatibility or gapless acceptance
   is claimed solely from marker-probe or mock results.
+
+## Offline preprocessor experiment (approved)
+- Accept 1–16 local, pre-aligned WAV/M4A/FLAC/MP3 stems in explicit order or
+  deterministic directory order. Reject ambiguous stream count, unsupported
+  channels/files, duplicate paths, unequal decoded frame counts and existing
+  output. Require explicit consent for stereo averaging.
+- Emit 16 slots, mono PCM16/48 kHz, 240000 frames and 480044 bytes per WAV
+  chunk; preserve continuous per-stem sample grid. Explicit test duration of
+  30/300/600 seconds; report uniform crop/pad and silent extra slots.
+- Optional AAC-LC generation must reuse the existing padding/probe procedure.
+  Manifest reports source names, ordering, timing/grid, count and sizes;
+  no absolute paths. No source rewrite, upload, or partial published bundle.
+- Preserve both player engines, fixed paths and guardrails. Real musical
+  listening/decoder results remain pending; no production import claim.

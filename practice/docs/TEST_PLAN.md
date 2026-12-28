@@ -203,3 +203,18 @@ separately. A steady synthetic tone is not evidence of music quality.
   lead, actual completion and subjective listening separately.
 - An audible seam or unexpected discontinuity requires independent
   measurement; probe timing is not seam quality or physical sound proof.
+
+## Offline stem preprocessor acceptance
+- Run all existing JS/Python tests plus `test_preprocessor.py`. Unit tests
+  check order, count/format/duration validation, exact WAV headers, boundary
+  samples and silent slots. FFmpeg integration uses deterministic generated
+  non-musical ramps: resampling, explicit stereo downmix, crop/pad, matching
+  PCM concatenation, AAC probe and representative decoded frame counts,
+  manifest/file sizes, source preservation and error cleanup.
+- CLI smoke test from practice, with private ignored output. Existing
+  bundle rejection and mismatch/corrupt input must leave sources intact.
+- Run the existing browser regression when Chromium is available; compare
+  the WAV and AAC import of the same real 30-second excerpt on PC/Nemone,
+  no underruns or audible seams, all blocks ended. Verify control mapping
+  using the manifest; preserve baseline synthetic fixtures. Only after
+  success progress to the whole song. Do not use private music in CI.

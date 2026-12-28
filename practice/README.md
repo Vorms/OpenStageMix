@@ -292,7 +292,7 @@ deadline lead before proposing changes to buffering or transport.
 
 ## Practice version
 
-The prototype displays `Practice v0.0.3` below the heading on both the
+The prototype displays `Practice v0.0.4` below the heading on both the
 reference player and the block playback page. The same label is included
 in the diagnostic log at the start of a load or playback request, including
 after clearing the log. Report that label with the Git commit and fixture.
@@ -357,3 +357,81 @@ python tests/run_block_browser.py --format m4a --channel chrome
 
 The first remains the default WAV CI test. The second requires the M4A
 fixtures and a locally installed Chrome; report AAC results separately.
+
+## Local music preprocessor (v0.0.4, approved isolated experiment)
+
+Download and extract authorized stems yourself, **outside the public repository**.
+Do not import full-mix reference files alongside individual stems, unrelated
+songs, or publish the resulting fixture bundle. The preprocessor is offline:
+Python 3.12, FFmpeg and ffprobe on PATH; no new Python or browser packages.
+Use a directory containing only the intended stems (1–16), or list files
+explicitly in desired track order. From `practice` on Windows PowerShell:
+
+```powershell
+python tools/preprocess_song.py --input-dir "C:\Music\MySong\Stems" --seconds 30 --downmix-stereo
+```
+
+The quoted path is an example; substitute the actual extracted folder. The
+folder is scanned nonrecursively in filename order. Alternatively pass quoted
+WAV, FLAC, MP3 or M4A paths as positional arguments. Select stems already
+exported from the same timeline origin; equal decoded lengths are necessary
+but not proof of musical alignment. Stereo is rejected unless the explicit
+downmix option is given (L+R divided by two, no loudness normalization).
+Tracks are decoded/resampled once to PCM16 mono 48 kHz, then split into exact
+5-second blocks. Original inputs are untouched. An import with fewer than
+16 tracks uses silent extra slots; more than 16 is rejected. Source lengths
+must match exactly after conversion; the program does not guess alignment.
+
+The explicit `--seconds 30` prepares the first 30 seconds or silence-pads
+the end if shorter. For a full song, choose 300 or 600 seconds as appropriate
+(after the short test is validated); any excess is cropped by the selected
+test duration. The manifest records actual source, crop/pad lengths, ordered
+track labels, formats and byte counts. The existing page does not read this
+manifest yet: it shows Track 1–16 and its three fixed durations. It expects the
+exact existing fixture paths. AAC uses the same encoder/probe/640-frame
+tail as v0.0.3. `--wav-only` is useful for an initial offline conversion and
+skips AAC; do not compare it against old AAC fixtures.
+
+By default the output is the ignored private directory
+`fixtures/imported-song/`, with `blocks/`, `blocks-m4a/` and
+`manifest.json`. To import another duration, use another new output
+directory under `fixtures/` or outside the repository. The tool does not
+overwrite an existing bundle; errors remove incomplete staging files.
+Keep disk space for the output (16 slots use about 461 MB WAV plus AAC
+for five minutes), one full decoded stem and the original archive.
+Review the manifest before enabling playback.
+
+### Activate on the existing block test page
+
+Stop playback and the local server. **Keep the previous fixture set** for
+regression tests. The following example assumes all backup names are unused
+and the new bundle contains both formats. Run from `practice`:
+
+```powershell
+$ErrorActionPreference = "Stop"
+if ((Test-Path fixtures/blocks-baseline) -or (Test-Path fixtures/blocks-m4a-baseline)) {
+    throw "Backup exists; choose unique backup names before continuing."
+}
+# If either original exists, preserve it under a unique unused name.
+if (Test-Path fixtures/blocks) { Rename-Item fixtures/blocks blocks-baseline }
+if (Test-Path fixtures/blocks-m4a) { Rename-Item fixtures/blocks-m4a blocks-m4a-baseline }
+Copy-Item fixtures/imported-song/blocks fixtures/blocks -Recurse
+Copy-Item fixtures/imported-song/blocks-m4a fixtures/blocks-m4a -Recurse
+python -m http.server 8080 --bind 0.0.0.0
+```
+
+If a backup name exists, stop and choose another name before copying.
+For a WAV-only import, skip the AAC copy and select WAV. Keep the server
+on a trusted private LAN, not internet-facing: Python's static server has
+no authentication and can serve all files under its root. Keep original
+music and the archive outside the served tree. Load `blocks.html` on the
+PC and then Nemone, select the generated duration (30 seconds first) and
+WAV, listen at low volume, then repeat in AAC with the same stems.
+Use the private manifest to map numbered controls to instruments. Check
+all blocks ended, zero underruns, waveform seams, synchronization and
+independent controls. Do not publish private manifests, recordings or logs
+with source names. Restore the previous fixture directories after testing.
+No ZIP extraction, source separation, tempo detection, score handling,
+automatic alignment, stereo playback, catalog discovery or Nextcloud
+integration in this increment. The browser player is unchanged except
+for the required version label.

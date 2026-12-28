@@ -79,3 +79,17 @@ decoded buffer/copy/probe are transient allocations beyond the unchanged
 29.30 MiB logical reservation; browser process memory is not measured.
 The clock, scheduled source grid and mixer are unchanged. Independent
 compression can introduce seam artifacts despite a correct sample grid.
+
+### Offline stem import (approved v0.0.4)
+The independent Python CLI `tools/preprocess_song.py` composes an
+AudioConverter (probe/decode/resample), FixtureWriter (fixed-grid WAV chunks,
+reuse existing AAC encoder/probe), and Preprocessor (validation, staging,
+manifest). Decode complete stems to temporary mono PCM16/48 kHz raw files,
+one stem at a time; read only one five-second PCM block at a time. Reject
+unequal decoded lengths; the operator supplies the source alignment and
+explicitly permits stereo averaging. Same common crop/pad at the selected
+test duration, and silent slots to reach 16 tracks. Publish a local bundle
+only after successful processing; no remote access or source modification.
+The manifest is operator-facing metadata, not a browser contract yet.
+The existing two fixed fixture paths and player engine remain unchanged;
+operator activation keeps baseline fixtures separately.
