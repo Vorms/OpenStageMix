@@ -28,7 +28,9 @@ def validate_report(body):
         raise ValueError("Invalid report schema")
     if not isinstance(report.get("version"), str) or not re.fullmatch(r"\d{1,6}\.\d{1,6}\.\d{1,6}", report["version"]):
         raise ValueError("Invalid version")
-    if report.get("format") not in ("wav", "m4a") or report.get("durationSeconds") not in (30, 300, 600):
+    duration = report.get("durationSeconds")
+    if (report.get("format") not in ("wav", "m4a") or type(duration) is not int
+            or not 10 <= duration <= 600 or duration % 5):
         raise ValueError("Invalid format or duration")
     if not isinstance(report.get("log"), str) or not report["log"].strip():
         raise ValueError("Missing log")

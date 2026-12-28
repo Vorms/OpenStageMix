@@ -520,3 +520,27 @@ verifies literal label and report privacy; syntax checks passed.
 Real browser/device label validation and analysis of the two local
 reports remain pending. Keep draft PR open; no further development
 without approval.
+
+## 2026-12-28 — approved full-song playback and pause (v0.0.7)
+
+Baseline: 9b82e21ba73469523151405ec36c2be967985094 (v0.0.6);
+maintainer reports correct track labels and successful tablet operation.
+Scope: simplified mixer, full prepared song, pause/resume. No changes to
+audio scheduling, WAV/AAC loaders, gain law or two-block memory ceiling.
+Full-song preparation rejects >600 seconds, preserves decoded source frames
+and uses existing grid metadata; excerpt remains explicitly identified.
+AudioContext suspension preserves the timeline and all mix settings.
+Diagnostic display defaults closed; explicit private report upload retained.
+The report server accepts arbitrary valid five-second grid durations.
+
+Local evidence (Node 24.24.0, Python 3.12.16, FFmpeg 7.1.6):
+baseline npm test 48/48 and Python unittest 24/24; final npm test 51/51,
+python -m unittest discover -s tests -p 'test_*.py' 27/27. Includes arbitrary
+duration validation, full-source PCM and tail verification, pause across
+block boundary, failed transition, and hidden log/archive integration.
+JS and Python syntax checks passed. Browser test updated to check pause
+and frozen progress; local Playwright launch blocked (Chromium wrapper
+exists but executable /usr/lib/chromium/chromium missing). CI browser
+and physical PC/Nemone playback are pending, WAV and M4A not interchangeable.
+No private audio or reports in the revision. Keep v0.0.6 fixtures for
+regression and use WAV first on the tablet.

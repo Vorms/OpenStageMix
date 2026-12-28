@@ -5,24 +5,27 @@ import {DiagnosticLog} from './diagnostics.js';
 import {BlockAudioDiagnostics, contextDetails} from './block-diagnostics.js';
 import {ReportLog, sendReport} from './report-log.js';
 import {loadTrackManifest} from './track-manifest.js';
+import {PauseTransport} from './pause-transport.js';
 import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
 $('practice-version').textContent = PRACTICE_VERSION_LABEL;
 const archive = new ReportLog();
 const panelLog = new DiagnosticLog(text => {
+  if (!$('diagnostics').open) return;
   const panel = $('log');
   panel.textContent = text;
   panel.scrollTop = panel.scrollHeight;
 }, 400);
-let context, engine, audioDiagnostics, runInfo, sending = false;
-let trackNames = null, namesFormat, namesPending = false, namesRequest;
+let context, engine, transport, audioDiagnostics, runInfo, sending = false;
+let playbackManifest = null, trackNames = null, namesFormat, namesPending = false, namesRequest;
 const log = {write(message) {
   panelLog.write(message);
   archive.append(panelLog.lines.at(-1));
 }};
+$('diagnostics').ontoggle = () => { if ($('diagnostics').open) panelLog.render(panelLog.lines.join('\n')); };
 $('clear').onclick = () => panelLog.clear();
 $('send-log').onclick = async () => {
-  if (!runInfo || sending || engine?.snapshot().busy ||
+  if (!runInfo || sending || transport?.pending || engine?.snapshot().busy ||
       ['playing', 'buffering'].includes(engine?.state)) return;
   sending = true;
   refresh();
@@ -42,20 +45,25 @@ $('send-log').onclick = async () => {
 function refresh() {
   const s = engine?.check();
   const active = Boolean(s && ['playing','buffering'].includes(s.state));
-  $('send-log').disabled = !runInfo || active || Boolean(s?.busy) || sending;
-  $('start').disabled = active || Boolean(s?.busy) || sending || namesPending;
+  const busy = Boolean(s?.busy || transport?.pending);
+  $('send-log').disabled = !runInfo || active || busy || sending;
+  $('start').disabled = active || busy || sending || namesPending;
   if (!s) return;
-  $('start').dataset.state = s.state;
-  $('start').textContent = s.state === 'playing' ? 'Playing' : s.state === 'buffering' ? 'Buffering' : 'Play';
-  $('audio-diagnostics').disabled = active || s.busy || sending;
+  const state = s.state === 'playing' && transport?.paused ? 'paused' : s.state;
+  $('start').dataset.state = state;
+  $('pause').disabled = s.state !== 'playing' || Boolean(transport?.pending);
+  $('pause').textContent = transport?.paused && active ? 'Resume' : 'Pause';
+  $('start').textContent = state === 'paused' ? 'Paused' : state === 'playing' ? 'Playing' : state === 'buffering' ? 'Buffering' : 'Play';
+  $('audio-diagnostics').disabled = active || busy || sending;
   $('stop').disabled = !active;
-  $('duration').disabled = active || s.busy;
-  $('format').disabled = active || s.busy;
+  $('duration').disabled = active || busy;
+  $('format').disabled = active || busy;
   $('progress').max = s.duration;
   $('progress').value = s.elapsed;
-  if (s.state === 'playing') audioDiagnostics?.poll();
+  if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
-  $('status').textContent = `${s.state} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns}${s.error ? ' · '+s.error : ''}`;
+  $('status').textContent = `${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
+  $('diagnostic-status').textContent = `${state} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns}${s.error ? ' · '+s.error : ''}`;
 }
 /** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
 async function refreshTrackNames() {
@@ -65,16 +73,20 @@ async function refreshTrackNames() {
   const request = new AbortController();
   namesRequest = request;
   const format = $('format').value;
+  playbackManifest = null;
   trackNames = null;
+  setDurationOptions();
   namesFormat = format;
   namesPending = true;
   $('metadata-status').textContent = 'Loading track names…';
   refresh();
   const timer = setTimeout(()=>request.abort(), 3000);
   try {
-    const names = await loadTrackManifest(format, fetch, request.signal);
+    const manifest = await loadTrackManifest(format, fetch, request.signal);
     if (namesRequest !== request) return;
-    trackNames = names;
+    playbackManifest = manifest;
+    const names = trackNames = manifest?.tracks ?? null;
+    setDurationOptions();
     $('metadata-status').textContent = names ?
       `Source track names loaded (${names.filter(t=>!t.silent).length} source tracks).` :
       'No track manifest: numbered controls.';
@@ -90,6 +102,16 @@ async function refreshTrackNames() {
   }
 }
 $('format').onchange = refreshTrackNames;
+function setDurationOptions() {
+  const full = $('duration-full');
+  full.disabled = !playbackManifest;
+  full.textContent = playbackManifest ?
+    `${playbackManifest.playedSeconds < playbackManifest.sourceSeconds ? 'Prepared excerpt' : 'Full song'} (${playbackManifest.playedSeconds.toFixed(1)} s audio; ${playbackManifest.blockCount*5} s playback)` :
+    'Full song (manifest required)';
+  for (const n of [6,60,120])
+    $('duration-'+n).disabled = Boolean(playbackManifest && n > playbackManifest.blockCount);
+  $('duration').value = playbackManifest ? 'full' : '6';
+}
 
 function buildControls() {
   $('tracks').replaceChildren();
@@ -119,9 +141,12 @@ function controlChanged(i, property, value) {
 }
 $('start').onclick = async () => {
   try {
-    if (namesPending || sending || engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
+    if (namesPending || sending || transport?.pending || engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
     const format = $('format').value;
     if (!['wav','m4a'].includes(format)) throw new Error('Invalid fixture format.');
+    const totalBlocks = $('duration').value === 'full' ? playbackManifest?.blockCount : Number($('duration').value);
+    if (!Number.isInteger(totalBlocks) || totalBlocks < 2 || totalBlocks > 120 ||
+        (playbackManifest && totalBlocks > playbackManifest.blockCount)) throw new Error('Invalid prepared duration.');
     audioDiagnostics?.dispose();
     audioDiagnostics = undefined;
     engine?.dispose();
@@ -131,7 +156,7 @@ $('start').onclick = async () => {
     panelLog.clear();
     $('report-status').textContent = '';
     runInfo = {startedAt: new Date().toISOString(), format,
-      durationSeconds: Number($('duration').value) * 5,
+      durationSeconds: totalBlocks * 5,
       userAgent: navigator.userAgent, platform: navigator.platform,
       audioDiagnostics: $('audio-diagnostics').checked};
     log.write(`${PRACTICE_VERSION_LABEL}; block playback requested; format=${format.toUpperCase()}.`);
@@ -146,7 +171,8 @@ $('start').onclick = async () => {
     const diagnostics = {log:s=>log.write(s)};
     const loadBlock = format === 'm4a' ? createM4aLoader(context,16,fetch,diagnostics) :
       (index,signal)=>loadWavBlock(context,index,16,signal,fetch,diagnostics);
-    engine = new BlockEngine(context,{totalBlocks:Number($('duration').value),
+    transport = new PauseTransport(context, message=>log.write(message));
+    engine = new BlockEngine(context,{totalBlocks,
       loadBlock: async (index, signal) => {
         const buffers = await loadBlock(index, signal);
         signal.throwIfAborted();
@@ -165,6 +191,14 @@ $('start').onclick = async () => {
     $('status').textContent=String(e.message??e);
     refresh();
   }
+};
+$('pause').onclick = async () => {
+  if (engine?.state !== 'playing' || transport?.pending) return;
+  const pending = transport.toggle();
+  refresh();
+  try { await pending; }
+  catch (e) { log.write('Pause/resume failed: '+String(e.message??e)); $('report-status').textContent = 'Pause/resume failed: '+String(e.message??e); }
+  finally { refresh(); }
 };
 $('stop').onclick = () => {engine?.stop(); log.write('Stop requested.'); refresh();};
 setInterval(refresh,250);

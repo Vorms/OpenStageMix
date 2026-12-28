@@ -83,6 +83,12 @@ class DiagnosticServerTests(unittest.TestCase):
                 self.assertEqual(self.request(**kwargs)[0],expected)
         self.assertEqual(list(self.logs.iterdir()), [])
 
+    def test_arbitrary_grid_duration(self):
+        self.assertEqual(self.request(body=json.dumps({**sample(), "durationSeconds": 185}))[0], 201)
+        for duration in (5, 13, 605, 15.0, True, "15"):
+            with self.subTest(duration=duration):
+                self.assertEqual(self.request(body=json.dumps({**sample(), "durationSeconds": duration}))[0], 400)
+
     def test_logs_must_be_outside_repo(self):
         with self.assertRaisesRegex(ValueError, "outside the repository"):
             ReportStore(self.web / "logs", self.web)

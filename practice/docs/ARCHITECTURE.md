@@ -120,3 +120,19 @@ results in visible numbered controls. The player never classifies audio,
 reorders slots, or changes routing; private label text is not included
 in diagnostic logs. Directory activation must preserve audio/manifest
 identity (verify file sets and SHA-256 when attaching legacy metadata).
+
+### Full prepared duration and pause (v0.0.7)
+
+The manifest's validated block count (2–120), exact source and played frame
+counts determine the default prepared duration. Full-song import chooses the
+grid from the first decoded stem and rejects unequal subsequent lengths or
+sources greater than 600 seconds; only the final grid interval is padded
+(minimum two blocks). The UI never downloads the complete source.
+
+PauseTransport owns the asynchronous suspend/resume transition outside
+BlockEngine. AudioContext.currentTime, in seconds, is the sole playback clock.
+Suspension freezes already scheduled nodes, gain state and watchdog deadlines;
+an in-flight load may finish, within the existing two-block reservation limit.
+No new sources are created by the transport. Stop cancels the run and Play
+cannot start another run while a context transition is pending. Diagnostics
+are collected in memory independently of the collapsed display.

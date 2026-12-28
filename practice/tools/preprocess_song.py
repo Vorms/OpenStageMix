@@ -14,8 +14,11 @@ def main(argv=None):
     parser.add_argument("--input-dir", type=Path,
                         help="Nonrecursive folder of stems only, sorted by filename")
     parser.add_argument("--output", type=Path, default=Path("fixtures/imported-song"))
-    parser.add_argument("--seconds", type=int, choices=DURATIONS, required=True,
+    duration = parser.add_mutually_exclusive_group(required=True)
+    duration.add_argument("--seconds", type=int, choices=DURATIONS,
                         help="Explicit test duration; crop or silence-pad all stems equally")
+    duration.add_argument("--full-song", action="store_true",
+                          help="Preserve all source audio; pad to the five-second grid (max 10 min)")
     parser.add_argument("--downmix-stereo", action="store_true",
                         help="Allow stereo input; average left and right into mono")
     parser.add_argument("--wav-only", action="store_true", help="Skip optional AAC encoding")

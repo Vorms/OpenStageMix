@@ -6,26 +6,29 @@
 <style>
 body{font:16px system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#18283a;background:#f6f8fa}
 main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px}button,input,select{font:inherit}button{padding:.45rem .8rem}.track span{overflow-wrap:anywhere;min-width:0}.track{display:grid;grid-template-columns:1fr 1fr auto auto;gap:.5rem;align-items:center;border-bottom:1px solid #e8edf2;padding:.65rem 0}@media(max-width:480px){.track{grid-template-columns:1fr 1fr}.track input[type=range]{width:100%}}
-#start[data-state=playing]{background:#176b38;color:white}#start[data-state=buffering]{background:#855900;color:white}
+#start[data-state=playing]{background:#176b38;color:white}#start[data-state=paused]{background:#855900;color:white}#start[data-state=buffering]{background:#855900;color:white}
 #log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto;background:#17212d;color:#edf3fa;padding:.75rem;font:12px/1.5 ui-monospace,monospace}progress{width:100%}
 </style>
 <main>
 <a href="./">Reference player</a>
-<h1>Block playback test</h1>
+<h1>Practice mixer</h1>
 <p><small id="practice-version">Version unavailable</small></p>
-<p>16 aligned fixture tracks, five-second blocks. Start at low listening volume.</p>
+<p>Start at low listening volume.</p>
 <p><label>Format <select id="format"><option value="wav">WAV (reference)</option><option value="m4a">M4A / AAC 128 kbit/s (experimental)</option></select></label></p>
-<label>Duration <select id="duration"><option value="6">30 seconds</option><option value="60">5 minutes</option><option value="120">10 minutes (if generated)</option></select></label>
-<button id="start" type="button">Play</button> <button id="stop" type="button" disabled>Stop</button>
+<label>Duration <select id="duration"><option id="duration-full" value="full" disabled>Full song (manifest required)</option><option id="duration-6" value="6" selected>30 seconds</option><option id="duration-60" value="60">5 minutes</option><option id="duration-120" value="120">10 minutes (if generated)</option></select></label>
+<button id="start" type="button">Play</button> <button id="pause" type="button" disabled>Pause</button> <button id="stop" type="button" disabled>Stop</button>
 <p id="status" role="status">Ready.</p>
 <progress id="progress" max="30" value="0" aria-label="Playback progress"></progress>
-<h2>Diagnostic log</h2>
-<p><label><input id="audio-diagnostics" type="checkbox" checked> Measure decoded and mixed PCM (may affect performance)</label></p>
-<button id="clear" type="button">Clear display</button>
-<button id="send-log" type="button" disabled>Send logs to server</button>
-<p id="report-status" role="status"></p><pre id="log" tabindex="0" aria-label="Diagnostic messages"></pre>
 <p id="metadata-status" role="status"></p>
 <section id="tracks" aria-label="Track controls"></section>
+<p><button id="send-log" type="button" disabled>Send logs to server</button></p>
+<p id="report-status" role="status"></p>
+<details id="diagnostics"><summary>Diagnostics</summary>
+<p id="diagnostic-status"></p>
+<p><label><input id="audio-diagnostics" type="checkbox" checked> Measure decoded and mixed PCM (may affect performance)</label></p>
+<button id="clear" type="button">Clear display</button>
+<pre id="log" tabindex="0" aria-label="Diagnostic messages"></pre>
+</details>
 </main>
 <script type="module" src="./src/block-app.js"></script>
 </html>

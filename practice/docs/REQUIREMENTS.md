@@ -76,3 +76,13 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
   Missing/invalid format manifest falls back to numbering without blocking
   playback. Names remain private and are not sent in diagnostic reports.
 - No audio changes, no deletion of silent slots, no new dependencies.
+
+### Approved v0.0.7 scope
+
+- Simplified block mixer; retain named tracks, version and explicit private
+  report upload; diagnostic display closed by default.
+- Full aligned source import up to 600 seconds, with no truncation and only
+  grid padding; validated manifest determines available duration.
+- Pause and resume without position reset, track gain reset or a new clock.
+- Retain two-block memory cap and separate WAV/AAC validation.
+- No seeking, tempo change, remote catalog or background playback guarantee.

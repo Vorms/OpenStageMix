@@ -292,7 +292,7 @@ deadline lead before proposing changes to buffering or transport.
 
 ## Practice version
 
-The prototype displays `Practice v0.0.6` below the heading on both the
+The prototype displays `Practice v0.0.7` below the heading on both the
 reference player and the block playback page. The same label is included
 in the diagnostic log at the start of a load or playback request, including
 after clearing the log. Report that label with the Git commit and fixture.
@@ -543,3 +543,31 @@ No metadata request is initiated by the audio playback scheduler. The
 metadata is private local content, not for Git or public servers. The
 reference player, audio loaders, gains, timing and PCM reservation are
 unchanged.
+
+## v0.0.7 — full prepared song, pause and simplified mixer
+
+Prepare a complete, locally authorized set of aligned stems from the Practice
+directory (FFmpeg and ffprobe on PATH):
+
+```powershell
+python tools/preprocess_song.py --input-dir "C:\Music\AlignedStems" --full-song --downmix-stereo --wav-only --output fixtures/imported-full
+```
+
+Omit `--wav-only` if AAC is also needed for separate validation. Use a new
+output directory; the importer never overwrites an existing bundle. Activate
+the format directory together with its manifest using the existing private
+fixture activation procedure above. The new duration mode preserves the full
+decoded source, rounds to the next five-second block (minimum two blocks,
+maximum 120), and rejects sources longer than ten minutes. Partial final
+blocks contain trailing silence only. The prior explicit 30/300/600-second
+test mode is unchanged. No music is committed.
+
+Open `blocks.html` on the trusted local diagnostic server. When a valid
+manifest exists, the prepared song/excerpt duration is selected automatically.
+Play, Pause, Resume and Stop are distinct actions: Pause freezes the shared
+AudioContext clock; Resume continues the scheduled sources with the same
+levels, mute and solo. Stop ends the run; Play starts a new run at zero.
+Use a foreground browser; background/mobile OS interruption is not guaranteed.
+The log is collapsed by default, but diagnostic collection and the explicit
+Send logs to server button remain available after completion or Stop. Expand
+Diagnostics only when needed. The two-block decoded PCM limit is unchanged.

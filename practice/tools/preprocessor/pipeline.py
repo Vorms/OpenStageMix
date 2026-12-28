@@ -62,7 +62,7 @@ class AudioConverter:
 
 def validate_inputs(paths, seconds):
     """Preserve explicit input order; reject duplicates and unsupported files."""
-    if seconds not in DURATIONS:
+    if seconds is not None and seconds not in DURATIONS:
         raise ValueError(f"Duration must be one of {DURATIONS} seconds")
     paths = [Path(path).resolve(strict=True) for path in paths]
     if not 1 <= len(paths) <= TRACKS:
@@ -73,6 +73,16 @@ def validate_inputs(paths, seconds):
         if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
             raise ValueError(f"Unsupported source: {path.name}")
     return paths
+
+
+def full_song_seconds(frames):
+    """Return the bounded grid duration without cropping any source frames."""
+    if not isinstance(frames, int) or frames <= 0:
+        raise ValueError("Invalid source frame count")
+    seconds = max(2, (frames + FRAMES - 1) // FRAMES) * BLOCK_SECONDS
+    if seconds > max(DURATIONS):
+        raise ValueError("Full song exceeds the ten-minute playback limit")
+    return seconds
 
 
 class FixtureWriter:
@@ -146,15 +156,17 @@ class Preprocessor:
             work = Path(tmp)
             stage = work / "bundle"
             stage.mkdir()
-            writer = FixtureWriter(stage, seconds, self.converter.ffmpeg, with_aac)
             expected_frames = None
             # One decoded track on disk at a time, with one block read in RAM.
             raw = work / "source.pcm"
-            writer.prepare()
             for number, stem in enumerate(stems, 1):
                 frames = self.converter.decode(stem, raw)
                 if expected_frames is None:
                     expected_frames = frames
+                    if seconds is None:
+                        seconds = full_song_seconds(frames)
+                    writer = FixtureWriter(stage, seconds, self.converter.ffmpeg, with_aac)
+                    writer.prepare()
                 elif frames != expected_frames:
                     raise ValueError(
                         f"Unaligned decoded lengths: {stem.path.name} has {frames} frames; "

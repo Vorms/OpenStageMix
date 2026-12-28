@@ -9,7 +9,7 @@ const MIN_LEAD_SECONDS = 0.05;
 
 /**
  * Experimental bounded-buffer player. Fixed 48 kHz mono blocks, one shared
- * AudioContext clock, persistent per-track gain nodes. No pause/seek or codec
+ * AudioContext clock, persistent per-track gain nodes. Pause is external (shared context suspension); no seek or codec
  * conversion. loadBlock(index, signal) is injected; it must decode one block
  * of all tracks and honor abort between asynchronous operations.
  */

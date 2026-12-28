@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('block UI sends retained current-run log only after stop, retries failures', async()=>{
-  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status'];
+  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120'];
   const element=()=>({dataset:{},children:[],textContent:'',
     append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]},setAttribute(){}});
   const ui=Object.fromEntries(ids.map(id=>[id,element()]));
@@ -17,6 +17,7 @@ test('block UI sends retained current-run log only after stop, retries failures'
     }
     if (path.endsWith('/manifest.json')) {
       const m={schema_version:2,sample_rate:48000,channels:1,block_seconds:5,
+        block_count:3,duration_seconds:15,source_frames:600000,played_source_frames:600000,
         source_track_count:1,formats:{wav:{directory:'blocks'}},
         tracks:Array.from({length:16},(_,i)=>({number:i+1,silent:i!==0,
           name:i===0?'01-Origine É':'Silent '+(i+1),source_filename:i===0?'01-Origine É.wav':null}))};
@@ -30,6 +31,7 @@ test('block UI sends retained current-run log only after stop, retries failures'
     constructor(){this.sampleRate=48000;this.state='suspended';this.currentTime=0;this.destination={channelCount:2};}
     addEventListener(){}
     resume(){this.state='running';return Promise.resolve()}
+    suspend(){this.state='suspended';return Promise.resolve()}
     createGain(){return {gain:{value:0,setValueAtTime(v){this.value=v}},connect(){},disconnect(){}}}
     createAnalyser(){return {fftSize:0,getFloatTimeDomainData(a){a.fill(.1)},disconnect(){}}}
     createBufferSource(){return {start(){},stop(){},connect(){},disconnect(){}}}
@@ -40,7 +42,18 @@ test('block UI sends retained current-run log only after stop, retries failures'
     await import('../src/block-app.js');
     await ui.format.onchange();
     assert.match(ui['metadata-status'].textContent,/Source track names loaded/);
+    assert.equal(ui.duration.value,'full');
+    assert.equal(ui['duration-6'].disabled,true);
     await ui.start.onclick();
+    assert.equal(ui.progress.max,15);
+    assert.equal(ui.log.textContent,'');
+    ui.diagnostics.open=true; ui.diagnostics.ontoggle();
+    await ui.pause.onclick();
+    assert.equal(ui.start.dataset.state,'paused');
+    assert.equal(ui.pause.textContent,'Resume');
+    assert.equal(ui['send-log'].disabled,true);
+    await ui.pause.onclick();
+    assert.equal(ui.start.dataset.state,'playing');
     assert.equal(ui.tracks.children[0].children[0].textContent,'1 — 01-Origine É');
     assert.equal(ui.tracks.children[0].children[0].title,'01-Origine É.wav');
     assert.equal(ui.tracks.children[1].children[0].textContent,'Track 2 (silent slot)');
@@ -59,6 +72,9 @@ test('block UI sends retained current-run log only after stop, retries failures'
     assert.match(posts[0].log,/decoded PCM/);
     assert.match(posts[0].log,/Control: track 1 level=0/);
     assert.match(posts[0].log,/Stop requested/);
+    assert.match(posts[0].log,/Paused at audio clock/);
+    assert.match(posts[0].log,/Resumed at audio clock/);
+    assert.equal(posts[0].durationSeconds,15);
     assert.doesNotMatch(posts[0].log,/Origine/);
     fail=false;
     await ui['send-log'].onclick();

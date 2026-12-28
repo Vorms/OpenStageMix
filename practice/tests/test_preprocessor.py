@@ -11,7 +11,7 @@ import unittest
 import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from preprocessor.pipeline import AudioConverter, FixtureWriter, Preprocessor, validate_inputs
+from preprocessor.pipeline import AudioConverter, FixtureWriter, Preprocessor, validate_inputs, full_song_seconds
 from generate_m4a_blocks import validate_wav, ENCODED_FRAMES
 
 FFMPEG = shutil.which("ffmpeg")
@@ -45,6 +45,13 @@ class PreprocessorUnitTests(unittest.TestCase):
             unsupported.touch()
             with self.assertRaises(ValueError):
                 validate_inputs([unsupported], 30)
+
+    def test_full_song_grid(self):
+        self.assertEqual(full_song_seconds(1), 10)
+        self.assertEqual(full_song_seconds(48000 * 180 + 1), 185)
+        self.assertEqual(full_song_seconds(48000 * 600), 600)
+        with self.assertRaises(ValueError):
+            full_song_seconds(48000 * 600 + 1)
 
     def test_writer_exact_grid_and_tail(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -129,6 +136,20 @@ class PreprocessorIntegrationTests(unittest.TestCase):
             self.processor.prepare([a, b], output, with_aac=False, downmix_stereo=True)
         self.assertFalse(output.exists())
         self.assertEqual(list(self.root.glob(".practice-import-*")), [])
+
+    def test_full_song_retains_all_samples(self):
+        source = self.root / "full.wav"
+        frames = 48000 * 11 + 1
+        write_source(source, frames)
+        output = self.root / "bundle"
+        result = self.processor.prepare([source], output, seconds=None, with_aac=False)
+        self.assertEqual(result["duration_seconds"], 15)
+        self.assertEqual(result["played_source_frames"], frames)
+        self.assertEqual(result["trimmed_frames"], 0)
+        with wave.open(str(source), "rb") as original:
+            pcm = original.readframes(frames)
+        with wave.open(str(output / "blocks/block-002/track-01.wav"), "rb") as tail:
+            self.assertEqual(tail.readframes(240000), pcm[960000:].ljust(480000, b"\0"))
 
     def test_resample_and_explicit_crop(self):
         a = self.root / "a.wav"

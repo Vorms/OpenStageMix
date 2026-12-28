@@ -35,6 +35,20 @@ export function validateTrackManifest(manifest, format) {
   return labels;
 }
 
+/** Validate the prepared duration against the same bounded playback grid. */
+export function validatePlaybackManifest(manifest, format) {
+  const tracks = validateTrackManifest(manifest, format);
+  const blocks = manifest.block_count;
+  const source = manifest.source_frames, played = manifest.played_source_frames;
+  if (!Number.isInteger(blocks) || blocks < 2 || blocks > 120 ||
+      manifest.duration_seconds !== blocks * 5 ||
+      !Number.isSafeInteger(source) || source < 1 ||
+      played !== Math.min(source, blocks * 240000))
+    throw new Error('Invalid playback duration.');
+  return {tracks, blockCount: blocks, sourceSeconds: source / 48000,
+    playedSeconds: played / 48000};
+}
+
 /** Metadata only, no audio; same format directory and bounded response size. */
 export async function loadTrackManifest(format, fetcher = fetch, signal) {
   if (!Object.hasOwn(DIRECTORY, format)) throw new Error('Unknown fixture format.');
@@ -59,7 +73,7 @@ export async function loadTrackManifest(format, fetcher = fetch, signal) {
       body += decoder.decode(value,{stream:true});
     }
     body += decoder.decode();
-    return validateTrackManifest(JSON.parse(body),format);
+    return validatePlaybackManifest(JSON.parse(body),format);
   } finally {
     try { await reader.cancel(); } catch { /* response already closed */ }
     reader.releaseLock();

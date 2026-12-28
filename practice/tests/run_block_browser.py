@@ -17,8 +17,11 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False):
             version = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text())["version"]
             label = f"Practice v{version}"
             expect(page.locator("#practice-version")).to_have_text(label)
+            expect(page.locator("#diagnostics")).not_to_have_attribute("open", "")
+            page.locator("#diagnostics summary").click()
             page.locator("#clear").click()
             page.locator("#format").select_option(fixture_format)
+            expect(page.locator("#start")).to_be_enabled()
             page.locator("#duration").select_option(str(blocks))
             page.locator("#start").click()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
@@ -28,10 +31,17 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False):
             expect(page.locator("#tracks .track")).to_have_count(16)
             page.locator("#tracks input[type=checkbox]").first.check()
             page.locator("#tracks input[type=checkbox]").first.uncheck()
+            page.locator("#pause").click()
+            expect(page.locator("#start")).to_have_attribute("data-state", "paused")
+            position = page.locator("#progress").evaluate("(el) => el.value")
+            page.wait_for_timeout(1200)
+            assert page.locator("#progress").evaluate("(el) => el.value") == position
+            page.locator("#pause").click()
+            expect(page.locator("#start")).to_have_attribute("data-state", "playing")
             expect(page.locator("#status")).to_contain_text("ended", timeout=(blocks*5+30)*1000)
-            expect(page.locator("#status")).to_contain_text(f"{blocks} blocks complete")
-            expect(page.locator("#status")).to_contain_text("peak reserved 29.30 MiB")
-            expect(page.locator("#status")).to_contain_text("underruns 0")
+            expect(page.locator("#diagnostic-status")).to_contain_text(f"{blocks} blocks complete")
+            expect(page.locator("#diagnostic-status")).to_contain_text("peak reserved 29.30 MiB")
+            expect(page.locator("#diagnostic-status")).to_contain_text("underruns 0")
             expect(page.locator("#start")).to_be_enabled()
             expect(page.locator("#log")).to_contain_text("decoded PCM")
             expect(page.locator("#log")).to_contain_text("Mix probe:")
@@ -39,7 +49,7 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False):
                 page.locator("#send-log").click()
                 expect(page.locator("#report-status")).to_contain_text("Saved on server:", timeout=20000)
                 print(page.locator("#report-status").inner_text())
-            print("Chromium", browser.version, ":", page.locator("#status").inner_text())
+            print("Chromium", browser.version, ":", page.locator("#diagnostic-status").inner_text())
             # Verify missing block is reported rather than silently skipping audio.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"
             page.route(f"**/fixtures/{directory}/block-000/track-01.{fixture_format}",

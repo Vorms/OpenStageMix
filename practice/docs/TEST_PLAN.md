@@ -244,3 +244,19 @@ separately. A steady synthetic tone is not evidence of music quality.
   refresh, compare displayed names against private manifest for WAV and
   AAC; solo each known slot to verify physical identity. Repeat without
   metadata (synthetic baseline). No licensed data in Git.
+
+### v0.0.7 acceptance
+
+1. Verify version, collapsed diagnostics, visible track labels and automatic
+   prepared length with a private full-song bundle. A 30-second excerpt must
+   not be labeled a complete song if it was cropped.
+2. WAV first: play the full song on PC, then Nemone Android; pause near a
+   five-second boundary, wait several seconds, resume. Repeat with mute/solo
+   and volume changes; verify progress is frozen while paused, resumes from
+   the same position, no audible gap beyond the pause, and mix is retained.
+3. Stop while paused and Play again; verify fresh run starts at zero.
+4. Run to end and upload report without expanding diagnostics. Verify all
+   blocks ended, no underruns and peak reserved decoded PCM <=29.30 MiB.
+5. Repeat independently for M4A only if prepared and supported; document
+   observed quality and browser/OS. Synthetic browser checks do not establish
+   physical listening quality.

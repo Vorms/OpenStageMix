@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadTrackManifest, validateTrackManifest} from '../src/track-manifest.js';
+import {loadTrackManifest, validateTrackManifest, validatePlaybackManifest} from '../src/track-manifest.js';
 
 function fixture(version=2){
   return {schema_version:version,sample_rate:48000,channels:1,block_seconds:5,
+    block_count:37,duration_seconds:185,source_frames:8640001,played_source_frames:8640001,
     source_track_count:2,formats:{wav:{directory:'blocks'},m4a:{directory:'blocks-m4a'}},
     tracks:Array.from({length:16},(_,i)=>({number:i+1,silent:i>=2,
       name:['03-ÉléCTrique (L)','02_Unknown.name'][i]??`Silent ${i+1}`,
@@ -42,8 +43,17 @@ test('format-specific same-origin metadata fetch; missing manifest returns numbe
     assert.equal(path,'./fixtures/blocks-m4a/manifest.json');
     return new Response(JSON.stringify(fixture()));
   });
-  assert.equal(tracks[0].name,'03-ÉléCTrique (L)');
+  assert.equal(tracks.tracks[0].name,'03-ÉléCTrique (L)');
   await assert.rejects(loadTrackManifest('wav',async()=>new Response('bad'))); 
   await assert.rejects(loadTrackManifest('wav',async()=>new Response('x'.repeat(65537))),/too large/);
   await assert.rejects(loadTrackManifest('wav',async()=>new Response('',{status:500})),/HTTP 500/);
+});
+
+test('arbitrary prepared duration is validated; invalid grids cannot drive playback',()=>{
+  assert.equal(validatePlaybackManifest(fixture(),'wav').blockCount,37);
+  for (const mutate of [m=>m.block_count=121,m=>m.duration_seconds=180,
+    m=>m.played_source_frames=1,m=>m.source_frames=0,m=>delete m.block_count]) {
+    const m=fixture(); mutate(m);
+    assert.throws(()=>validatePlaybackManifest(m,'wav'),/Invalid playback/);
+  }
 });
