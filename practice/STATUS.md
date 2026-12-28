@@ -379,3 +379,44 @@ browser-runner compilation checks passed. Generated six smooth fixture
 blocks and attempted the dedicated browser runner, but Playwright Chromium
 is not installed here. Remote CI and confirmation of the visible version
 on both physical devices remain pending. Maintain the validated baseline.
+
+## 2026-12-27 — variable throughput on tablet; approved AAC experiment
+
+Maintainer reports v0.0.2 functional Windows regression passed (three
+30-second runs, Chromium including missing-file test, version and log
+behavior); listening still pending. Two further Nemone logs in the same
+conditions both failed at block 3: first completed 8/16 tracks (abort on
+track 9 body, 5162.5 ms block elapsed), second 11/16 (abort on track 12
+body, 5041.1 ms). Five reported track timings per run average fetch
+521.8/360.0 ms and decode 20.6/18.6 ms, effective payload rate
+7.36/10.67 Mbit/s respectively, below the 12.29 Mbit/s WAV requirement.
+These are partial logs and application-level HTTP acquisition timings,
+not direct radio or decoder CPU measurements. Exact Wi-Fi details and
+fixture mode not confirmed. No private mail, audio or addresses published.
+
+Maintainer approved comparing AAC-LC 128 kbit/s with the same WAV blocks;
+Practice v0.0.3 adds an experimental selector with WAV default and a
+per-run decoded alignment probe. The generated files append 640 explicit
+zeros for AAC frame alignment; only that tail is removed after checking the
+probe and exact decoded length. The mixer, schedule and logical PCM
+reservation are unchanged, and WAV's original file/decoded validation
+remains. Generic music imports, seamless AAC joins, and performance claims
+are outside this evidence.
+
+Local validation: Node 24.24.0, `npm test` 38/38; Python 3.12.16,
+`python -m unittest discover -s tests -p 'test_*.py'` 14/14.
+Generated six smooth WAV blocks then 96 M4A files with
+`python tools/generate_m4a_blocks.py --seconds 30`. All 96 FFmpeg-decoded
+buffers contained 240640 frames; ffprobe verified mono AAC at 48 kHz/time
+base 1/48000 and 240640-sample duration. M4A total 7,757,520 bytes for
+30 s (2.069 Mbit/s, excluding probe) versus WAV 46,084,224 bytes
+(12.29 Mbit/s), a 5.94x size reduction for these fixtures. The JS probe
+validator run on FFmpeg-decoded probe samples measured +0.349 and -0.189
+frames; this is not a Web Audio browser result. Syntax checks passed.
+Attempted the M4A browser test but Playwright Chromium is unavailable here.
+Dedicated real-browser/physical comparisons of v0.0.3 remain pending.
+
+Next: generate M4A from the existing WAV set on the Windows PC without
+replacing the WAV data, run installed Chrome AAC test, and repeat on Nemone
+under comparable conditions. Confirm probe, full playback, audible seams,
+and timings before any wider change or longer test.

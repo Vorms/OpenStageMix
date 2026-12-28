@@ -140,8 +140,9 @@ test and the listening result; do not share private file names.
 
 The maintainer approved a separate proof of concept after the successful
 short playback tests. The existing reference player and its limits remain
-unchanged. The new page only handles generated 48 kHz mono PCM16 WAV chunks
-(no AAC/MP3 import, Nextcloud, Range requests, pause or seek).
+unchanged. The original block experiment handles generated 48 kHz mono PCM16 WAV chunks.
+The separate approved AAC fixture experiment is described below (no generic
+AAC/MP3 import, Nextcloud, Range requests, pause or seek).
 
 From `practice`, generate five minutes of aligned blocks locally:
 
@@ -291,7 +292,7 @@ deadline lead before proposing changes to buffering or transport.
 
 ## Practice version
 
-The prototype displays `Practice v0.0.2` below the heading on both the
+The prototype displays `Practice v0.0.3` below the heading on both the
 reference player and the block playback page. The same label is included
 in the diagnostic log at the start of a load or playback request, including
 after clearing the log. Report that label with the Git commit and fixture.
@@ -302,3 +303,57 @@ unless the maintainer approves a different version level. Documentation-only
 updates need not change the displayed version. Refresh the browser after
 pulling a new revision; a version label is not proof of complete cache
 consistency or production readiness.
+
+## Experimental M4A / AAC block comparison (v0.0.3)
+
+Use the same existing 16 WAV tracks and six blocks for the first comparison.
+Preserve the existing `fixtures/blocks` directory. From `practice`, with
+FFmpeg installed on PATH:
+
+```sh
+python tools/generate_m4a_blocks.py --seconds 30
+npm test
+python -m unittest discover -s tests -p 'test_*.py'
+```
+
+The generator reads (never overwrites) the first six existing WAV blocks;
+it creates `fixtures/blocks-m4a` and one alignment probe. If the directory
+already exists, rename it to a unique backup first; generation refuses to
+overwrite it. For a fresh synthetic comparison only, generate WAV blocks
+with `python tools/generate_block_fixtures.py --mode smooth --seconds 30`
+in a separate safe directory/checkout, then encode the matching set.
+All fixture audio stays ignored by Git; no purchased recordings in CI.
+
+Open `blocks.html`, verify v0.0.3 and choose WAV (default) or M4A / AAC
+128 kbit/s (experimental), then 30 seconds. Clear the log before Play.
+Run the same test on Windows Chrome and Nemone. The format is logged and
+locked during playback; duration, gain law, two-block PCM reservation
+and 50 ms scheduling margin do not change. Compare complete six-block
+runs, per-block bytes, fetch/decode/total times, deadline lead and audible
+continuity. At nominal 128 kbit/s per track, 16 AAC tracks use about
+2.05 Mbit/s before container overhead, versus 12.29 Mbit/s for WAV.
+
+Each AAC-LC fixture stores 240000 source frames plus 640 explicit zero tail
+frames (aligned to 1024-sample AAC frames), with an MP4 timescale of 48000.
+The browser must decode exactly 240640 frames, mono, 48000 Hz. The separate
+probe contains two windowed bursts with known energy-centroid positions;
+both must be within 48 frames (1 ms) before playback is allowed. Only the
+explicit 640-frame tail is trimmed. Unexpected decoded format, missing
+probe, excessive marker offset or unsupported AAC fails visibly; no
+silent truncation or fallback. The probe checks decoder alignment for
+these generated files, not all music or seam transparency. The engine
+receives exactly 240000 frames; the temporary raw decode and copy add
+memory beyond logical PCM reservation. Independent AAC block encoding may
+still create audible boundary artifacts. Do not claim gapless acceptance
+before real listening and, if needed, an independent waveform capture.
+
+Optional real-browser tests (installed desktop Chrome supports the
+browser's AAC codec where bundled Chromium may not):
+
+```sh
+python tests/run_block_browser.py
+python tests/run_block_browser.py --format m4a --channel chrome
+```
+
+The first remains the default WAV CI test. The second requires the M4A
+fixtures and a locally installed Chrome; report AAC results separately.

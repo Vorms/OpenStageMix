@@ -25,4 +25,18 @@ synchronization. Track audio must be aligned at source.
 | Controls | Same independent level/mute/solo law | Unit tests; physical test pending |
 
 Ten minutes follow five-minute validation. This is a separate proof of
-concept; AAC/M4A, stereo, generic file imports and Nextcloud are out of scope.
+concept; generic AAC/M4A imports, stereo, and Nextcloud are out of scope.
+The maintainer approved the isolated AAC-LC fixture comparison below.
+
+## Experimental AAC comparison acceptance
+
+- Same 16 local fixture tracks, five-second engine blocks, 30 seconds first.
+- Probe passes with each marker offset <48 frames at 48 kHz; unknown AAC
+  priming, incorrect decoded format or missing files stops the test.
+- Only the explicitly generated 640-frame trailing pad is discarded:
+  engine receives exactly 240000 frames per track, two block reservations.
+- Measure actual encoded bytes, fetch/decode durations and audible seam
+  continuity against the same WAV set. Zero underruns and six blocks complete
+  on each target device before longer endurance tests.
+- No generic import, production codec compatibility or gapless acceptance
+  is claimed solely from marker-probe or mock results.

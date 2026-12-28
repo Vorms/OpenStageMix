@@ -1,5 +1,6 @@
 import {BlockEngine} from './block-engine.js';
 import {loadWavBlock} from './block-loader.js';
+import {createM4aLoader} from './m4a-block-loader.js';
 import {DiagnosticLog} from './diagnostics.js';
 import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
@@ -20,6 +21,7 @@ function refresh() {
   $('start').disabled = active || s.busy;
   $('stop').disabled = !active;
   $('duration').disabled = active || s.busy;
+  $('format').disabled = active || s.busy;
   $('progress').max = s.duration;
   $('progress').value = s.elapsed;
   $('status').textContent = `${s.state} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns}${s.error ? ' · '+s.error : ''}`;
@@ -45,11 +47,16 @@ function buildControls() {
 $('start').onclick = async () => {
   try {
     if (engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
-    log.write(`${PRACTICE_VERSION_LABEL}; block playback requested.`);
+    const format = $('format').value;
+    if (!['wav','m4a'].includes(format)) throw new Error('Invalid fixture format.');
+    log.write(`${PRACTICE_VERSION_LABEL}; block playback requested; format=${format.toUpperCase()}.`);
     engine?.dispose();
     context ??= new AudioContext({sampleRate:48000});
+    const diagnostics = {log:s=>log.write(s)};
+    const loadBlock = format === 'm4a' ? createM4aLoader(context,16,fetch,diagnostics) :
+      (index,signal)=>loadWavBlock(context,index,16,signal,fetch,diagnostics);
     engine = new BlockEngine(context,{totalBlocks:Number($('duration').value),
-      loadBlock:(index,signal)=>loadWavBlock(context,index,16,signal,fetch,{log:s=>log.write(s)}),
+      loadBlock,
       log:s=>log.write(s)});
     buildControls();
     const pending = engine.start();

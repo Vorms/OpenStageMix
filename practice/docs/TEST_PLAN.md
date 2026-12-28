@@ -184,3 +184,22 @@ separately. A steady synthetic tone is not evidence of music quality.
 - Refresh after pulling a new revision and verify the visible version on
   PC and tablet. The label identifies the UI version, not proof that every
   cached module is current. No changes to source scheduling or buffer limits.
+
+## AAC-LC fixture comparison (approved experiment)
+
+- Validate generator input format, padding, marker probe, non-overwrite and
+  encoded file sizes; FFmpeg/ffprobe verify AAC-LC mono/48 kHz duration
+  240640 samples and decode sample counts. Keep WAV inputs unchanged.
+- Unit-test known marker alignment, shifted/missing markers, wrong sample
+  grid, explicit tail-only trim, actual encoded byte totals, missing and
+  oversized files, cancellation and all previous WAV behavior.
+- Keep CI's dedicated WAV browser test. On the PC run
+  `python tests/run_block_browser.py --format m4a --channel chrome`.
+  Expect a passing alignment probe, six blocks, 0 underruns and 29.30 MiB
+  peak logical PCM reservation. Report unsupported AAC or grid/marker
+  mismatch as failure, not as a successful test with a fallback.
+- At identical Wi-Fi conditions, repeat WAV then AAC on Nemone; record
+  complete log with version/format, bytes, fetch/decode sums, scheduling
+  lead, actual completion and subjective listening separately.
+- An audible seam or unexpected discontinuity requires independent
+  measurement; probe timing is not seam quality or physical sound proof.

@@ -61,3 +61,21 @@ show the measured lead and existing 50 ms minimum; deadline decisions and
 two-block reservations are unchanged. The browser page enables diagnostics;
 other loader callers may omit the observer. Log rendering itself can affect
 main-thread timing; no performance improvement is claimed.
+
+### Approved AAC-LC fixture comparison
+
+WAV remains the default fixture selection. The shared sequential acquisition
+helper retains WAV's exact size/grid checks and the diagnostic observer.
+The experimental AAC loader validates encoded size (at most 256 KiB per file,
+before allocation when Content-Length is supplied), requests a separate
+alignment probe during first prebuffer, and checks two known energy centroids
+against a strict <1 ms tolerance. FFmpeg generates AAC-LC blocks with exactly
+640 intentional tail samples appended to each 240000-sample source block.
+The loader requires 240640 decoded mono frames at 48 kHz, verifies the
+probe first, and copies only the original 240000 samples to a new buffer.
+It does not infer or remove unknown leading priming, or support generic M4A.
+A codec-specific length or alignment mismatch stops the run. The extra
+decoded buffer/copy/probe are transient allocations beyond the unchanged
+29.30 MiB logical reservation; browser process memory is not measured.
+The clock, scheduled source grid and mixer are unchanged. Independent
+compression can introduce seam artifacts despite a correct sample grid.
