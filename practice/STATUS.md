@@ -494,3 +494,29 @@ executable missing here; no browser output or physical listening verified.
 Next: start the diagnostic server on PC, repeat both formats on Nemone,
 send report after each run, compare against PC and repeat with diagnostic
 measurement disabled if needed. Confirm file hashes locally first.
+
+## 2026-12-28 — WAV listening success and approved track names (v0.0.6)
+
+Maintainer reports the v0.0.5 WAV test worked perfectly on Nemone and
+both WAV/AAC reports were sent to the PC server. Actual report contents
+and AAC listening result are not available in this environment; no
+resolution of the earlier clicks is claimed. Preserve the reports.
+Baseline `259603c0df4d16882d455eb084dfd3225da31edc`.
+Maintainer approved exact source-provided names, no inferred instruments.
+New schema 2 manifest preserves basename/stem/slot, copies it with each
+generated format, marks silent slots with null source, and leaves the
+audio data as before. Block UI reads the selected format metadata before
+Play, validates and displays exact labels; schema 1 imports supported
+without invented filenames. Fallback to numbered controls for missing
+or invalid metadata; silent slots remain visible. No source names in
+report text. No changes to engine, loader, diagnostic server or gain law.
+Legacy attachment requires verifying file sets and SHA-256 before copying
+the unchanged root manifest; no re-encoding necessary for display.
+
+Local validation: Node 24.24.0, Python 3.12.16. Baseline 45/45 JS and
+24/24 Python; final 48/48 JS and 24/24 Python including FFmpeg integration,
+exact filename/case/accents and identical per-format manifests. Mock UI
+verifies literal label and report privacy; syntax checks passed.
+Real browser/device label validation and analysis of the two local
+reports remain pending. Keep draft PR open; no further development
+without approval.

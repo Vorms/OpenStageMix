@@ -108,3 +108,15 @@ HTTP server serves the same tree plus same-origin POST /api/diagnostics;
 it validates bounded JSON and saves a uniquely named private file outside
 the repository, with a server UTC timestamp and receipt ID. No read API,
 no automatic submission, authentication or TLS; trusted LAN testing only.
+
+### Source-provided labels (v0.0.6)
+Preprocessor schema 2 maintains the exact basename plus exact stem and
+number; silent slots have no source filename. The root manifest and
+per-format directory copies are identical, staged with their corresponding
+audio. The block UI loads only the selected format's metadata before
+playback and validates exact ordered slots and fixed grid. Schema 1
+remains supported without invented extensions. Missing/invalid metadata
+results in visible numbered controls. The player never classifies audio,
+reorders slots, or changes routing; private label text is not included
+in diagnostic logs. Directory activation must preserve audio/manifest
+identity (verify file sets and SHA-256 when attaching legacy metadata).

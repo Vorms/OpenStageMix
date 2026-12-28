@@ -73,7 +73,7 @@ class PreprocessorIntegrationTests(unittest.TestCase):
         self.processor = Preprocessor(self.converter)
 
     def test_end_to_end_wav_aac_and_manifest(self):
-        a, b = self.root / "Drums.wav", self.root / "Bass.wav"
+        a, b = self.root / "03-Échantillon.WAV", self.root / "02_Unknown.name.wav"
         write_source(a, 240001)
         write_source(b, 240001, channels=2)
         original = a.read_bytes()
@@ -81,10 +81,17 @@ class PreprocessorIntegrationTests(unittest.TestCase):
         result = self.processor.prepare([a, b], output, downmix_stereo=True)
         self.assertEqual(a.read_bytes(), original)
         self.assertEqual(json.loads((output / "manifest.json").read_text()), result)
+        self.assertEqual(result["schema_version"], 2)
+        for directory in ("blocks", "blocks-m4a"):
+            self.assertEqual((output / directory / "manifest.json").read_bytes(),
+                             (output / "manifest.json").read_bytes())
+        self.assertEqual([x["source_filename"] for x in result["tracks"][:2]],
+                         ["03-Échantillon.WAV", "02_Unknown.name.wav"])
+        self.assertTrue(all(x["source_filename"] is None for x in result["tracks"][2:]))
         self.assertEqual(result["source_frames"], 240001)
         self.assertEqual(result["silence_pad_frames"], 1440000 - 240001)
         self.assertEqual(result["source_track_count"], 2)
-        self.assertEqual([x["name"] for x in result["tracks"][:2]], ["Drums", "Bass"])
+        self.assertEqual([x["name"] for x in result["tracks"][:2]], ["03-Échantillon", "02_Unknown.name"])
         self.assertTrue(all(x["silent"] for x in result["tracks"][2:]))
         wavs = sorted((output / "blocks").glob("block-*/*.wav"))
         aacs = sorted((output / "blocks-m4a").rglob("*.m4a"))
@@ -133,6 +140,7 @@ class PreprocessorIntegrationTests(unittest.TestCase):
         self.assertEqual(result["silence_pad_frames"], 0)
         self.assertNotIn("m4a", result["formats"])
         self.assertFalse((output / "blocks-m4a").exists())
+        self.assertEqual((output / "blocks/manifest.json").read_bytes(), (output / "manifest.json").read_bytes())
 
     def test_supported_compressed_inputs(self):
         source = self.root / "source.wav"

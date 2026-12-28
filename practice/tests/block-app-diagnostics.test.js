@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('block UI sends retained current-run log only after stop, retries failures', async()=>{
-  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics'];
+  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status'];
   const element=()=>({dataset:{},children:[],textContent:'',
     append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]},setAttribute(){}});
   const ui=Object.fromEntries(ids.map(id=>[id,element()]));
@@ -14,6 +14,13 @@ test('block UI sends retained current-run log only after stop, retries failures'
     if (path==='./api/diagnostics') {
       posts.push(JSON.parse(opts.body));
       return fail ? new Response('',{status:501}):new Response(JSON.stringify({id:'b'.repeat(32)}),{status:201});
+    }
+    if (path.endsWith('/manifest.json')) {
+      const m={schema_version:2,sample_rate:48000,channels:1,block_seconds:5,
+        source_track_count:1,formats:{wav:{directory:'blocks'}},
+        tracks:Array.from({length:16},(_,i)=>({number:i+1,silent:i!==0,
+          name:i===0?'01-Origine É':'Silent '+(i+1),source_filename:i===0?'01-Origine É.wav':null}))};
+      return new Response(JSON.stringify(m));
     }
     return new Response(new Uint8Array(480044));
   };
@@ -31,7 +38,12 @@ test('block UI sends retained current-run log only after stop, retries failures'
   };
   try {
     await import('../src/block-app.js');
+    await ui.format.onchange();
+    assert.match(ui['metadata-status'].textContent,/Source track names loaded/);
     await ui.start.onclick();
+    assert.equal(ui.tracks.children[0].children[0].textContent,'1 — 01-Origine É');
+    assert.equal(ui.tracks.children[0].children[0].title,'01-Origine É.wav');
+    assert.equal(ui.tracks.children[1].children[0].textContent,'Track 2 (silent slot)');
     assert.equal(ui.start.dataset.state,'playing');
     assert.equal(ui['send-log'].disabled,true);
     await ui['send-log'].onclick();
@@ -47,6 +59,7 @@ test('block UI sends retained current-run log only after stop, retries failures'
     assert.match(posts[0].log,/decoded PCM/);
     assert.match(posts[0].log,/Control: track 1 level=0/);
     assert.match(posts[0].log,/Stop requested/);
+    assert.doesNotMatch(posts[0].log,/Origine/);
     fail=false;
     await ui['send-log'].onclick();
     assert.match(ui['report-status'].textContent,/Saved on server/);

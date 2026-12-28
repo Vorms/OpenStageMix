@@ -232,3 +232,15 @@ separately. A steady synthetic tone is not evidence of music quality.
   check 6 blocks/underruns/PCM reservation, listen and test Solo/level.
   Compare observer enabled/disabled. Read log evidence separately from
   acoustic quality; no internal Android xrun count is available.
+
+## Source-provided track label acceptance (v0.0.6)
+- Unit/integration: exact case/accent/order/extension, null source for
+  padding, identical root and format manifests, WAV-only behavior.
+- Client tests verify schema 1/2, format-specific paths, missing/invalid/
+  oversized response, wrong ordering/count and literal names. Mock block
+  UI confirms source filename tooltip, silent slot, numbered control log,
+  unchanged report upload. Existing audio tests must all pass.
+- PC/tablet: attach legacy manifest only after SHA-256/file set comparison,
+  refresh, compare displayed names against private manifest for WAV and
+  AAC; solo each known slot to verify physical identity. Repeat without
+  metadata (synthetic baseline). No licensed data in Git.

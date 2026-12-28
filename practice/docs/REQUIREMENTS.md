@@ -66,3 +66,13 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
   tree and return unique receipts only after saving.
 - Preserve existing audio scheduling/gain/loader/PCM guardrails. Compare
   with observer disabled; browser/hardware playback remains separate.
+
+## Source-provided track label acceptance (approved)
+- Preprocessor records exact stem and basename in schema 2, with case,
+  accents and input order preserved. Silent slots identify no source.
+- Store identical manifest alongside each generated format; display only
+  verified numbered slot metadata, not guessed instrument names.
+- Accept legacy schema 1 exact labels; never infer missing extension.
+  Missing/invalid format manifest falls back to numbering without blocking
+  playback. Names remain private and are not sent in diagnostic reports.
+- No audio changes, no deletion of silent slots, no new dependencies.

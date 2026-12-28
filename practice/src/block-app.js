@@ -4,6 +4,7 @@ import {createM4aLoader} from './m4a-block-loader.js';
 import {DiagnosticLog} from './diagnostics.js';
 import {BlockAudioDiagnostics, contextDetails} from './block-diagnostics.js';
 import {ReportLog, sendReport} from './report-log.js';
+import {loadTrackManifest} from './track-manifest.js';
 import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
 $('practice-version').textContent = PRACTICE_VERSION_LABEL;
@@ -14,6 +15,7 @@ const panelLog = new DiagnosticLog(text => {
   panel.scrollTop = panel.scrollHeight;
 }, 400);
 let context, engine, audioDiagnostics, runInfo, sending = false;
+let trackNames = null, namesFormat, namesPending = false, namesRequest;
 const log = {write(message) {
   panelLog.write(message);
   archive.append(panelLog.lines.at(-1));
@@ -41,7 +43,7 @@ function refresh() {
   const s = engine?.check();
   const active = Boolean(s && ['playing','buffering'].includes(s.state));
   $('send-log').disabled = !runInfo || active || Boolean(s?.busy) || sending;
-  $('start').disabled = active || Boolean(s?.busy) || sending;
+  $('start').disabled = active || Boolean(s?.busy) || sending || namesPending;
   if (!s) return;
   $('start').dataset.state = s.state;
   $('start').textContent = s.state === 'playing' ? 'Playing' : s.state === 'buffering' ? 'Buffering' : 'Play';
@@ -55,14 +57,51 @@ function refresh() {
   else if (!active) audioDiagnostics?.dispose();
   $('status').textContent = `${s.state} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns}${s.error ? ' · '+s.error : ''}`;
 }
+/** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
+async function refreshTrackNames() {
+  if (engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
+  namesRequest?.abort();
+  $('tracks').replaceChildren();
+  const request = new AbortController();
+  namesRequest = request;
+  const format = $('format').value;
+  trackNames = null;
+  namesFormat = format;
+  namesPending = true;
+  $('metadata-status').textContent = 'Loading track names…';
+  refresh();
+  const timer = setTimeout(()=>request.abort(), 3000);
+  try {
+    const names = await loadTrackManifest(format, fetch, request.signal);
+    if (namesRequest !== request) return;
+    trackNames = names;
+    $('metadata-status').textContent = names ?
+      `Source track names loaded (${names.filter(t=>!t.silent).length} source tracks).` :
+      'No track manifest: numbered controls.';
+  } catch {
+    if (namesRequest !== request) return;
+    $('metadata-status').textContent = 'Track manifest unavailable or invalid: numbered controls.';
+  } finally {
+    clearTimeout(timer);
+    if (namesRequest === request) {
+      namesPending = false;
+      refresh();
+    }
+  }
+}
+$('format').onchange = refreshTrackNames;
+
 function buildControls() {
   $('tracks').replaceChildren();
   for (let i = 0; i < 16; i++) {
     const row = document.createElement('div'); row.className = 'track';
-    const name = document.createElement('span'); name.textContent = `Track ${i+1}`;
+    const track = namesFormat === $('format').value ? trackNames?.[i] : null;
+    const name = document.createElement('span');
+    name.textContent = track ? (track.silent ? `Track ${i+1} (silent slot)` : `${i+1} — ${track.name}`) : `Track ${i+1}`;
+    if (track?.sourceFilename) name.title = track.sourceFilename;
     const level = document.createElement('input'); level.type='range';
     level.min='0'; level.max='1'; level.step='.01'; level.value='.5';
-    level.setAttribute('aria-label', `Level track ${i+1}`);
+    level.setAttribute('aria-label', `Level: ${name.textContent}`);
     level.oninput = () => engine.setTrack(i,'level',Number(level.value));
     level.onchange = () => controlChanged(i, 'level', Number(level.value));
     row.append(name,level);
@@ -80,7 +119,7 @@ function controlChanged(i, property, value) {
 }
 $('start').onclick = async () => {
   try {
-    if (sending || engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
+    if (namesPending || sending || engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
     const format = $('format').value;
     if (!['wav','m4a'].includes(format)) throw new Error('Invalid fixture format.');
     audioDiagnostics?.dispose();
@@ -102,6 +141,7 @@ $('start').onclick = async () => {
         log.write('AudioContext state change: ' + JSON.stringify(contextDetails(context)));
       });
     }
+    log.write(`Track labels: ${namesFormat === format && trackNames ? 'manifest loaded' : 'numbered fallback'}.`);
     log.write('AudioContext: ' + JSON.stringify(contextDetails(context)));
     const diagnostics = {log:s=>log.write(s)};
     const loadBlock = format === 'm4a' ? createM4aLoader(context,16,fetch,diagnostics) :
@@ -128,4 +168,5 @@ $('start').onclick = async () => {
 };
 $('stop').onclick = () => {engine?.stop(); log.write('Stop requested.'); refresh();};
 setInterval(refresh,250);
-window.addEventListener('pagehide',()=>{audioDiagnostics?.dispose(); engine?.dispose(); context?.close().catch(()=>{});});
+void refreshTrackNames();
+window.addEventListener('pagehide',()=>{namesRequest?.abort(); audioDiagnostics?.dispose(); engine?.dispose(); context?.close().catch(()=>{});});

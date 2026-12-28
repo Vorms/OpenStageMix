@@ -166,8 +166,13 @@ class Preprocessor:
             for number in range(len(stems) + 1, TRACKS + 1):
                 writer.write_track(number)
             manifest = self._manifest(stems, expected_frames, seconds, writer)
-            (stage / "manifest.json").write_text(
-                json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+            # Keep each format's metadata beside its audio so activation moves
+            # them together; root copy remains the operator-facing manifest.
+            (stage / "manifest.json").write_text(manifest_text, encoding="utf-8")
+            for info in manifest["formats"].values():
+                (stage / info["directory"] / "manifest.json").write_text(
+                    manifest_text, encoding="utf-8")
             if output.exists():
                 raise ValueError("Output appeared during import; refusing replacement")
             stage.rename(output)
@@ -177,11 +182,12 @@ class Preprocessor:
     def _manifest(stems, frames, seconds, writer):
         """Private metadata, with no absolute source paths or inferred labels."""
         tracks = [
-            {"number": i, "name": stem.path.stem, "source_channels": stem.channels,
+            {"number": i, "name": stem.path.stem, "source_filename": stem.path.name,
+             "source_channels": stem.channels,
              "source_sample_rate": stem.sample_rate, "silent": False}
             for i, stem in enumerate(stems, 1)
         ]
-        tracks.extend({"number": i, "name": f"Silent {i}", "silent": True}
+        tracks.extend({"number": i, "name": f"Silent {i}", "source_filename": None, "silent": True}
                       for i in range(len(stems) + 1, TRACKS + 1))
         target_frames = seconds * RATE
         formats = {"wav": {"directory": "blocks", "bytes": writer.wav_bytes}}
@@ -189,7 +195,7 @@ class Preprocessor:
             formats["m4a"] = {"directory": "blocks-m4a", "bytes_including_probe": writer.aac_bytes,
                               "bitrate": BITRATE, "tail_pad_frames": PAD_FRAMES,
                               "probe": "probe.m4a"}
-        return {"schema_version": 1, "sample_rate": RATE, "channels": 1,
+        return {"schema_version": 2, "sample_rate": RATE, "channels": 1,
                 "pcm_bits": 16, "block_seconds": BLOCK_SECONDS,
                 "block_count": writer.block_count, "duration_seconds": seconds,
                 "source_frames": frames, "played_source_frames": min(frames, target_frames),

@@ -292,7 +292,7 @@ deadline lead before proposing changes to buffering or transport.
 
 ## Practice version
 
-The prototype displays `Practice v0.0.5` below the heading on both the
+The prototype displays `Practice v0.0.6` below the heading on both the
 reference player and the block playback page. The same label is included
 in the diagnostic log at the start of a load or playback request, including
 after clearing the log. Report that label with the Git commit and fixture.
@@ -503,3 +503,43 @@ Add `--format m4a` for the AAC test. Separately verify that the active
 files under fixtures/blocks and blocks-m4a match the private imported
 bundle, using SHA-256 per file on the PC. Identical encoded sizes are
 not proof of identical content. No private audio or reports in Git.
+
+## v0.0.6 — source-provided track labels
+
+New imports produce schema version 2 of the private manifest. For each
+non-silent slot, `name` is the exact source file stem (without its final
+extension) and `source_filename` is the original basename including
+extension, case and accents. The slot number is assigned by the original
+explicit input order or documented directory order; no instrument
+classification, guessing, translation or renaming. Padded silent slots
+have `source_filename: null`. The root manifest and copies inside the
+generated `blocks/` and (when present) `blocks-m4a/` directories are
+identical. Activating a directory as described above copies its matching
+manifest along with its audio. The client uses only the selected format's
+manifest, validates its grid and exact 16 numbered slots, and displays
+the supplied name. The filename is available as the label's tooltip.
+Silent slots remain visible and identified. No names are included in
+diagnostic reports; controls still log numbered slots.
+
+**Existing v0.0.4 / v0.0.5 imports do not need re-encoding.** The client
+also accepts schema 1 using the exact original `name` field; the absent
+filename is not reconstructed. Before copying the old root
+`manifest.json` into an active format directory, stop playback and the
+server, confirm every active audio/probe file has the same relative path
+and SHA-256 as the corresponding file in the selected private import
+bundle (including the same file set). Only if they match, copy that
+bundle's manifest unchanged into the corresponding active directory.
+Do not overwrite a different existing manifest; retain it and investigate.
+Never attach a manifest from a different fixture. To obtain original
+extensions for a legacy bundle, prepare a new bundle from the original
+files, not by guessing. Remove a private manifest when restoring
+synthetic fixtures, or restore the complete original directory.
+
+Refresh `blocks.html` after changing fixtures. Track metadata is fetched
+before Play and upon format selection, with a three-second timeout,
+no-store and a 64 KiB response bound. A missing/invalid/unavailable
+manifest falls back visibly to numbered tracks, retaining playback.
+No metadata request is initiated by the audio playback scheduler. The
+metadata is private local content, not for Git or public servers. The
+reference player, audio loaders, gains, timing and PCM reservation are
+unchanged.
