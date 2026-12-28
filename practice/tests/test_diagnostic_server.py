@@ -1,0 +1,94 @@
+"""HTTP integration tests: use temporary dirs, no music or private logs."""
+import http.client
+import json
+from pathlib import Path
+import sys
+import tempfile
+from threading import Thread
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from diagnostic_server import MAX_BYTES, ReportStore, make_server
+
+
+def sample():
+    return {"schema": 1, "version": "0.0.5", "format": "wav",
+            "durationSeconds": 30, "log": "generated test log", "droppedLines": 0,
+            "startedAt": "2026-01-01T00:00:00Z", "sentAt": "2026-01-01T00:01:00Z",
+            "userAgent": "test", "platform": "test", "audioDiagnostics": True,
+            "finalContext": {"state": "running"}, "finalState": {"completed": 6}}
+
+
+class DiagnosticServerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        self.web = root / "repo" / "practice"
+        self.web.mkdir(parents=True)
+        (self.web / "blocks.html").write_text("test page", encoding="utf-8")
+        self.logs = root / "private"
+        self.store = ReportStore(self.logs, self.web, max_reports=2)
+        self.server = make_server(("127.0.0.1", 0), self.store, self.web)
+        self.thread = Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.close)
+        self.origin = f"http://127.0.0.1:{self.server.server_port}"
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+
+    def request(self, method="POST", path="/api/diagnostics", body=None, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        try:
+            if body is None and method == "POST":
+                body = json.dumps(sample())
+            h = {"Origin": self.origin, "Content-Type": "application/json"}
+            h.update(headers or {})
+            conn.request(method, path, body=body, headers=h)
+            response = conn.getresponse()
+            return response.status, response.read()
+        finally:
+            conn.close()
+
+    def test_success_unique_private_receipts_static_unchanged_and_quota(self):
+        self.assertEqual(self.request("GET", "/blocks.html"), (200, b"test page"))
+        ids = []
+        for _ in range(2):
+            status, payload = self.request()
+            self.assertEqual(status, 201)
+            report_id = json.loads(payload)["id"]
+            self.assertRegex(report_id, r"^[a-f0-9]{32}$")
+            ids.append(report_id)
+            self.assertEqual(json.loads((self.logs / (report_id + ".json")).read_text())["report"], sample())
+            self.assertEqual(self.request("GET", "/" + report_id + ".json")[0], 404)
+        self.assertNotEqual(*ids)
+        self.assertEqual(self.request()[0], 507)
+        self.assertEqual(len(list(self.logs.iterdir())), 2)
+
+    def test_reject_bad_origin_type_schema_path_and_size_without_files(self):
+        for kwargs, expected in [
+            ({"headers":{"Origin":"http://foreign.example"}},403),
+            ({"headers":{"Origin":""}},403),
+            ({"headers":{"Content-Type":"text/plain"}},415),
+            ({"body":"{"},400),
+            ({"body":json.dumps({**sample(),"log":""})},400),
+            ({"body":json.dumps({**sample(),"schema":True})},400),
+            ({"path":"/api/diagnostics/../x"},404),
+            ({"body":"", "headers":{"Content-Length":str(MAX_BYTES+1)}},413)
+        ]:
+            with self.subTest(kwargs=kwargs):
+                self.assertEqual(self.request(**kwargs)[0],expected)
+        self.assertEqual(list(self.logs.iterdir()), [])
+
+    def test_logs_must_be_outside_repo(self):
+        with self.assertRaisesRegex(ValueError, "outside the repository"):
+            ReportStore(self.web / "logs", self.web)
+        with self.assertRaises(ValueError):
+            ReportStore(self.web.parent / "logs", self.web)
+
+
+if __name__ == "__main__":
+    unittest.main()

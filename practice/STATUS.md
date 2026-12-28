@@ -461,3 +461,36 @@ the manifest, activate both formats locally, test WAV then AAC on PC and
 Nemone. Record logs and subjective continuity/controls without private
 source names. A full song is a separate acceptance gate. Do not merge
 the draft PR before device validation.
+
+## 2026-12-28 — PC audio correct; Nemone clicks; approved diagnostics v0.0.5
+
+Baseline `9ccda4ceef6c5577fab68d53e77c7318c6fb5afb` (v0.0.4).
+Maintainer reports PC audio correct but level changes difficult to discern,
+Nemone produces only clicks with both WAV and AAC. AAC tablet log: six
+blocks completed, zero scheduler underruns, peak reservation 29.30 MiB,
+probe offsets -0.11/+0.08 frames, mean fetch 802.35 ms, decode 587.03 ms,
+total acquisition diagnostic 1485.13 ms across six blocks. All six encoded
+block sizes and individual track sizes repeat exactly; verify SHA-256 of
+served data versus imported bundle rather than infer equality from size.
+Audio origin/actual fixture identity not confirmed. No private email,
+files or network addresses committed. Zero scheduler underruns does not
+prove glitch-free hardware audio.
+
+Maintainer approved local report submission and optional audio observations.
+Block UI v0.0.5 uses existing engine analyser, adds full PCM statistics,
+context and completed control/gain logs, and bounded per-run report archive.
+No edits to the playback engines, loaders, preprocessor or fixture data;
+diagnostics add observation overhead and are switchable. Python server
+stores explicit submissions outside web root/repo and returns receipts.
+Trusted LAN only; not an authenticated deployment.
+
+Local verification: Node 24.24.0 and Python 3.12.16. Baseline npm test
+38/38 and Python unittest 21/21. Final npm test 45/45 and
+`python -m unittest discover -s tests -p 'test_*.py'` 24/24.
+Includes mock UI upload gating/retry, diagnostic levels/gains/tap lifecycle,
+and actual localhost HTTP integration with validation, storage and quota.
+Node syntax and Python compilation checks succeeded. Playwright Chromium
+executable missing here; no browser output or physical listening verified.
+Next: start the diagnostic server on PC, repeat both formats on Nemone,
+send report after each run, compare against PC and repeat with diagnostic
+measurement disabled if needed. Confirm file hashes locally first.

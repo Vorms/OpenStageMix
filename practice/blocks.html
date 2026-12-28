@@ -19,7 +19,11 @@ main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px
 <button id="start" type="button">Play</button> <button id="stop" type="button" disabled>Stop</button>
 <p id="status" role="status">Ready.</p>
 <progress id="progress" max="30" value="0" aria-label="Playback progress"></progress>
-<h2>Diagnostic log</h2><button id="clear" type="button">Clear log</button><pre id="log" tabindex="0" aria-label="Diagnostic messages"></pre>
+<h2>Diagnostic log</h2>
+<p><label><input id="audio-diagnostics" type="checkbox" checked> Measure decoded and mixed PCM (may affect performance)</label></p>
+<button id="clear" type="button">Clear display</button>
+<button id="send-log" type="button" disabled>Send logs to server</button>
+<p id="report-status" role="status"></p><pre id="log" tabindex="0" aria-label="Diagnostic messages"></pre>
 <section id="tracks" aria-label="Track controls"></section>
 </main>
 <script type="module" src="./src/block-app.js"></script>

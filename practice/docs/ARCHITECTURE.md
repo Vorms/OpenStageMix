@@ -93,3 +93,18 @@ only after successful processing; no remote access or source modification.
 The manifest is operator-facing metadata, not a browser contract yet.
 The existing two fixed fixture paths and player engine remain unchanged;
 operator activation keeps baseline fixtures separately.
+
+### Local diagnostic report experiment (v0.0.5)
+The block UI wraps the existing loader with an optional full-buffer PCM
+observer and uses the existing EngineDiagnostics parallel mono analyser.
+No changes to BlockEngine, decoding, scheduling, gain policy or logical
+reservation. The UI samples the analyser approximately once per second
+while playing, disconnects it at stop/end, and records completed track
+control actions, gain targets and observed values, and context transitions.
+The existing display is bounded; a separate capped per-run archive tracks
+dropped lines and survives display clearing. Explicit submission only after
+a run is inactive and pending decode has settled. A dependency-free Python
+HTTP server serves the same tree plus same-origin POST /api/diagnostics;
+it validates bounded JSON and saves a uniquely named private file outside
+the repository, with a server UTC timestamp and receipt ID. No read API,
+no automatic submission, authentication or TLS; trusted LAN testing only.

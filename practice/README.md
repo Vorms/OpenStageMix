@@ -292,7 +292,7 @@ deadline lead before proposing changes to buffering or transport.
 
 ## Practice version
 
-The prototype displays `Practice v0.0.4` below the heading on both the
+The prototype displays `Practice v0.0.5` below the heading on both the
 reference player and the block playback page. The same label is included
 in the diagnostic log at the start of a load or playback request, including
 after clearing the log. Report that label with the Git commit and fixture.
@@ -435,3 +435,71 @@ No ZIP extraction, source separation, tempo detection, score handling,
 automatic alignment, stereo playback, catalog discovery or Nextcloud
 integration in this increment. The browser player is unchanged except
 for the required version label.
+
+## v0.0.5 — local diagnostic reports (block player only)
+
+Start the new Python server **instead of** the old static server. Stop the
+old process first; do not regenerate or overwrite the active audio fixtures.
+From `practice` on the Windows PC:
+
+```powershell
+python tools/diagnostic_server.py --bind 0.0.0.0 --port 8080
+```
+
+Default binding without the flag is loopback only. Use the LAN address
+reported by the PC, open `/blocks.html`, and verify v0.0.5. Use only a
+trusted private LAN: this test server has no authentication or TLS and
+must never be exposed to the internet. The existing reference player and
+static files remain accessible; the report button exists only on the
+block page. The original static server cannot accept reports.
+
+1. Choose the same 30-second fixture and WAV or AAC. Leave **Measure decoded
+   and mixed PCM** enabled; press Play and listen at conservative volume.
+2. Test an individual audible track using Solo, level zero and maximum;
+   restore defaults before comparing runs. Record whether clicks occur
+   constantly, only while loading, or at five-second boundaries.
+3. When playback has ended or stopped and pending decoding has settled,
+   press **Send logs to server**. The confirmation shows a unique
+   report ID; a failure retains the report for retry. No automatic upload.
+4. Repeat in the other format, and if necessary with PCM measurement
+   switched off to isolate instrumentation overhead. Starting a new run
+   replaces the archived report; send before starting the next.
+   Clear display affects only the visible panel, not the retained report.
+
+Reports are JSON in `$HOME/OpenStageMix-Practice-logs` (Windows user
+home), **outside the repository and the HTTP document root**. Use
+`--log-dir` to choose another private directory outside the repository.
+A report contains UTC timestamps, version, format, selected duration,
+browser user-agent/platform, context parameters/state, final player
+snapshot, completed level/mute/solo actions, and diagnostic text. No raw
+PCM, file paths or audio is sent by this feature. Keep reports private;
+inspect and redact before sharing any findings. The visible log keeps
+400 lines; an independent archive retains up to 4096 lines or 240000
+characters, whichever limit is reached first, and reports dropped lines.
+The POST endpoint enforces 1 MiB per request and 100 saved reports per
+directory; archive older reports locally when full. The server-generated
+ID is returned after saving; no report retrieval endpoint. Same-origin
+checks are not authentication.
+
+Decoded PCM stats are full-block linear peak, RMS, nonzero/invalid
+sample counts per track. Mix probe is the existing 32768-frame mono
+post-gain analyser, polled about once per second while playing; it does
+not connect to the destination. Gain log shows control targets and
+observed AudioParam values; slider movement affects the existing gain
+control immediately, and the completed change is logged. Context
+latencies are in seconds (or unavailable). These observations are not
+OS/hardware underrun counters or acoustic measurements. Scan/logging
+and the analyser add overhead; compare with measurement disabled.
+The audio engine, gains, loader, scheduling and reservation are unchanged.
+
+For an optional browser test and explicit report upload, with the diagnostic
+server running (use synthetic data for automated testing):
+
+```powershell
+python tests/run_block_browser.py --url http://127.0.0.1:8080/blocks.html --channel chrome --send-report
+```
+
+Add `--format m4a` for the AAC test. Separately verify that the active
+files under fixtures/blocks and blocks-m4a match the private imported
+bundle, using SHA-256 per file on the PC. Identical encoded sizes are
+not proof of identical content. No private audio or reports in Git.

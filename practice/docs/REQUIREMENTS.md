@@ -54,3 +54,15 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
   no absolute paths. No source rewrite, upload, or partial published bundle.
 - Preserve both player engines, fixed paths and guardrails. Real musical
   listening/decoder results remain pending; no production import claim.
+
+## Local diagnostic report acceptance (approved)
+- Explicit button after stop/end/error; no uploads during playback.
+  Preserve report on network/HTTP failure; a new run starts a new archive.
+- Capture version, format, browser/platform, timing/context/final state and
+  controls with optional full decoded PCM and post-gain probe statistics.
+  No raw audio, user source file names, private URLs or report files in Git.
+- Bound archive and report size/count; mark truncation; reject invalid,
+  oversized and foreign-origin submissions; store files outside the public
+  tree and return unique receipts only after saving.
+- Preserve existing audio scheduling/gain/loader/PCM guardrails. Compare
+  with observer disabled; browser/hardware playback remains separate.

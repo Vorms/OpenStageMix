@@ -8,7 +8,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
 
-def run(url, blocks, fixture_format="wav", channel=None):
+def run(url, blocks, fixture_format="wav", channel=None, send_report=False):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=channel)
         try:
@@ -33,6 +33,12 @@ def run(url, blocks, fixture_format="wav", channel=None):
             expect(page.locator("#status")).to_contain_text("peak reserved 29.30 MiB")
             expect(page.locator("#status")).to_contain_text("underruns 0")
             expect(page.locator("#start")).to_be_enabled()
+            expect(page.locator("#log")).to_contain_text("decoded PCM")
+            expect(page.locator("#log")).to_contain_text("Mix probe:")
+            if send_report:
+                page.locator("#send-log").click()
+                expect(page.locator("#report-status")).to_contain_text("Saved on server:", timeout=20000)
+                print(page.locator("#report-status").inner_text())
             print("Chromium", browser.version, ":", page.locator("#status").inner_text())
             # Verify missing block is reported rather than silently skipping audio.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"
@@ -52,9 +58,12 @@ if __name__ == "__main__":
     parser.add_argument("--url", help="Optional existing server blocks.html URL")
     parser.add_argument("--format", choices=("wav", "m4a"), default="wav")
     parser.add_argument("--channel", help="Installed browser channel, e.g. chrome for AAC support")
+    parser.add_argument("--send-report", action="store_true", help="Explicitly save test report to a running diagnostic server (requires --url)")
     args = parser.parse_args()
+    if args.send_report and not args.url:
+        parser.error("--send-report requires --url to an explicit local diagnostic server")
     if args.url:
-        run(args.url, args.blocks, args.format, args.channel)
+        run(args.url, args.blocks, args.format, args.channel, args.send_report)
     else:
         root = Path(__file__).resolve().parents[1]
         server = ThreadingHTTPServer(("127.0.0.1", 0),

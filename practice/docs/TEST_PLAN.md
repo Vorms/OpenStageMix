@@ -218,3 +218,17 @@ separately. A steady synthetic tone is not evidence of music quality.
   no underruns or audible seams, all blocks ended. Verify control mapping
   using the manifest; preserve baseline synthetic fixtures. Only after
   success progress to the whole song. Do not use private music in CI.
+
+## Local report and audio instrumentation acceptance (v0.0.5)
+- Baseline and new Node/Python tests, including full decoded PCM statistics,
+  observer tap and disposal, gain effects, unavailable probe, archive bounds,
+  mock block UI upload gating, report retention on clear/failure and receipt.
+- Real localhost HTTP integration: static page GET, successful report POST
+  and unique JSON files outside web root, reject foreign origin, bad schema,
+  wrong content type, path, oversize and full quota; report GET not served.
+- Browser runner verifies decoded PCM/mix probe and prior scheduling
+  acceptance; optional --send-report against explicit local server checks
+  receipt. Real PC/tablet: WAV/AAC, same 30 s fixture, confirm saved report ID,
+  check 6 blocks/underruns/PCM reservation, listen and test Solo/level.
+  Compare observer enabled/disabled. Read log evidence separately from
+  acoustic quality; no internal Android xrun count is available.
