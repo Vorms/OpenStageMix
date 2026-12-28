@@ -8,6 +8,7 @@ import {loadTrackManifest} from './track-manifest.js';
 import {AutomaticBlockLoader, availableFormats} from './automatic-block-loader.js';
 import {ReportQueue, getClientId, randomId} from './report-queue.js';
 import {PauseTransport} from './pause-transport.js';
+import {parseTestConfig} from './test-config.js';
 import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
 $('practice-version').textContent = PRACTICE_VERSION_LABEL;
@@ -23,8 +24,9 @@ let storage;
 try { storage = window.localStorage; } catch { /* session-only fallback */ }
 const queue = new ReportQueue({storage});
 const clientId = getClientId(storage);
-const testFormat = new URLSearchParams(window.location?.search??'').get('test');
-const forcedFormat = ['wav','m4a'].includes(testFormat) ? testFormat : null;
+const testConfig = parseTestConfig(window.location?.search??'');
+const forcedFormat = testConfig.format;
+let startupTrack = null;
 const checkpointMillis = 120000;
 let lastReportAt = 0, finalQueued = false, lastElapsed = 0, formats = [];
 $('duration-label').hidden = !forcedFormat;
@@ -62,7 +64,27 @@ function refresh() {
   const active = Boolean(s && ['playing','buffering'].includes(s.state));
   const busy = Boolean(s?.busy || transport?.pending);
   $('start').disabled = active || busy || queue.pending || namesPending || !formats.length;
-  if (!s) { if (!namesPending) void deliverReports(); return; }
+  const starting = namesPending || s?.state==='buffering';
+  $('startup-progress').hidden = !starting;
+  $('progress').hidden = starting;
+  if (starting) {
+    const bar = $('startup-progress');
+    if (s?.state==='buffering' && s.initialCapacityKnown) {
+      const prepared = s.preparedBlocks;
+      const extra = startupTrack?.index===prepared ? startupTrack.decoded : 0;
+      bar.max = s.capacity*16;
+      bar.value = Math.min(bar.max,prepared*16+extra);
+      $('status').textContent = `Preparing music · ${Math.floor(bar.value/bar.max*100)}%`;
+    } else {
+      bar.removeAttribute('value');
+      $('status').textContent = namesPending ? 'Preparing song information…' :
+        startupTrack ? `Checking connection · ${startupTrack.decoded}/${startupTrack.tracks} tracks` : 'Checking connection…';
+    }
+  }
+  if (!s) {
+    if (!namesPending) { if (formats.length) $('status').textContent = 'Ready.'; void deliverReports(); }
+    return;
+  }
   lastElapsed = Math.max(lastElapsed,s.elapsed);
   if (!active && !busy && runInfo && !finalQueued) {
     finalQueued = true;
@@ -89,8 +111,8 @@ function refresh() {
   $('progress').value = s.elapsed;
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
-  $('status').textContent = `${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
-  $('diagnostic-status').textContent = `${state} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns}${s.error ? ' · '+s.error : ''}`;
+  if (!starting) $('status').textContent = `${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
+  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns}${s.error ? ' · '+s.error : ''}`;
 }
 /** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
 async function refreshTrackNames() {
@@ -182,9 +204,9 @@ $('start').onclick = async () => {
     archive.reset();
     panelLog.clear();
     $('report-status').textContent = queue.storageFailed ? 'Local report storage is unavailable.' : '';
-    finalQueued = false; lastElapsed = 0; lastReportAt = Date.now();
+    finalQueued = false; lastElapsed = 0; lastReportAt = Date.now(); startupTrack = null;
     runInfo = {clientId,runId:randomId(),startedAt: new Date().toISOString(), format,
-      durationSeconds: totalBlocks * 5,
+      durationSeconds: totalBlocks * 5, parallel: testConfig.parallel, testMode: Boolean(forcedFormat),
       userAgent: navigator.userAgent, platform: navigator.platform,
       audioDiagnostics: $('audio-diagnostics').checked};
     log.write(`${PRACTICE_VERSION_LABEL}; block playback requested; automatic format candidate=${format.toUpperCase()}.`);
@@ -194,20 +216,21 @@ $('start').onclick = async () => {
         log.write('AudioContext state change: ' + JSON.stringify(contextDetails(context)));
       });
     }
+    log.write(`HTTP parallelism=${testConfig.parallel}; requested buffer=${testConfig.buffer ?? 'automatic'}.`);
     log.write(`Available compatible formats: ${formats.join(', ')}.`);
     log.write(`Track labels: ${trackNames ? 'manifest loaded' : 'numbered fallback'}.`);
     log.write('AudioContext: ' + JSON.stringify(contextDetails(context)));
-    const diagnostics = {log:s=>log.write(s)};
+    const diagnostics = {log:s=>log.write(s),parallel:testConfig.parallel,progress:info=>{startupTrack=info;}};
     const selector = new AutomaticBlockLoader({formats, loaders:{
       m4a:createM4aLoader(context,16,fetch,diagnostics),
       wav:(index,signal)=>loadWavBlock(context,index,16,signal,fetch,diagnostics)},
       log:message=>log.write(message),
-      selected:(chosen,target)=>{runInfo.format=chosen; runInfo.initialTarget=forcedFormat ? 2 : Math.min(target,totalBlocks);}});
-    // A forced engineering fixture maintains the original two-block baseline.
+      selected:(chosen,target)=>{runInfo.format=chosen; runInfo.initialTarget=Math.min(testConfig.buffer ?? target,totalBlocks);}});
+    // Engineering overrides are fixed for the run; normal playback remains automatic.
     const loadBlock = (index,signal)=>selector.load(index,signal);
     transport = new PauseTransport(context, message=>log.write(message));
     engine = new BlockEngine(context,{totalBlocks,
-      initialTarget:()=>forcedFormat ? 2 : selector.target,
+      initialTarget:()=>testConfig.buffer ?? selector.target,
       loadBlock: async (index, signal) => {
         const buffers = await loadBlock(index, signal);
         signal.throwIfAborted();

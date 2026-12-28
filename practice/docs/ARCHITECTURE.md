@@ -168,3 +168,17 @@ loads and startup fallback are separately identified. No changes to the
 browser, telemetry transport, or audio scheduler. Outputs are compact,
 privacy-minimized text or JSON for local automation and future administrator
 analytics. Nearest-rank P50/P95/P99 are empirical, with sample count.
+
+### Bounded HTTP acquisition experiment (v0.0.9)
+
+TestConfig parses an explicit engineering URL and validates only enumerated
+settings. Serial acquisition remains the default. Parallel block loader
+acquires one bounded batch, with a shared cancellation signal for sibling
+requests, then decodes sequentially in slot order. The block reservation
+is retained until all pending siblings settle. Encoded payload is bounded
+per response and per batch; actual transient browser allocations may
+exceed logical payload. BlockLoadDiagnostics maintains per-track phases
+and distinguishes summed HTTP service time from batch wall-clock time.
+The first block still drives selection; initial capacity remains fixed.
+Preparation progress counts accepted blocks/decoded tracks; before the
+initial target is known it is indeterminate. Playback clock is unchanged.

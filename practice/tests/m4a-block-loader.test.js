@@ -80,3 +80,14 @@ test('M4A HTTP and cancellation failures do not continue to subsequent tracks',a
   await assert.rejects(l(0,ctrl.signal),{name:'AbortError'});
   assert.equal(g.paths.length,2);
 });
+
+test('parallel M4A retains separate normalized tracks and single sequential probe',async()=>{
+  const f=fixture(), signal=new AbortController().signal;
+  const load=createM4aLoader(f.context,4,f.fetcher,{parallel:4,log:s=>f.logs.push(s)});
+  const buffers=await load(0,signal);
+  assert.equal(buffers.length,4);
+  assert.ok(buffers.every(b=>b.length===240000 && b.getChannelData(0)[239999]===-.125));
+  assert.equal(f.paths[0],'./fixtures/blocks-m4a/probe.m4a');
+  assert.equal(f.paths.filter(p=>p.endsWith('probe.m4a')).length,1);
+  assert.match(f.logs.at(-1),/http_wall=.*; parallel=4; peak_encoded_bytes=324000/);
+});

@@ -292,7 +292,7 @@ deadline lead before proposing changes to buffering or transport.
 
 ## Practice version
 
-The prototype displays `Practice v0.0.8` below the heading on both the
+The prototype displays `Practice v0.0.9` below the heading on both the
 reference player and the block playback page. The same label is included
 in the diagnostic log at the start of a load or playback request, including
 after clearing the log. Report that label with the Git commit and fixture.
@@ -655,3 +655,62 @@ glitches or distinguish server latency from Wi-Fi on their own.
 
 Agents are required by `AGENTS.md` to use this analyzer first. The browser
 client and server version remain v0.0.8; this is an offline tooling change.
+
+## v0.0.9 — controlled HTTP concurrency experiment
+
+Normal `blocks.html` retains the automatic format and initial buffer
+policy of v0.0.8, and the sequential reference (parallel=1). No technical
+controls are added to the musician interface. A separate preparation
+progress indicator is visible while metadata loads and while the first
+block is timed; it is indeterminate until the initial target is known.
+After selection, it reflects decoded tracks against the actual prebuffer
+target, then switches to the playback position. It is not a time estimate.
+
+For engineering trials on the same full private AAC bundle, use:
+
+| Trial | URL suffix | Buffer | HTTP concurrency |
+| --- | --- | --- | --- |
+| Reference | `blocks.html?test=m4a&buffer=2&parallel=1` | 2 | 1 |
+| A | `blocks.html?test=m4a&buffer=3&parallel=1` | 3 | 1 |
+| B | `blocks.html?test=m4a&buffer=4&parallel=1` | 4 | 1 |
+| C | `blocks.html?test=m4a&buffer=3&parallel=2` | 3 | 2 |
+| D | `blocks.html?test=m4a&buffer=3&parallel=4` | 3 | 4 |
+| E | `blocks.html?test=m4a&buffer=3&parallel=8` | 3 | 8 |
+
+Select the full prepared song (default with a valid manifest); leave PCM
+diagnostics off. Settings only apply with a valid explicit `test=wav` or
+`test=m4a` parameter. Missing/invalid/duplicate buffer and parallel
+values fall back to 2 and 1 respectively in engineering mode. The normal
+URL ignores these overrides. Format and capacity remain fixed for a run.
+
+For N>1 the loader fetches at most N tracks per batch, waits for the batch
+to settle, and decodes strictly one at a time in source track order before
+starting the next batch. It does not overlap different blocks or decode
+batches concurrently. On failure it aborts siblings and awaits their
+settlement before returning the error. The AAC alignment probe remains
+serial and unchanged. PCM reservation is still capped at four blocks
+(58.59 MiB for 16 tracks); encoded response payload for N=8 is bounded
+by eight times the existing track size ceiling (2 MiB for AAC, about
+3.66 MiB for WAV). Browser/network/temporary copies are not included.
+Parallel streaming reads reject oversized payloads before decoding.
+No transport bundling, historical preference or automatic underrun
+recovery in this experiment.
+
+Logs and automatic report metadata include concurrency and actual buffer.
+The block summary's `fetch` remains summed per-track HTTP service time;
+`http_wall` measures elapsed batch download time including validation.
+These diverge for concurrent requests; compare the latter alongside
+engine time, scheduling lead and underruns. `peak_encoded_bytes` is logical
+payload held in a completed batch, not browser heap. Existing analyzer
+prints the new metrics and still accepts older reports.
+
+```powershell
+python tools/analyze_logs.py --latest 6
+```
+
+For separate automated browser tests, existing runner supports
+`--buffer 3 --parallel 4 --format m4a` with a compatible installed Chromium
+and available AAC fixtures. Run real 10-minute tests on PC and Nemone,
+keeping song, format, PCM probe setting, and initial buffer constant when
+comparing concurrency. Repeat trials under similar conditions; no
+performance benefit or zero-underrun guarantee is asserted from mock tests.

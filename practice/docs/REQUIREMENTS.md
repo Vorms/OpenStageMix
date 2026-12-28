@@ -108,3 +108,15 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
 - Bound scan size and anomaly output; redact raw logs, paths, addresses,
   identifiers and source metadata from the summary.
 - Codex must run the analyzer before requesting detailed log evidence.
+
+### Approved v0.0.9 experimental scope
+
+- Only explicit engineering URLs may force format, capacity 2/3/4 and
+  HTTP parallelism 1/2/4/8; defaults and limits remain safe.
+- Normal client retains automatic format/initial capacity and serial
+  download reference; no musician-facing technical choices.
+- Bounded batches, strict single-decoder track order, cancellation of
+  siblings and release before another block; no scheduler or AAC grid change.
+- Show preparation progress before playback, independent of position.
+- Report observed HTTP service vs wall time, concurrency and encoded batch
+  payload; analyzer compares distinct runs.

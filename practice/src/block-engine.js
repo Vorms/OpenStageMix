@@ -62,6 +62,8 @@ export class BlockEngine {
     const r = this.run;
     return {state: this.state, busy: Boolean(this.pending), ...this.stats,
       residentBlocks: r?.blocks.size ?? 0, capacity: this.capacity,
+      preparedBlocks: r ? [...r.blocks.values()].filter(b=>b.buffers!==null).length : 0,
+      initialCapacityKnown: Boolean(r?.initialCapacityKnown),
       reservedPcmBytes: (r?.blocks.size ?? 0) * this.blockBytes,
       elapsed: r?.startTime == null ? (this.state === 'ended' ? this.totalBlocks * BLOCK_SECONDS : 0) :
         Math.max(0, Math.min(this.totalBlocks * BLOCK_SECONDS, this.context.currentTime - r.startTime)),
@@ -89,6 +91,7 @@ export class BlockEngine {
       if (!Number.isInteger(requested) || requested < 2 || requested > MAX_ADAPTIVE_BLOCKS)
         throw new RangeError('Invalid startup buffer target.');
       this.capacity = Math.min(requested,this.totalBlocks);
+      r.initialCapacityKnown = true;
       this.write(`Prebuffer target: ${this.capacity} blocks.`);
       while (r.next < this.capacity) {
         await this.reserveAndLoad(r);

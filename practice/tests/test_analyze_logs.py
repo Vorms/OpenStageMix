@@ -92,6 +92,14 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(got["http_statuses"], [404])
         self.assertEqual(got["error_categories"], ["aac_probe_failed"])
 
+    def test_parallel_report_distinguishes_service_and_wall_time(self):
+        log = loaded(3).replace("payload=4.00 Mbit/s.", "payload=4.00 Mbit/s; http_wall=800.0 ms; parallel=4; peak_encoded_bytes=328000.")
+        got = analyze(log, version="0.0.9", parallel=4)
+        self.assertEqual(got["parallel"], 4)
+        self.assertEqual(got["block_ms"]["fetch_ms"]["mean"], 2400)
+        self.assertEqual(got["block_ms"]["http_wall_ms"]["mean"], 800)
+        self.assertEqual(got["peak_encoded_batch_bytes"], 328000)
+
     def test_final_priority_and_privacy_cli(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

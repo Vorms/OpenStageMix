@@ -283,3 +283,19 @@ timings, percentiles, duplicate startup attempts, truncated checkpoint,
 missing final report, legacy format, invalid input, grouping, and private
 field omission. Verify the CLI on local real reports without copying them
 into Git or an agent context. Continue physical playback validation separately.
+
+### v0.0.9 acceptance
+
+- Test URL validation, including duplicate or invalid values; normal URL
+  has no technical override. Mock all 1/2/4/8 configurations with delayed
+  different completion orders, one active decoder, exact slot order,
+  encoded size bound, sibling abort and cancellation during decode.
+- AAC probe/normalization, PCM limits, pause/resume and report delivery
+  regression; compact analyzer reports summed service and elapsed HTTP
+  separately. Verify visible startup/hidden playback progress while the
+  first block is loading, then the switch to actual preparation and playback.
+- Physical runs: AAC 10 minutes, 2/3/4 blocks at concurrency 1; then
+  buffer 3 at 2/4/8. Leave PCM probes off, retain same source, log each
+  actual setting, evaluate HTTP wall and engine percentiles and underruns.
+  Complete at least one full run per configuration, repeat variability.
+  Interrupted runs are incomplete. No code change between trials.

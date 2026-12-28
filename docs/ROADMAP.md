@@ -53,3 +53,7 @@ Milestones are sequential gates rather than promised dates. Contributions can ad
   proceeding to encoded/decoded buffer separation, bundled transport,
   automatic recovery, or partition display. Interrupted sessions remain
   incomplete, not audio failures.
+
+- v0.0.9: URL-controlled bounded HTTP batches, preparation progress,
+  existing serial normal mode. Establish measured configuration on
+  PC/Nemone before transport grouping or continuous buffer adaptation.

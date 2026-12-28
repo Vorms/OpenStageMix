@@ -596,3 +596,32 @@ validation remains pending.
 Next recommended experiment: compare controlled HTTP acquisition
 concurrency 1/2/4/8 with bounded decoded PCM, then evaluate transport
 bundle and separate encoded/decoded buffers. No engine change yet.
+
+## 2026-12-28 — approved controlled HTTP experiment (v0.0.9)
+
+Baseline 098d61b848a6d557fbe6be379b3c89a1401ba480 (client v0.0.8 plus
+offline analyzer). Local Codex analysis: 21 reports, 15 distinct sessions.
+Two AAC/two-block failures at blocks 6 and 35; 544 observed track fetches
+in longer run, median 44.6 ms, P95 112.5 ms, P99 241.5 ms, max 2251 ms;
+decode median 34.2 ms and max 39.9 ms. Three-block startup incomplete
+following PC battery interruption, not an audio failure. No actual
+private report files in this environment.
+
+Approved experiment: test-only URL overrides 2/3/4 PCM blocks and
+1/2/4/8 HTTP concurrency; default normal client still automatic format/
+initial capacity, serial reference. Batch fetches settle before single
+sequential decoder; no mid-song resizing, bundling or recovery. Progress
+visible during metadata and startup; actual prebuffer progress after target
+known, then playback progress. Report/analyzer distinguish per-track summed
+HTTP service and wall-clock time, and record logical encoded batch payload.
+
+Local Node 24.24.0, Python 3.12.16. Baseline 60/60 JS, 34/34 Python.
+Final npm test 69/69, python -m unittest discover -s tests -p 'test_*.py'
+35/35; focused analyzer 7/7 after final minor output changes. Syntax
+checks pass. Mock tests cover all concurrency settings, order, one decoder,
+bounded payload, sibling abort, cancellation, progress and AAC grid.
+Existing local Chromium binary absent; browser runner updated with
+--buffer/--parallel, but real browser and PC/Nemone listening still pending.
+CI results pending. No actual improvement claimed from mock tests.
+Keep draft PR open and use analyzer-first workflow; no private reports
+or audio committed. Next gate: controlled ten-minute physical trials.

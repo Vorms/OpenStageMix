@@ -46,7 +46,7 @@ export function createM4aLoader(context, tracks, fetcher = fetch, diagnostics = 
   let verified = false;
   const spec = {
     path: (block, track) => fixturePath('blocks-m4a', 'm4a', block, track),
-    format: 'M4A', validSize,
+    format: 'M4A', validSize, maxBytes: MAX_BYTES,
     normalize: buffer => {
       validatePadded(buffer);
       const trimmed = context.createBuffer(1, FRAMES, BLOCK_RATE);

@@ -24,6 +24,7 @@ VERSION = re.compile(r"\d{1,6}\.\d{1,6}\.\d{1,6}")
 PREFIX = re.compile(r"^\[\d\d:\d\d:\d\d\.\d{3} UTC\] ")
 TRACK = re.compile(rf"^\[load\] Block (\d+) track (\d+)/(\d+): headers={NUMBER} ms; body={NUMBER} ms; fetch={NUMBER} ms; decode={NUMBER} ms; total={NUMBER} ms; bytes=(\d+);")
 SUMMARY = re.compile(rf"^\[load\] Block (\d+) summary: (\d+)/(\d+) tracks; bytes=(\d+); fetch={NUMBER} ms; decode={NUMBER} ms; total={NUMBER} ms;")
+PARALLEL_SUMMARY = re.compile(rf"; http_wall={NUMBER} ms; parallel=(1|2|4|8); peak_encoded_bytes=(\d+)\.$")
 ENGINE = re.compile(rf"^Block (\d+)/(\d+) loaded in {NUMBER} s; reserved {NUMBER} MiB PCM\.")
 SCHEDULE = re.compile(rf"^Block (\d+) scheduled at {NUMBER} s; lead {SIGNED} s; (\d+) sources\.")
 PCM = re.compile(rf"^\[audio\] Block (\d+) decoded PCM: .*; scan={NUMBER} ms\.$")
@@ -191,8 +192,11 @@ class RunAnalyzer:
             elif m := SUMMARY.match(line):
                 b, done, count, byte_count = map(int, m.group(1, 2, 3, 4))
                 if 1 <= b <= 120 and 1 <= done <= count <= 16:
-                    self.block(b).completed_summary(done, count, byte_count,
-                                                     *map(float, m.group(5, 6, 7)))
+                    block = self.block(b)
+                    block.completed_summary(done, count, byte_count, *map(float, m.group(5, 6, 7)))
+                    if extended := PARALLEL_SUMMARY.search(line):
+                        block.metrics["http_wall_ms"] = float(extended[1])
+                        block.metrics["peak_encoded_bytes"] = int(extended[3])
             elif m := ENGINE.match(line):
                 b = int(m[1])
                 if 1 <= b <= 120:
@@ -209,7 +213,7 @@ class RunAnalyzer:
             elif m := ABORT.match(line):
                 b = int(m[1])
                 if 1 <= b <= 120:
-                    phase = m[5] if m[5] in ("headers", "body", "decode", "headers-validation",
+                    phase = m[5] if m[5] in ("headers", "body", "decode", "queued", "headers-validation",
                               "body-validation", "decoded-validation") else None
                     self.block(b).interruption = {"kind": m[2], "track": int(m[3]) if m[3] else None,
                         "phase": phase, "phase_ms": float(m[6]) if m[6] else None,
@@ -279,12 +283,12 @@ class RunAnalyzer:
         # distributions. Rejected startup format and interrupted partial blocks
         # are separate evidence, not successful samples.
         accepted = [b for b in self.blocks.values() if "engine_ms" in b.metrics]
-        keys = ("headers_ms", "body_ms", "fetch_ms", "decode_ms", "loader_ms",
+        keys = ("headers_ms", "body_ms", "fetch_ms", "http_wall_ms", "decode_ms", "loader_ms",
                 "engine_ms", "pcm_scan_ms", "scheduled_lead_ms")
         metrics = {key: distribution(b.metrics.get(key) for b in accepted) for key in keys}
         renewal = [b for b in accepted if capacity is not None and b.index > capacity]
         renewal_metrics = {key: distribution(b.metrics.get(key) for b in renewal)
-                           for key in ("fetch_ms", "decode_ms", "engine_ms")}
+                           for key in ("fetch_ms", "http_wall_ms", "decode_ms", "engine_ms")}
         track_fetch = distribution(t["fetch_ms"] for b in accepted for t in b.tracks.values())
         track_decode = distribution(t["decode_ms"] for b in accepted for t in b.tracks.values())
         anomaly_ids = list(self.failures)
@@ -303,6 +307,9 @@ class RunAnalyzer:
         return {"received_utc": self.report.received.isoformat(timespec="seconds"), "version": data["version"],
                 "kind": self.report.kind, "outcome": outcome, "reported_format": data["format"],
                 "selected_format": selected, "capacity_blocks": capacity,
+                "parallel": data.get("parallel") if type(data.get("parallel")) is int and data["parallel"] in (1,2,4,8) else (1 if tuple(map(int,data["version"].split("."))) < (0,0,9) else None),
+                "test_mode": data.get("testMode") if type(data.get("testMode")) is bool else None,
+                "peak_encoded_batch_bytes": max((b.metrics["peak_encoded_bytes"] for b in accepted if "peak_encoded_bytes" in b.metrics),default=None),
                 "elapsed_s": finite(state.get("elapsed")), "duration_s": data["durationSeconds"],
                 "blocks_completed": completed, "blocks_expected": expected, "underruns": underruns,
                 "peak_pcm_mib": round(peak / 1048576, 2) if peak is not None and peak >= 0 else None,
@@ -321,11 +328,11 @@ def render_compact(result):
     def value(x):
         return "?" if x is None else str(x)
     lines = [f"Reports scanned={result['scanned']}, invalid={result['invalid']}, distinct runs={result['runs']}, scan limited={result['scan_limited']}.",
-             "Counts and percentiles reflect retained observations only. '?' means unknown."]
+             "Counts and percentiles reflect retained observations only. fetch_ms is summed track service; http_wall_ms is elapsed HTTP batch time. '?' means unknown."]
     for i, row in enumerate(result["sessions"], 1):
         lines.append(f"#{i} {row['received_utc']} v{row['version']} {row['kind']}/{row['outcome']} "
                      f"format={value(row['selected_format'])} (reported={row['reported_format']}) "
-                     f"buffer={value(row['capacity_blocks'])} blocks, "
+                     f"buffer={value(row['capacity_blocks'])} blocks, HTTP parallel={value(row['parallel'])}, "
                      f"completed={value(row['blocks_completed'])}/{row['blocks_expected']}, "
                      f"elapsed={value(row['elapsed_s'])}/{row['duration_s']} s, "
                      f"underruns={value(row['underruns'])}, peak={value(row['peak_pcm_mib'])} MiB, "
@@ -334,7 +341,7 @@ def render_compact(result):
         if row["startup"]:
             lines.append("  startup: " + ", ".join(f"{x['format']} {x['ms']:.0f} ms" for x in row["startup"]))
         for title, stats in [(k, row["block_ms"][k]) for k in
-                             ("headers_ms", "body_ms", "fetch_ms", "decode_ms", "engine_ms", "pcm_scan_ms", "scheduled_lead_ms")] + [
+                             ("headers_ms", "body_ms", "fetch_ms", "http_wall_ms", "decode_ms", "engine_ms", "pcm_scan_ms", "scheduled_lead_ms")] + [
                              ("renewal_engine_ms", row["renewal_block_ms"]["engine_ms"]),
                              ("track_fetch_ms", row["track_fetch_ms"]), ("track_decode_ms", row["track_decode_ms"])]:
             if stats["n"]:

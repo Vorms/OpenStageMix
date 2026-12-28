@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('block UI automatically reports start and stop, retains failed final report', async()=>{
-  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label'];
+  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label','startup-progress'];
   const element=()=>({dataset:{},children:[],textContent:'',
-    append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]},setAttribute(){}});
+    append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]},setAttribute(){},removeAttribute(key){delete this[key]}});
   const ui=Object.fromEntries(ids.map(id=>[id,element()]));
   ui.duration.value='6'; ui.format.value='wav'; ui['audio-diagnostics'].checked=true;
   globalThis.document={getElementById:id=>ui[id],createElement:element};
   const originalFetch=globalThis.fetch, originalTimer=globalThis.setInterval;
   const posts=[]; let fail=false, tick; const events={};
+  let releaseFirst, observeFirst, releaseSecond, observeSecond;
+  const firstEntered=new Promise(r=>{observeFirst=r;});
+  const secondEntered=new Promise(r=>{observeSecond=r;});
   globalThis.fetch=async (path,opts)=>{
     if (path==='./api/diagnostics') {
       posts.push(JSON.parse(opts.body));
@@ -22,6 +25,12 @@ test('block UI automatically reports start and stop, retains failed final report
         tracks:Array.from({length:16},(_,i)=>({number:i+1,silent:i!==0,
           name:i===0?'01-Origine É':'Silent '+(i+1),source_filename:i===0?'01-Origine É.wav':null}))};
       return new Response(JSON.stringify(m));
+    }
+    if (path.endsWith('block-000/track-01.wav')) {
+      observeFirst(); await new Promise(r=>{releaseFirst=r;});
+    }
+    if (path.endsWith('block-001/track-01.wav')) {
+      observeSecond(); await new Promise(r=>{releaseSecond=r;});
     }
     return new Response(new Uint8Array(480044));
   };
@@ -44,7 +53,21 @@ test('block UI automatically reports start and stop, retains failed final report
     assert.match(ui['metadata-status'].textContent,/Source track names loaded/);
     assert.equal(ui.duration.value,'full');
     assert.equal(ui['duration-6'].disabled,true);
-    await ui.start.onclick();
+    const starting=ui.start.onclick();
+    await firstEntered;
+    assert.equal(ui['startup-progress'].hidden,false);
+    assert.match(ui.status.textContent,/Checking connection/);
+    assert.equal(ui.progress.hidden,true);
+    releaseFirst();
+    await secondEntered;
+    tick();
+    assert.match(ui.status.textContent,/Preparing music/);
+    assert.equal(ui['startup-progress'].max,32);
+    assert.equal(ui['startup-progress'].value,16);
+    releaseSecond();
+    await starting;
+    assert.equal(ui['startup-progress'].hidden,true);
+    assert.equal(ui.progress.hidden,false);
     assert.equal(ui.progress.max,15);
     assert.equal(ui.log.textContent,'');
     ui.diagnostics.open=true; ui.diagnostics.ontoggle();
