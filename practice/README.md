@@ -292,7 +292,7 @@ deadline lead before proposing changes to buffering or transport.
 
 ## Practice version
 
-The prototype displays `Practice v0.0.7` below the heading on both the
+The prototype displays `Practice v0.0.8` below the heading on both the
 reference player and the block playback page. The same label is included
 in the diagnostic log at the start of a load or playback request, including
 after clearing the log. Report that label with the Git commit and fixture.
@@ -571,3 +571,46 @@ Use a foreground browser; background/mobile OS interruption is not guaranteed.
 The log is collapsed by default, but diagnostic collection and the explicit
 Send logs to server button remain available after completion or Stop. Expand
 Diagnostics only when needed. The two-block decoded PCM limit is unchanged.
+
+## v0.0.8 — autonomous Practice client
+
+Use the local diagnostic server (not the static-only Python server).
+Activate the matching WAV and AAC folders from the **same** prepared bundle,
+with unchanged identical manifests in both directories. A WAV-only or
+AAC-only prepared manifest is also supported. Do not combine formats from
+different imports. Open `blocks.html` and press Play. No format or duration
+selection is required; the complete prepared duration is used.
+
+The first real decoded WAV block is timed. At <=2.5 s WAV is retained;
+otherwise the compatible AAC loader (including its alignment probe) is
+tried. If AAC fails, WAV is retried. Unavailable/unmatched formats are not
+silently substituted. The first accepted block is reused, not downloaded
+again. The chosen format stays fixed for the run. Initial PCM reservation
+is 2 blocks at <=2.5 s, 3 at <=4 s, otherwise 4, capped at the song length.
+Maximum logical PCM reservation is 58.60 MiB for 16 mono 48 kHz tracks.
+These thresholds are experimental, not a guarantee against sustained
+throughput deficits. Automatic PCM analysis is off by default; enable it
+in Diagnostics only for comparisons. Existing scheduling, gains and
+pause/resume are unchanged apart from the initial buffer ceiling.
+
+Reports are automatic: a start summary, a checkpoint approximately every
+120 seconds when buffer/network conditions permit, and a final report on
+end/Stop/error. The start/checkpoint logs are short; the final report has
+the bounded retained archive. A failed upload retries after 15 seconds or
+on a network-online event. Up to four reports are retained in origin-local
+storage; older reports may be evicted, and browser storage/page termination
+can prevent delivery. A page-close report is queued for the next visit,
+not guaranteed to transmit at unload. The server records its observed IP
+address and receipt, and uses client/run/report pseudonyms. These are not
+authenticated user identities. Reports must remain private; inform musicians
+about automatic collection, and do not expose this unauthenticated HTTP
+prototype to the Internet. The private server quota remains 100 reports;
+archive them locally. No audio or track names are uploaded.
+
+For engineering regression only, `blocks.html?test=wav` or
+`blocks.html?test=m4a` forces the format and original two-block buffer,
+and enables the explicit duration selector for synthetic fixtures. These
+URLs are not linked in the musician interface. Start/checkpoint uploads
+are bounded and scheduled just after a full buffer, with a two-second
+timeout; the final report and retry delivery can run idle. No adaptive
+change of format or capacity during a song, no scores or user accounts yet.

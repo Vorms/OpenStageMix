@@ -146,3 +146,29 @@ test('block that completes with only 29 ms lead reports the missed 50 ms deadlin
   assert.equal(engine.snapshot().reservedPcmBytes,0);
   assert.equal(sources[2].when,undefined);
 });
+
+test('adaptive four-block prebuffer remains bounded through a complete run',async()=>{
+  const {context,sources}=fakeContext(), requests=[];
+  const engine=new BlockEngine(context,{tracks:16,totalBlocks:12,initialTarget:()=>4,
+    loadBlock:async index=>{requests.push(index);return fakeBlock(16);}});
+  await engine.start();
+  assert.deepEqual(requests,[0,1,2,3]);
+  assert.equal(engine.snapshot().capacity,4);
+  const origin=sources[0].when;
+  for(let i=0;i<12;i++){
+    context.currentTime=origin+(i+1)*BLOCK_SECONDS;
+    endBlock(sources,i,16);
+    await settle(engine);
+    assert.ok(engine.snapshot().residentBlocks<=4);
+  }
+  assert.equal(engine.state,'ended');
+  assert.equal(engine.snapshot().underruns,0);
+  assert.equal(engine.snapshot().peakPcmBytes,4*16*48000*5*4);
+});
+test('adaptive target cannot exceed song length or hard capacity',async()=>{
+  const {context}=fakeContext();
+  const make=(target)=>new BlockEngine(context,{tracks:1,totalBlocks:2,initialTarget:()=>target,
+    loadBlock:async()=>fakeBlock(1)});
+  const engine=make(4);await engine.start();assert.equal(engine.snapshot().capacity,2);engine.dispose();
+  const bad=make(5);await bad.start();assert.equal(bad.state,'error');assert.equal(bad.snapshot().residentBlocks,0);
+});

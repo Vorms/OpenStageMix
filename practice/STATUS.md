@@ -544,3 +544,30 @@ exists but executable /usr/lib/chromium/chromium missing). CI browser
 and physical PC/Nemone playback are pending, WAV and M4A not interchangeable.
 No private audio or reports in the revision. Keep v0.0.6 fixtures for
 regression and use WAV first on the tablet.
+
+## 2026-12-28 — approved autonomous startup and reports (v0.0.8)
+
+Baseline 0b7e0b0cd13682d317a46aa10eb64d4f2c1b5768 (v0.0.7).
+Maintainer reports WAV PC full-song success, Nemone WAV underruns (4.28 s
+average preparation; 407 ms instrumentation), and promising AAC listening.
+No complete AAC report is available in this session; validation remains open.
+
+Approved v0.0.8: automatic format at first real block, fixed initial
+capacity 2–4, no format/duration selector in normal musician UI, PCM probes
+off by default, automatic local reports with bounded queue, server-observed
+IP and pseudonyms. Only matching per-format manifest copies may be paired;
+engineering-only test URLs preserve original two-block baseline. No
+mid-song adaptation, authentication, score display or administrator UI.
+Automatic uploads are best effort, not a delivery guarantee; private LAN only.
+
+Local evidence: Node 24.24.0, Python 3.12.16, FFmpeg 7.1.6.
+Baseline npm test 51/51; Python unittest 27/27. Final npm test 60/60;
+python -m unittest discover -s tests -p 'test_*.py' 28/28.
+JS/Python syntax checks pass; unit tests cover format selection and
+fallback, mismatch, timing thresholds, adaptive capacity across a run,
+automatic reports/retry, server IP/idempotence and prior pause regressions.
+Local Playwright Chromium launch fails because /usr/lib/chromium/chromium
+is absent (wrapper exists). CI browser results and PC/Nemone physical
+playback remain pending. Keep the previous fixture bundle and do not merge
+this draft until reviewed. Next gate: prove score display separately.
+No user audio, addresses or actual diagnostic reports are committed.

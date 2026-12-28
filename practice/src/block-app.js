@@ -5,6 +5,8 @@ import {DiagnosticLog} from './diagnostics.js';
 import {BlockAudioDiagnostics, contextDetails} from './block-diagnostics.js';
 import {ReportLog, sendReport} from './report-log.js';
 import {loadTrackManifest} from './track-manifest.js';
+import {AutomaticBlockLoader, availableFormats} from './automatic-block-loader.js';
+import {ReportQueue, getClientId, randomId} from './report-queue.js';
 import {PauseTransport} from './pause-transport.js';
 import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
@@ -16,48 +18,73 @@ const panelLog = new DiagnosticLog(text => {
   panel.textContent = text;
   panel.scrollTop = panel.scrollHeight;
 }, 400);
-let context, engine, transport, audioDiagnostics, runInfo, sending = false;
-let playbackManifest = null, trackNames = null, namesFormat, namesPending = false, namesRequest;
+let context, engine, transport, audioDiagnostics, runInfo;
+let storage;
+try { storage = window.localStorage; } catch { /* session-only fallback */ }
+const queue = new ReportQueue({storage});
+const clientId = getClientId(storage);
+const testFormat = new URLSearchParams(window.location?.search??'').get('test');
+const forcedFormat = ['wav','m4a'].includes(testFormat) ? testFormat : null;
+const checkpointMillis = 120000;
+let lastReportAt = 0, finalQueued = false, lastElapsed = 0, formats = [];
+$('duration-label').hidden = !forcedFormat;
+let playbackManifest = null, trackNames = null, namesPending = false, namesRequest;
 const log = {write(message) {
   panelLog.write(message);
   archive.append(panelLog.lines.at(-1));
 }};
 $('diagnostics').ontoggle = () => { if ($('diagnostics').open) panelLog.render(panelLog.lines.join('\n')); };
 $('clear').onclick = () => panelLog.clear();
-$('send-log').onclick = async () => {
-  if (!runInfo || sending || transport?.pending || engine?.snapshot().busy ||
-      ['playing', 'buffering'].includes(engine?.state)) return;
-  sending = true;
-  refresh();
-  $('report-status').textContent = 'Sending report to the local server…';
-  try {
-    const id = await sendReport({...runInfo, ...archive.snapshot(),
-      sentAt: new Date().toISOString(), finalContext: context ? contextDetails(context) : null,
-      finalState: engine?.snapshot() ?? null});
-    $('report-status').textContent = `Saved on server: ${id}.json`;
-  } catch (error) {
-    $('report-status').textContent = `Not saved: ${error.message ?? error}. Report retained; retry.`;
-  } finally {
-    sending = false;
-    refresh();
+function enqueueReport(kind, snapshot) {
+  if (!runInfo || !archive.lines.length) return;
+  const finalState = snapshot ? {...snapshot,elapsed:Math.max(lastElapsed,snapshot.elapsed)} : null;
+  const reportLog = archive.snapshot();
+  // Checkpoints are small and bounded; the final report carries the full retained archive.
+  if (kind !== 'final') {
+    const tail = archive.lines.slice(-12);
+    while (tail.length>1 && tail.join('\n').length>6000) tail.shift();
+    reportLog.log = tail.join('\n').slice(-6000);
+    reportLog.droppedLines += archive.lines.length-tail.length;
   }
-};
+  queue.enqueue({...runInfo, ...reportLog, reportKind:kind,
+    sentAt:new Date().toISOString(), finalContext:context ? contextDetails(context) : null, finalState});
+  lastReportAt = Date.now();
+}
+async function deliverReports(active = false) {
+  if (queue.pending || !queue.items.length) return;
+  if (active && queue.items[0].reportKind==='final') return;
+  const result = await queue.flushOne(active ? report=>sendReport(report,fetch,2000) : undefined);
+  if (result) $('report-status').textContent = result.error ?
+    'Report retained; automatic retry: '+result.error : 'Saved on server: '+result.id+'.json';
+}
 function refresh() {
   const s = engine?.check();
   const active = Boolean(s && ['playing','buffering'].includes(s.state));
   const busy = Boolean(s?.busy || transport?.pending);
-  $('send-log').disabled = !runInfo || active || busy || sending;
-  $('start').disabled = active || busy || sending || namesPending;
-  if (!s) return;
+  $('start').disabled = active || busy || queue.pending || namesPending || !formats.length;
+  if (!s) { if (!namesPending) void deliverReports(); return; }
+  lastElapsed = Math.max(lastElapsed,s.elapsed);
+  if (!active && !busy && runInfo && !finalQueued) {
+    finalQueued = true;
+    enqueueReport('final',s);
+  } else if (s.state==='playing' && !busy && !finalQueued &&
+      s.residentBlocks===s.capacity && Date.now()-lastReportAt>=checkpointMillis) {
+    enqueueReport('checkpoint',s);
+  }
+  // No upload while the block loader is using the network; final/retries are
+  // always allowed idle, checkpoints only with a full prebuffer.
+  if (!busy && !active) void deliverReports();
+  else if (!busy && s.state==='playing' && !transport?.paused &&
+      s.residentBlocks===s.capacity && s.elapsed%5 < 1)
+    void deliverReports(true);
   const state = s.state === 'playing' && transport?.paused ? 'paused' : s.state;
   $('start').dataset.state = state;
   $('pause').disabled = s.state !== 'playing' || Boolean(transport?.pending);
   $('pause').textContent = transport?.paused && active ? 'Resume' : 'Pause';
   $('start').textContent = state === 'paused' ? 'Paused' : state === 'playing' ? 'Playing' : state === 'buffering' ? 'Buffering' : 'Play';
-  $('audio-diagnostics').disabled = active || busy || sending;
+  $('audio-diagnostics').disabled = active || busy;
   $('stop').disabled = !active;
   $('duration').disabled = active || busy;
-  $('format').disabled = active || busy;
   $('progress').max = s.duration;
   $('progress').value = s.elapsed;
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
@@ -72,27 +99,28 @@ async function refreshTrackNames() {
   $('tracks').replaceChildren();
   const request = new AbortController();
   namesRequest = request;
-  const format = $('format').value;
+  formats = [];
   playbackManifest = null;
   trackNames = null;
   setDurationOptions();
-  namesFormat = format;
   namesPending = true;
   $('metadata-status').textContent = 'Loading track names…';
   refresh();
   const timer = setTimeout(()=>request.abort(), 3000);
   try {
-    const manifest = await loadTrackManifest(format, fetch, request.signal);
+    const get = format => loadTrackManifest(format,fetch,request.signal).catch(()=>null);
+    const [wav,m4a] = await Promise.all([get('wav'),get('m4a')]);
     if (namesRequest !== request) return;
-    playbackManifest = manifest;
-    const names = trackNames = manifest?.tracks ?? null;
+    formats = forcedFormat ? [forcedFormat] : availableFormats(wav,m4a);
+    playbackManifest = formats[0]==='wav' ? wav : m4a;
+    const names = trackNames = playbackManifest?.tracks ?? null;
     setDurationOptions();
     $('metadata-status').textContent = names ?
-      `Source track names loaded (${names.filter(t=>!t.silent).length} source tracks).` :
-      'No track manifest: numbered controls.';
+      `Source track names loaded (${names.filter(t=>!t.silent).length} source tracks) · ${playbackManifest.playedSeconds.toFixed(1)} s audio.` :
+      forcedFormat ? 'Technical fixture: numbered controls.' : 'No valid prepared song. Reload after server setup.';
   } catch {
     if (namesRequest !== request) return;
-    $('metadata-status').textContent = 'Track manifest unavailable or invalid: numbered controls.';
+    $('metadata-status').textContent = 'No valid prepared song. Reload after server setup.';
   } finally {
     clearTimeout(timer);
     if (namesRequest === request) {
@@ -101,7 +129,7 @@ async function refreshTrackNames() {
     }
   }
 }
-$('format').onchange = refreshTrackNames;
+
 function setDurationOptions() {
   const full = $('duration-full');
   full.disabled = !playbackManifest;
@@ -117,7 +145,7 @@ function buildControls() {
   $('tracks').replaceChildren();
   for (let i = 0; i < 16; i++) {
     const row = document.createElement('div'); row.className = 'track';
-    const track = namesFormat === $('format').value ? trackNames?.[i] : null;
+    const track = trackNames?.[i];
     const name = document.createElement('span');
     name.textContent = track ? (track.silent ? `Track ${i+1} (silent slot)` : `${i+1} — ${track.name}`) : `Track ${i+1}`;
     if (track?.sourceFilename) name.title = track.sourceFilename;
@@ -141,9 +169,8 @@ function controlChanged(i, property, value) {
 }
 $('start').onclick = async () => {
   try {
-    if (namesPending || sending || transport?.pending || engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
-    const format = $('format').value;
-    if (!['wav','m4a'].includes(format)) throw new Error('Invalid fixture format.');
+    if (namesPending || queue.pending || !formats.length || transport?.pending || engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
+    const format = formats[0];
     const totalBlocks = $('duration').value === 'full' ? playbackManifest?.blockCount : Number($('duration').value);
     if (!Number.isInteger(totalBlocks) || totalBlocks < 2 || totalBlocks > 120 ||
         (playbackManifest && totalBlocks > playbackManifest.blockCount)) throw new Error('Invalid prepared duration.');
@@ -154,25 +181,33 @@ $('start').onclick = async () => {
     $('tracks').replaceChildren();
     archive.reset();
     panelLog.clear();
-    $('report-status').textContent = '';
-    runInfo = {startedAt: new Date().toISOString(), format,
+    $('report-status').textContent = queue.storageFailed ? 'Local report storage is unavailable.' : '';
+    finalQueued = false; lastElapsed = 0; lastReportAt = Date.now();
+    runInfo = {clientId,runId:randomId(),startedAt: new Date().toISOString(), format,
       durationSeconds: totalBlocks * 5,
       userAgent: navigator.userAgent, platform: navigator.platform,
       audioDiagnostics: $('audio-diagnostics').checked};
-    log.write(`${PRACTICE_VERSION_LABEL}; block playback requested; format=${format.toUpperCase()}.`);
+    log.write(`${PRACTICE_VERSION_LABEL}; block playback requested; automatic format candidate=${format.toUpperCase()}.`);
     if (!context) {
       context = new AudioContext({sampleRate:48000});
       context.addEventListener('statechange', () => {
         log.write('AudioContext state change: ' + JSON.stringify(contextDetails(context)));
       });
     }
-    log.write(`Track labels: ${namesFormat === format && trackNames ? 'manifest loaded' : 'numbered fallback'}.`);
+    log.write(`Available compatible formats: ${formats.join(', ')}.`);
+    log.write(`Track labels: ${trackNames ? 'manifest loaded' : 'numbered fallback'}.`);
     log.write('AudioContext: ' + JSON.stringify(contextDetails(context)));
     const diagnostics = {log:s=>log.write(s)};
-    const loadBlock = format === 'm4a' ? createM4aLoader(context,16,fetch,diagnostics) :
-      (index,signal)=>loadWavBlock(context,index,16,signal,fetch,diagnostics);
+    const selector = new AutomaticBlockLoader({formats, loaders:{
+      m4a:createM4aLoader(context,16,fetch,diagnostics),
+      wav:(index,signal)=>loadWavBlock(context,index,16,signal,fetch,diagnostics)},
+      log:message=>log.write(message),
+      selected:(chosen,target)=>{runInfo.format=chosen; runInfo.initialTarget=forcedFormat ? 2 : Math.min(target,totalBlocks);}});
+    // A forced engineering fixture maintains the original two-block baseline.
+    const loadBlock = (index,signal)=>selector.load(index,signal);
     transport = new PauseTransport(context, message=>log.write(message));
     engine = new BlockEngine(context,{totalBlocks,
+      initialTarget:()=>forcedFormat ? 2 : selector.target,
       loadBlock: async (index, signal) => {
         const buffers = await loadBlock(index, signal);
         signal.throwIfAborted();
@@ -184,11 +219,13 @@ $('start').onclick = async () => {
     const pending = engine.start();
     refresh();
     await pending;
+    if (engine?.state==='playing' && !finalQueued) enqueueReport('start',engine.snapshot());
     refresh();
   } catch (e) {
     engine?.stop();
     log.write(String(e.message??e));
     $('status').textContent=String(e.message??e);
+    if (!finalQueued && runInfo) {finalQueued=true; enqueueReport('final',engine?.snapshot());}
     refresh();
   }
 };
@@ -200,7 +237,15 @@ $('pause').onclick = async () => {
   catch (e) { log.write('Pause/resume failed: '+String(e.message??e)); $('report-status').textContent = 'Pause/resume failed: '+String(e.message??e); }
   finally { refresh(); }
 };
-$('stop').onclick = () => {engine?.stop(); log.write('Stop requested.'); refresh();};
+$('stop').onclick = () => {lastElapsed=Math.max(lastElapsed,engine?.snapshot().elapsed??0); engine?.stop(); log.write('Stop requested.'); refresh();};
 setInterval(refresh,250);
 void refreshTrackNames();
-window.addEventListener('pagehide',()=>{namesRequest?.abort(); audioDiagnostics?.dispose(); engine?.dispose(); context?.close().catch(()=>{});});
+window.addEventListener('online',()=>{queue.nextRetry=0;refresh();});
+window.addEventListener('pagehide',()=>{
+  if (runInfo && !finalQueued) {
+    log.write('Page closed; report queued for next visit.');
+    if (engine) lastElapsed=Math.max(lastElapsed,engine.snapshot().elapsed);
+    engine?.stop(); finalQueued=true; enqueueReport('final',engine?.snapshot());
+  }
+  namesRequest?.abort(); audioDiagnostics?.dispose(); engine?.dispose(); context?.close().catch(()=>{});
+});

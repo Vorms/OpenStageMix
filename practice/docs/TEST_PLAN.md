@@ -260,3 +260,17 @@ separately. A steady synthetic tone is not evidence of music quality.
 5. Repeat independently for M4A only if prepared and supported; document
    observed quality and browser/OS. Synthetic browser checks do not establish
    physical listening quality.
+
+### v0.0.8 acceptance
+
+1. Activate matched WAV/AAC bundle; standard URL has no format selector.
+2. Fast PC should retain WAV if first block <=2.5 s; slow Nemone should
+   select AAC if compatible and available. Record startup timings and format.
+3. Test WAV-only, AAC-only, mismatched manifests, unavailable codec,
+   cancellation and missing block; no format switching mid-song.
+4. Verify initial buffer 2/3/4 blocks, maximum 58.60 MiB logical PCM,
+   playback completion, zero underruns as target, pause/resume and mix.
+5. Verify start/checkpoint/final automatic receipts, client/run IDs, server IP,
+   upload failure, reconnect/retry and duplicate receipt. No public logs.
+6. Repeat physical PC and Nemone listening with optional PCM diagnostics
+   disabled and enabled separately. Compare with v0.0.7.

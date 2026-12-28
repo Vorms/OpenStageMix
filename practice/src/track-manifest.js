@@ -45,7 +45,7 @@ export function validatePlaybackManifest(manifest, format) {
       !Number.isSafeInteger(source) || source < 1 ||
       played !== Math.min(source, blocks * 240000))
     throw new Error('Invalid playback duration.');
-  return {tracks, blockCount: blocks, sourceSeconds: source / 48000,
+  return {tracks, blockCount: blocks, bundleKey: JSON.stringify(manifest), sourceSeconds: source / 48000,
     playedSeconds: played / 48000};
 }
 

@@ -36,3 +36,13 @@
 - Pilot with volunteer musicians only after acceptance and fallback checks.
 
 Milestones are sequential gates rather than promised dates. Contributions can address independent experiments in parallel.
+
+## Practice (separate rehearsal client)
+
+- v0.0.8: autonomous startup format/initial buffer, automatic private reports.
+- Next gate: static score display on an actual low-power tablet, then
+  synchronized page changes against the shared audio clock.
+- Later: adaptive encoded/decoded buffers and recovery based on measurements;
+  authenticated users, private music/score library, Nextcloud integration,
+  administrator dashboard and activity journal by user. No release dates
+  promised; validate each stage on PC and tablet.

@@ -3,7 +3,8 @@ import {effectiveGains} from './engine.js';
 
 export const BLOCK_SECONDS = 5;
 export const BLOCK_RATE = 48000;
-export const MAX_BLOCKS_IN_MEMORY = 2;
+export const MAX_BLOCKS_IN_MEMORY = 2; // default baseline
+export const MAX_ADAPTIVE_BLOCKS = 4;
 const LEAD_SECONDS = 0.15;
 const MIN_LEAD_SECONDS = 0.05;
 
@@ -14,14 +15,16 @@ const MIN_LEAD_SECONDS = 0.05;
  * of all tracks and honor abort between asynchronous operations.
  */
 export class BlockEngine {
-  constructor(context, {tracks = 16, totalBlocks, loadBlock, log = () => {}}) {
+  constructor(context, {tracks = 16, totalBlocks, loadBlock, initialTarget = () => MAX_BLOCKS_IN_MEMORY, log = () => {}}) {
     if (context.sampleRate !== BLOCK_RATE || !Number.isInteger(tracks) || tracks < 1 || tracks > 16 ||
         !Number.isInteger(totalBlocks) || totalBlocks < 2 || totalBlocks > 120 ||
-        typeof loadBlock !== 'function') throw new RangeError('Expected 48 kHz, 1–16 tracks and 2–120 blocks.');
+        typeof loadBlock !== 'function' || typeof initialTarget !== 'function') throw new RangeError('Expected 48 kHz, 1–16 tracks and 2–120 blocks.');
     this.context = context;
     this.tracks = tracks;
     this.totalBlocks = totalBlocks;
     this.loadBlock = loadBlock;
+    this.initialTarget = initialTarget;
+    this.capacity = MAX_BLOCKS_IN_MEMORY;
     this.log = log;
     this.blockBytes = tracks * BLOCK_SECONDS * BLOCK_RATE * 4;
     this.levels = Array(tracks).fill(0.5);
@@ -58,7 +61,7 @@ export class BlockEngine {
   snapshot() {
     const r = this.run;
     return {state: this.state, busy: Boolean(this.pending), ...this.stats,
-      residentBlocks: r?.blocks.size ?? 0,
+      residentBlocks: r?.blocks.size ?? 0, capacity: this.capacity,
       reservedPcmBytes: (r?.blocks.size ?? 0) * this.blockBytes,
       elapsed: r?.startTime == null ? (this.state === 'ended' ? this.totalBlocks * BLOCK_SECONDS : 0) :
         Math.max(0, Math.min(this.totalBlocks * BLOCK_SECONDS, this.context.currentTime - r.startTime)),
@@ -71,7 +74,8 @@ export class BlockEngine {
     this.stats = {completed: 0, scheduled: 0, peakPcmBytes: 0, underruns: 0};
     this.error = '';
     this.state = 'buffering';
-    this.write('Prebuffering two blocks.');
+    this.capacity = MAX_BLOCKS_IN_MEMORY;
+    this.write('Prebuffering first block.');
     // Invoke resume in the user gesture; the asynchronous pipeline waits for it.
     let resumed;
     try { resumed = this.context.resume(); }
@@ -81,8 +85,15 @@ export class BlockEngine {
       if (!this.current(r)) return;
       await this.reserveAndLoad(r);
       if (!this.current(r)) return;
-      await this.reserveAndLoad(r);
-      if (!this.current(r)) return;
+      const requested = this.initialTarget();
+      if (!Number.isInteger(requested) || requested < 2 || requested > MAX_ADAPTIVE_BLOCKS)
+        throw new RangeError('Invalid startup buffer target.');
+      this.capacity = Math.min(requested,this.totalBlocks);
+      this.write(`Prebuffer target: ${this.capacity} blocks.`);
+      while (r.next < this.capacity) {
+        await this.reserveAndLoad(r);
+        if (!this.current(r)) return;
+      }
       r.startTime = this.context.currentTime + LEAD_SECONDS;
       for (const entry of r.blocks.values()) this.schedule(r, entry);
       this.state = 'playing';
@@ -102,7 +113,7 @@ export class BlockEngine {
     return task;
   }
   async reserveAndLoad(r) {
-    if (r.blocks.size >= MAX_BLOCKS_IN_MEMORY) throw new Error('Decoded block capacity exceeded.');
+    if (r.blocks.size >= this.capacity) throw new Error('Decoded block capacity exceeded.');
     const index = r.next++;
     const entry = {index, buffers: null, sources: new Set()};
     r.blocks.set(index, entry);
@@ -153,7 +164,7 @@ export class BlockEngine {
     this.pump(r);
   }
   pump(r) {
-    if (!this.current(r) || this.pending || r.next >= this.totalBlocks || r.blocks.size >= MAX_BLOCKS_IN_MEMORY) return;
+    if (!this.current(r) || this.pending || r.next >= this.totalBlocks || r.blocks.size >= this.capacity) return;
     this.launch(r, async () => {
       if (!this.current(r)) return;
       const entry = await this.reserveAndLoad(r);

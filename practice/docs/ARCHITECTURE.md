@@ -136,3 +136,24 @@ an in-flight load may finish, within the existing two-block reservation limit.
 No new sources are created by the transport. Stop cancels the run and Play
 cannot start another run while a context transition is pending. Diagnostics
 are collected in memory independently of the collapsed display.
+
+### Autonomous startup and automatic reports (v0.0.8)
+
+AutomaticBlockLoader observes monotonic milliseconds for the first actual
+decoded block. It selects WAV at <=2500 ms, otherwise tries matched AAC
+with the existing probe; a failed alternate can retry WAV. The selected
+format is fixed. BlockEngine accepts an initial capacity callback after
+its first reservation (2–4 blocks, bounded by song length), and schedules
+the accepted sources on the original audio grid. No additional decoded
+block references are retained across a fallback. Logical reservation is
+not the browser heap; transient decoding allocations may be higher.
+
+ReportQueue retains at most four reports in per-origin localStorage and
+uses stable random client/run/report IDs. Start and periodic checkpoint
+summaries are small; final reports include the retained full log. Startup
+and checkpoint submission only begins with a full idle prebuffer near
+the beginning of a block; timeout 2 s. Final transfer/retry can run idle.
+Server records observed request IP, saves atomically and returns the same
+receipt for an identical report ID/payload. No authenticated identity,
+administration API or new dependencies. Storage eviction or shutdown
+can prevent delivery.

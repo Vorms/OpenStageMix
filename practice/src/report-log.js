@@ -26,12 +26,12 @@ export class ReportLog {
   snapshot() { return {log: this.lines.join('\n'), droppedLines: this.dropped}; }
 }
 
-/** Explicit local POST only; no automatic upload, no retry or remote host. */
-export async function sendReport(report, fetcher = fetch) {
+/** Same-origin local POST; retries and scheduling belong to ReportQueue. */
+export async function sendReport(report, fetcher = fetch, timeoutMs = 15000) {
   const body = JSON.stringify({schema: 1, version: PRACTICE_VERSION, ...report});
   if (new TextEncoder().encode(body).length > MAX_POST_BYTES) throw new Error('Report is too large.');
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetcher('./api/diagnostics', {
       method: 'POST', headers: {'Content-Type': 'application/json'},

@@ -89,6 +89,21 @@ class DiagnosticServerTests(unittest.TestCase):
             with self.subTest(duration=duration):
                 self.assertEqual(self.request(body=json.dumps({**sample(), "durationSeconds": duration}))[0], 400)
 
+    def test_automatic_report_receipt_is_idempotent_and_ip_server_observed(self):
+        report = {**sample(), "reportId": "a"*32, "clientId":"b"*32,
+                  "runId":"c"*32, "reportKind":"final"}
+        body = json.dumps(report)
+        first = self.request(body=body)
+        self.assertEqual(first[0], 201)
+        self.assertEqual(self.request(body=body), first)
+        self.assertEqual(len(list(self.logs.iterdir())), 1)
+        saved = json.loads((self.logs / ("a"*32+".json")).read_text())
+        self.assertEqual(saved["remoteAddress"], "127.0.0.1")
+        self.assertEqual(saved["report"], report)
+        self.assertEqual(self.request(body=json.dumps({**report,"log":"different"}))[0],400)
+        self.assertEqual(self.request(body=json.dumps({**report,"reportId":"../bad"}))[0],400)
+        self.assertEqual(self.request(body=json.dumps({**report,"clientId":"bad"}))[0],400)
+
     def test_logs_must_be_outside_repo(self):
         with self.assertRaisesRegex(ValueError, "outside the repository"):
             ReportStore(self.web / "logs", self.web)

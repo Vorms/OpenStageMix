@@ -1,4 +1,4 @@
-"""Local Practice static server with explicit, private diagnostic report uploads.
+"""Local Practice static server with private diagnostic report uploads.
 
 No authentication or TLS: use only a trusted private LAN, never expose publicly.
 Run from any directory with Python 3.12; no third-party packages.
@@ -44,6 +44,12 @@ def validate_report(body):
     for field in ("finalContext", "finalState"):
         if field not in report or (report[field] is not None and not isinstance(report[field], dict)):
             raise ValueError(f"Invalid {field}")
+    for field in ("clientId", "runId", "reportId"):
+        if field in report and (not isinstance(report[field], str) or
+                                not re.fullmatch(r"[0-9a-f]{32}", report[field])):
+            raise ValueError(f"Invalid {field}")
+    if "reportKind" in report and report["reportKind"] not in ("start", "checkpoint", "final"):
+        raise ValueError("Invalid report kind")
     return report
 
 
@@ -60,15 +66,22 @@ class ReportStore:
         self.max_reports = max_reports
         self.lock = Lock()
 
-    def save(self, report):
+    def save(self, report, remote_address=None):
         """Return server-generated ID only after the file is committed."""
         with self.lock:
+            report_id = report.get("reportId") or uuid4().hex
+            if not re.fullmatch(r"[0-9a-f]{32}", report_id):
+                raise ValueError("Invalid report ID")
+            target = self.directory / f"{report_id}.json"
+            if target.exists() and report.get("reportId"):
+                existing = json.loads(target.read_text(encoding="utf-8"))
+                if existing.get("report") != report:
+                    raise ValueError("Conflicting report ID")
+                return report_id
             if sum(1 for _ in self.directory.glob("*.json")) >= self.max_reports:
                 raise OverflowError("Report quota reached")
-            report_id = uuid4().hex
-            target = self.directory / f"{report_id}.json"
             envelope = {"receivedAt": datetime.now(timezone.utc).isoformat(),
-                        "report": report}
+                        "report": report, "remoteAddress": remote_address}
             temp = None
             try:
                 with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
@@ -127,7 +140,7 @@ class DiagnosticHandler(SimpleHTTPRequestHandler):
             if len(body) != size:
                 raise ValueError("Incomplete body")
             report = validate_report(body)
-            report_id = self.store.save(report)
+            report_id = self.store.save(report, self.client_address[0])
         except (ValueError, RecursionError):
             self.reply(400, {"error": "Invalid diagnostic report"})
             return

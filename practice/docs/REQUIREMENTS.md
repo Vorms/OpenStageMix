@@ -86,3 +86,13 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
 - Pause and resume without position reset, track gain reset or a new clock.
 - Retain two-block memory cap and separate WAV/AAC validation.
 - No seeking, tempo change, remote catalog or background playback guarantee.
+
+### Approved v0.0.8 scope
+
+- Choose format at first real block without musician input; reuse accepted block.
+- Pair only identical prepared manifests; support either available single format.
+- Fixed startup buffer target 2–4 blocks, based on measured preparation time.
+- Automatically send bounded start/checkpoint/final reports, retry failed sends,
+  record server-observed IP and origin-local client/run/report identifiers.
+- Keep data private and report delivery limitations explicit. No authentication,
+  score display, persistent mix, user activity dashboard or mid-song switching.

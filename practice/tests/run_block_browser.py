@@ -13,14 +13,14 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False):
         browser = playwright.chromium.launch(channel=channel)
         try:
             page = browser.new_page()
-            page.goto(url)
+            page.goto(url + ("&" if "?" in url else "?") + "test=" + fixture_format)
             version = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text())["version"]
             label = f"Practice v{version}"
             expect(page.locator("#practice-version")).to_have_text(label)
             expect(page.locator("#diagnostics")).not_to_have_attribute("open", "")
             page.locator("#diagnostics summary").click()
             page.locator("#clear").click()
-            page.locator("#format").select_option(fixture_format)
+            page.locator("#audio-diagnostics").check()
             expect(page.locator("#start")).to_be_enabled()
             page.locator("#duration").select_option(str(blocks))
             page.locator("#start").click()
@@ -46,7 +46,6 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False):
             expect(page.locator("#log")).to_contain_text("decoded PCM")
             expect(page.locator("#log")).to_contain_text("Mix probe:")
             if send_report:
-                page.locator("#send-log").click()
                 expect(page.locator("#report-status")).to_contain_text("Saved on server:", timeout=20000)
                 print(page.locator("#report-status").inner_text())
             print("Chromium", browser.version, ":", page.locator("#diagnostic-status").inner_text())

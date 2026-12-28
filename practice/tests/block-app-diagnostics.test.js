@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('block UI sends retained current-run log only after stop, retries failures', async()=>{
-  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120'];
+test('block UI automatically reports start and stop, retains failed final report', async()=>{
+  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label'];
   const element=()=>({dataset:{},children:[],textContent:'',
     append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]},setAttribute(){}});
   const ui=Object.fromEntries(ids.map(id=>[id,element()]));
   ui.duration.value='6'; ui.format.value='wav'; ui['audio-diagnostics'].checked=true;
   globalThis.document={getElementById:id=>ui[id],createElement:element};
   const originalFetch=globalThis.fetch, originalTimer=globalThis.setInterval;
-  const posts=[]; let fail=true;
+  const posts=[]; let fail=false, tick; const events={};
   globalThis.fetch=async (path,opts)=>{
     if (path==='./api/diagnostics') {
       posts.push(JSON.parse(opts.body));
@@ -25,8 +25,8 @@ test('block UI sends retained current-run log only after stop, retries failures'
     }
     return new Response(new Uint8Array(480044));
   };
-  globalThis.setInterval=()=>0;
-  globalThis.window={addEventListener(){}};
+  globalThis.setInterval=fn=>{tick=fn;return 0;};
+  globalThis.window={addEventListener(type,fn){events[type]=fn;}};
   globalThis.AudioContext=class {
     constructor(){this.sampleRate=48000;this.state='suspended';this.currentTime=0;this.destination={channelCount:2};}
     addEventListener(){}
@@ -40,7 +40,7 @@ test('block UI sends retained current-run log only after stop, retries failures'
   };
   try {
     await import('../src/block-app.js');
-    await ui.format.onchange();
+    for(let i=0;i<10 && ui.start.disabled;i++) await new Promise(r=>setTimeout(r,0));
     assert.match(ui['metadata-status'].textContent,/Source track names loaded/);
     assert.equal(ui.duration.value,'full');
     assert.equal(ui['duration-6'].disabled,true);
@@ -51,37 +51,40 @@ test('block UI sends retained current-run log only after stop, retries failures'
     await ui.pause.onclick();
     assert.equal(ui.start.dataset.state,'paused');
     assert.equal(ui.pause.textContent,'Resume');
-    assert.equal(ui['send-log'].disabled,true);
+
     await ui.pause.onclick();
     assert.equal(ui.start.dataset.state,'playing');
     assert.equal(ui.tracks.children[0].children[0].textContent,'1 — 01-Origine É');
     assert.equal(ui.tracks.children[0].children[0].title,'01-Origine É.wav');
     assert.equal(ui.tracks.children[1].children[0].textContent,'Track 2 (silent slot)');
     assert.equal(ui.start.dataset.state,'playing');
-    assert.equal(ui['send-log'].disabled,true);
-    await ui['send-log'].onclick();
-    assert.equal(posts.length,0);
+
+    await new Promise(r=>setTimeout(r,0));
+    assert.equal(posts[0].reportKind,'start');
+    fail=true;
     const slider=ui.tracks.children[0].children[1];
     slider.value='0';slider.oninput();slider.onchange();
     assert.match(ui.log.textContent,/Control: track 1 level=0/);
     ui.stop.onclick();
     ui.clear.onclick();
     assert.equal(ui.log.textContent,'');
-    await ui['send-log'].onclick();
-    assert.match(ui['report-status'].textContent,/Not saved/);
-    assert.match(posts[0].log,/decoded PCM/);
-    assert.match(posts[0].log,/Control: track 1 level=0/);
-    assert.match(posts[0].log,/Stop requested/);
-    assert.match(posts[0].log,/Paused at audio clock/);
-    assert.match(posts[0].log,/Resumed at audio clock/);
-    assert.equal(posts[0].durationSeconds,15);
-    assert.doesNotMatch(posts[0].log,/Origine/);
+    await new Promise(r=>setTimeout(r,0));
+    assert.match(ui['report-status'].textContent,/Report retained/);
+    assert.match(posts[1].log,/decoded PCM/);
+    assert.match(posts[1].log,/Control: track 1 level=0/);
+    assert.match(posts[1].log,/Stop requested/);
+    assert.match(posts[1].log,/Paused at audio clock/);
+    assert.match(posts[1].log,/Resumed at audio clock/);
+    assert.equal(posts[1].durationSeconds,15);
+    assert.doesNotMatch(posts[1].log,/Origine/);
     fail=false;
-    await ui['send-log'].onclick();
+    events.online();
+    await new Promise(r=>setTimeout(r,0));
     assert.match(ui['report-status'].textContent,/Saved on server/);
-    assert.equal(posts[1].log,posts[0].log);
+    assert.equal(posts[2].log,posts[1].log);
+    assert.equal(posts[2].reportId,posts[1].reportId);
     assert.equal(posts[1].format,'wav');
-    assert.equal(posts[1].finalState.state,'stopped');
+    assert.equal(posts[2].finalState.state,'stopped');
   } finally {
     ui.stop.onclick?.();
     globalThis.fetch=originalFetch; globalThis.setInterval=originalTimer;
