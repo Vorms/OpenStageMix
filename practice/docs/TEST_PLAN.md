@@ -274,3 +274,12 @@ separately. A steady synthetic tone is not evidence of music quality.
    upload failure, reconnect/retry and duplicate receipt. No public logs.
 6. Repeat physical PC and Nemone listening with optional PCM diagnostics
    disabled and enabled separately. Compare with v0.0.7.
+
+### Offline report analyzer acceptance
+
+Run `python -m unittest discover -s tests -p "test_analyze_logs.py"`.
+Generated reports cover partial downloads, negative lead, phase and track
+timings, percentiles, duplicate startup attempts, truncated checkpoint,
+missing final report, legacy format, invalid input, grouping, and private
+field omission. Verify the CLI on local real reports without copying them
+into Git or an agent context. Continue physical playback validation separately.

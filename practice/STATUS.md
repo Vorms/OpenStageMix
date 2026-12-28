@@ -571,3 +571,28 @@ is absent (wrapper exists). CI browser results and PC/Nemone physical
 playback remain pending. Keep the previous fixture bundle and do not merge
 this draft until reviewed. Next gate: prove score display separately.
 No user audio, addresses or actual diagnostic reports are committed.
+
+## 2026-12-28 — approved local log analyzer (tooling-only)
+
+Baseline 2a378e96cb9833ca02ce6ad1c18a1c12d02f9d66, client v0.0.8.
+Maintainer's local Codex report identifies two AAC runs with two-block
+capacity: underrun at block 35 (10/16 tracks acquired) and block 6
+(2/16 acquired). HTTP acquisition varied sharply while the observed
+individual decodes remained near 30–40 ms. A three-block test preloaded
+successfully but has no final report (PC battery interruption). No
+causal distinction between Wi-Fi, browser and HTTP server is established.
+No raw report files are available in this agent's environment.
+
+Added read-only tools/analyze_logs.py; AGENTS.md mandates analyzer-first
+Codex workflow, latest distinct sessions and compact anomaly evidence
+rather than raw log reading. No client/engine/loader/server changes,
+no version increment for browser v0.0.8. No private log contents in Git.
+Baseline 60/60 JS and 28/28 Python; six new analyzer tests pass, total
+34/34 Python (Node 24.24.0, Python 3.12.16; standard library only).
+Local CLI tests use synthetic reports, not the real tablet reports.
+No browser test required for this offline-only utility; playback
+validation remains pending.
+
+Next recommended experiment: compare controlled HTTP acquisition
+concurrency 1/2/4/8 with bounded decoded PCM, then evaluate transport
+bundle and separate encoded/decoded buffers. No engine change yet.

@@ -96,3 +96,15 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
   record server-observed IP and origin-local client/run/report identifiers.
 - Keep data private and report delivery limitations explicit. No authentication,
   score display, persistent mix, user activity dashboard or mid-song switching.
+
+### Diagnostic analysis tooling (approved)
+
+- Analyze reports locally without writing them, requiring network access,
+  or sending raw report contents to an AI agent.
+- Group modern reports by client/run, prefer final evidence, flag
+  incomplete sessions and distinguish unconfirmed format choices.
+- Calculate observed timing distributions with sample counts; do not
+  infer missing measurements or treat interruption as failure.
+- Bound scan size and anomaly output; redact raw logs, paths, addresses,
+  identifiers and source metadata from the summary.
+- Codex must run the analyzer before requesting detailed log evidence.

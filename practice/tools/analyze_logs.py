@@ -1,0 +1,368 @@
+"""Summarize private Practice diagnostic JSON without printing raw logs or identities.
+
+Python 3.12, standard library only. Read-only; latest distinct runs by default.
+All timing fields use milliseconds unless explicitly named otherwise.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import json
+import math
+from pathlib import Path
+import re
+import statistics
+import sys
+
+MAX_FILE_BYTES = 8 * 1024 * 1024
+MAX_FILES = 500
+NUMBER = r"(\d{1,10}(?:\.\d{1,6})?)"
+SIGNED = r"(-?\d{1,10}(?:\.\d{1,6})?)"
+ID = re.compile(r"[0-9a-f]{32}")
+VERSION = re.compile(r"\d{1,6}\.\d{1,6}\.\d{1,6}")
+PREFIX = re.compile(r"^\[\d\d:\d\d:\d\d\.\d{3} UTC\] ")
+TRACK = re.compile(rf"^\[load\] Block (\d+) track (\d+)/(\d+): headers={NUMBER} ms; body={NUMBER} ms; fetch={NUMBER} ms; decode={NUMBER} ms; total={NUMBER} ms; bytes=(\d+);")
+SUMMARY = re.compile(rf"^\[load\] Block (\d+) summary: (\d+)/(\d+) tracks; bytes=(\d+); fetch={NUMBER} ms; decode={NUMBER} ms; total={NUMBER} ms;")
+ENGINE = re.compile(rf"^Block (\d+)/(\d+) loaded in {NUMBER} s; reserved {NUMBER} MiB PCM\.")
+SCHEDULE = re.compile(rf"^Block (\d+) scheduled at {NUMBER} s; lead {SIGNED} s; (\d+) sources\.")
+PCM = re.compile(rf"^\[audio\] Block (\d+) decoded PCM: .*; scan={NUMBER} ms\.$")
+ABORT = re.compile(rf"^\[load\] Block (\d+) (aborted|failed): (?:track (\d+)/(\d+) phase=([a-z-]+) for {NUMBER} ms|between tracks); completed=(\d+)/(\d+); elapsed={NUMBER} ms\.")
+UNDERRUN = re.compile(rf"^Underrun: (?:next )?block (\d+) .*?Lead={SIGNED} ms[.;]")
+STARTUP = re.compile(rf"^Startup (WAV|M4A): first block prepared in {NUMBER} ms\.$")
+SELECT = re.compile(r"^Automatic format: (WAV|M4A); initial PCM target=(\d+) blocks\.$")
+PREBUFFER = re.compile(r"^Prebuffer target: (\d+) blocks\.$")
+END = re.compile(r"^Block (\d+) ended; (\d+)/(\d+) complete\.$")
+HTTP = re.compile(r"\bHTTP ([1-5]\d\d)\b")
+
+
+def finite(value):
+    """Return a finite number or None; booleans are not measurements."""
+    if isinstance(value, (float, int)) and not isinstance(value, bool):
+        try:
+            if math.isfinite(value):
+                return value
+        except OverflowError:
+            pass
+    return None
+
+
+def integer(value, low, high):
+    return value if type(value) is int and low <= value <= high else None
+
+
+def distribution(values):
+    """Nearest-rank percentiles; report the sample count, not estimated tails."""
+    numbers = sorted(v for v in values if finite(v) is not None)
+    if not numbers:
+        return {"n": 0}
+    def percentile(p):
+        return round(numbers[max(0, math.ceil(p * len(numbers)) - 1)], 1)
+    return {"n": len(numbers), "mean": round(statistics.fmean(numbers), 1),
+            "min": round(numbers[0], 1), "max": round(numbers[-1], 1),
+            "p50": percentile(.5), "p95": percentile(.95), "p99": percentile(.99)}
+
+
+def timestamp(value, fallback):
+    try:
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is not None:
+            return parsed.astimezone(timezone.utc)
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return fallback
+
+
+@dataclass(frozen=True)
+class Report:
+    """Raw input stays private; only allowlisted numeric/enum fields leave analysis."""
+    data: dict
+    received: datetime
+    key: tuple
+    kind: str
+
+
+class ReportReader:
+    """Read the server envelope or a bare exported schema-1 report, bounded on disk."""
+    @staticmethod
+    def read(path):
+        if path.is_symlink():
+            raise ValueError("symlink")
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_FILE_BYTES + 1)
+        if len(raw) > MAX_FILE_BYTES:
+            raise ValueError("oversized")
+        obj = json.loads(raw, parse_constant=lambda _: None)
+        if not isinstance(obj, dict):
+            raise ValueError("not an object")
+        data = obj.get("report", obj)
+        if (not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1
+                or not isinstance(data.get("version"), str) or not VERSION.fullmatch(data["version"])
+                or data.get("format") not in ("wav", "m4a")
+                or not integer(data.get("durationSeconds"), 10, 600)
+                or data["durationSeconds"] % 5 or not isinstance(data.get("log"), str)):
+            raise ValueError("invalid report")
+        fallback = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+        received = timestamp(obj.get("receivedAt"), timestamp(data.get("sentAt"), fallback))
+        client, run = data.get("clientId"), data.get("runId")
+        key = (("run", client, run) if all(isinstance(x, str) and ID.fullmatch(x) for x in (client, run))
+               else ("file", str(path)))
+        kind = data.get("reportKind")
+        if kind not in ("start", "checkpoint", "final"):
+            kind = "legacy"
+        return Report(data, received, key, kind)
+
+    def latest(self, directory, limit):
+        """Latest distinct sessions; prefer a final over start/checkpoint of same run."""
+        paths = sorted((p for p in directory.glob("*.json") if p.is_file() and not p.is_symlink()),
+                       key=lambda p: p.stat().st_mtime, reverse=True)
+        grouped = {}
+        invalid = 0
+        for path in paths[:MAX_FILES]:
+            try:
+                report = self.read(path)
+            except (OSError, ValueError, RecursionError, OverflowError):
+                invalid += 1
+                continue
+            previous = grouped.get(report.key)
+            priority = lambda r: (r.kind in ("final", "legacy"), r.received)
+            if previous is None or priority(report) > priority(previous):
+                grouped[report.key] = report
+        ranked = sorted(grouped.values(), key=lambda r: r.received, reverse=True)
+        return ranked[:limit], {"scanned": min(len(paths), MAX_FILES), "invalid": invalid,
+                                "runs": len(grouped), "scan_limited": len(paths) > MAX_FILES}
+
+
+@dataclass
+class Block:
+    index: int
+    tracks: dict = field(default_factory=dict)
+    metrics: dict = field(default_factory=dict)
+    interruption: dict | None = None
+
+    def completed_summary(self, completed, expected, byte_count, fetch, decode, total):
+        # Track phases may be absent after log truncation; never infer missing timings.
+        self.metrics = {"tracks": completed, "bytes": byte_count,
+                        "fetch_ms": fetch, "decode_ms": decode, "loader_ms": total}
+        if completed == expected and set(self.tracks) == set(range(1, expected + 1)):
+            self.metrics["headers_ms"] = sum(t["headers_ms"] for t in self.tracks.values())
+            self.metrics["body_ms"] = sum(t["body_ms"] for t in self.tracks.values())
+
+    def detail(self):
+        row = {"block": self.index, **self.metrics}
+        if self.interruption:
+            row["interruption"] = self.interruption
+            slow = sorted(self.tracks.items(), key=lambda t: t[1]["fetch_ms"], reverse=True)[:2]
+            row["slow_tracks"] = [{"track": i, **data} for i, data in slow]
+        return row
+
+
+class RunAnalyzer:
+    """Parse known v0.0.5–v0.0.8 block log grammar, never extrapolate missing data."""
+    def __init__(self, report):
+        self.report = report
+        self.blocks = {}
+        self.startup = []
+        self.selected = None
+        self.target = None
+        self.ended = None
+        self.failures = {}
+        self.http = set()
+        self.pauses = 0
+        self.resumes = 0
+        self.errors = set()
+
+    def block(self, number):
+        return self.blocks.setdefault(number, Block(number))
+
+    def parse(self):
+        for raw in self.report.data["log"].splitlines():
+            line = PREFIX.sub("", raw)
+            if m := TRACK.match(line):
+                b, t, count = map(int, m.group(1, 2, 3))
+                if not (1 <= b <= 120 and 1 <= t <= count <= 16):
+                    continue
+                # First block can be downloaded more than once during format selection.
+                if t == 1:
+                    self.blocks[b] = Block(b)
+                self.block(b).tracks[t] = dict(zip(
+                    ("headers_ms", "body_ms", "fetch_ms", "decode_ms", "track_ms"),
+                    map(float, m.group(4, 5, 6, 7, 8))))
+            elif m := SUMMARY.match(line):
+                b, done, count, byte_count = map(int, m.group(1, 2, 3, 4))
+                if 1 <= b <= 120 and 1 <= done <= count <= 16:
+                    self.block(b).completed_summary(done, count, byte_count,
+                                                     *map(float, m.group(5, 6, 7)))
+            elif m := ENGINE.match(line):
+                b = int(m[1])
+                if 1 <= b <= 120:
+                    self.block(b).metrics["engine_ms"] = round(float(m[3])*1000, 1)
+            elif m := SCHEDULE.match(line):
+                b = int(m[1])
+                if 1 <= b <= 120:
+                    self.block(b).metrics["scheduled_lead_ms"] = round(float(m[3])*1000, 1)
+            elif m := PCM.match(line):
+                b = int(m[1])
+                if 1 <= b <= 120:
+                    self.block(b).metrics["pcm_scan_ms"] = float(m[2])
+                    self.block(b).metrics["invalid_samples"] = sum(map(int, re.findall(r"\binvalid=(\d+)\b", line)))
+            elif m := ABORT.match(line):
+                b = int(m[1])
+                if 1 <= b <= 120:
+                    phase = m[5] if m[5] in ("headers", "body", "decode", "headers-validation",
+                              "body-validation", "decoded-validation") else None
+                    self.block(b).interruption = {"kind": m[2], "track": int(m[3]) if m[3] else None,
+                        "phase": phase, "phase_ms": float(m[6]) if m[6] else None,
+                        "tracks_complete": int(m[7]), "tracks_expected": int(m[8]), "elapsed_ms": float(m[9])}
+            elif m := UNDERRUN.match(line):
+                self.failures[int(m[1])] = float(m[2])
+            elif m := STARTUP.match(line):
+                if len(self.startup) < 6:
+                    self.startup.append({"format": m[1].lower(), "ms": float(m[2])})
+            elif m := SELECT.match(line):
+                self.selected = m[1].lower()
+                self.target = integer(int(m[2]), 2, 4)
+            elif m := PREBUFFER.match(line):
+                self.target = integer(int(m[1]), 2, 4)
+            elif m := END.match(line):
+                self.ended = integer(int(m[2]), 0, 120)
+            elif line.startswith("Paused at audio clock "):
+                self.pauses += 1
+            elif line.startswith("Resumed at audio clock "):
+                self.resumes += 1
+            if "M4A alignment probe failed:" in line:
+                self.errors.add("aac_probe_failed")
+            if "WAV startup failed;" in line:
+                self.errors.add("wav_startup_failed")
+            if "AAC startup failed;" in line:
+                self.errors.add("aac_startup_failed")
+            if "Wrong decoded format" in line or "M4A decoded grid:" in line:
+                self.errors.add("decoded_grid_error")
+            self.http.update(map(int, HTTP.findall(line)))
+        return self
+
+    def summary(self, detail_limit=3):
+        data = self.report.data
+        state = data.get("finalState")
+        state = state if isinstance(state, dict) else {}
+        error = state.get("error")
+        if isinstance(error, str):
+            if m := UNDERRUN.match(error):
+                self.failures[int(m[1])] = float(m[2])
+            self.http.update(map(int, HTTP.findall(error)))
+        outcome = state.get("state")
+        if outcome not in ("ended", "error", "stopped", "playing", "buffering", "disposed", "idle"):
+            outcome = "unknown"
+        # A start/checkpoint can never establish a final successful outcome.
+        if self.report.kind in ("start", "checkpoint"):
+            outcome = "incomplete"
+        expected = data["durationSeconds"] // 5
+        completed = integer(state.get("completed"), 0, expected)
+        if completed is None:
+            completed = self.ended
+        underruns = integer(state.get("underruns"), 0, 120)
+        if underruns is None and self.failures:
+            underruns = len(self.failures)
+        selected = self.selected
+        if selected is None and integer(data.get("initialTarget"), 2, 4):
+            selected = data["format"]
+        if selected and selected != data["format"]:
+            self.errors.add("format_metadata_conflict")
+            selected = None
+        capacity = integer(state.get("capacity"), 2, 4) or integer(data.get("initialTarget"), 2, 4) or self.target
+        if tuple(map(int, data["version"].split("."))) < (0, 0, 8):
+            # Older player used the configured format and two-block ceiling.
+            capacity = capacity or 2
+            if completed or any("engine_ms" in b.metrics for b in self.blocks.values()):
+                selected = data["format"]
+        # Only blocks actually accepted by the engine count toward preparation
+        # distributions. Rejected startup format and interrupted partial blocks
+        # are separate evidence, not successful samples.
+        accepted = [b for b in self.blocks.values() if "engine_ms" in b.metrics]
+        keys = ("headers_ms", "body_ms", "fetch_ms", "decode_ms", "loader_ms",
+                "engine_ms", "pcm_scan_ms", "scheduled_lead_ms")
+        metrics = {key: distribution(b.metrics.get(key) for b in accepted) for key in keys}
+        renewal = [b for b in accepted if capacity is not None and b.index > capacity]
+        renewal_metrics = {key: distribution(b.metrics.get(key) for b in renewal)
+                           for key in ("fetch_ms", "decode_ms", "engine_ms")}
+        track_fetch = distribution(t["fetch_ms"] for b in accepted for t in b.tracks.values())
+        track_decode = distribution(t["decode_ms"] for b in accepted for t in b.tracks.values())
+        anomaly_ids = list(self.failures)
+        anomaly_ids += [b.index for b in self.blocks.values() if b.interruption and b.index not in anomaly_ids]
+        anomaly_ids += [b.index for b in sorted(accepted, key=lambda b: b.metrics["engine_ms"], reverse=True)
+                        if b.index not in anomaly_ids and b.metrics["engine_ms"] >= 4950]
+        details = []
+        for b in anomaly_ids[:detail_limit]:
+            row = self.blocks.get(b, Block(b)).detail()
+            if b in self.failures:
+                row["underrun_lead_ms"] = self.failures[b]
+            details.append(row)
+        peak = finite(state.get("peakPcmBytes"))
+        invalid = [b.metrics["invalid_samples"] for b in accepted if "invalid_samples" in b.metrics]
+        dropped = integer(data.get("droppedLines"), 0, 10**9)
+        return {"received_utc": self.report.received.isoformat(timespec="seconds"), "version": data["version"],
+                "kind": self.report.kind, "outcome": outcome, "reported_format": data["format"],
+                "selected_format": selected, "capacity_blocks": capacity,
+                "elapsed_s": finite(state.get("elapsed")), "duration_s": data["durationSeconds"],
+                "blocks_completed": completed, "blocks_expected": expected, "underruns": underruns,
+                "peak_pcm_mib": round(peak / 1048576, 2) if peak is not None and peak >= 0 else None,
+                "pcm_diagnostics": data.get("audioDiagnostics") if type(data.get("audioDiagnostics")) is bool else None,
+                "invalid_samples_observed": sum(invalid) if invalid else None, "dropped_lines": dropped,
+                "pause_events_observed": self.pauses, "resume_events_observed": self.resumes,
+                "accepted_blocks_observed": len(accepted), "startup": self.startup,
+                "block_ms": metrics, "renewal_block_ms": renewal_metrics,
+                "track_fetch_ms": track_fetch, "track_decode_ms": track_decode,
+                "underrun_lead_ms": distribution(self.failures.values()), "http_statuses": sorted(self.http),
+                "error_categories": sorted(self.errors), "details": details}
+
+
+def render_compact(result):
+    """Short human-readable report, including numeric anomaly evidence only."""
+    def value(x):
+        return "?" if x is None else str(x)
+    lines = [f"Reports scanned={result['scanned']}, invalid={result['invalid']}, distinct runs={result['runs']}, scan limited={result['scan_limited']}.",
+             "Counts and percentiles reflect retained observations only. '?' means unknown."]
+    for i, row in enumerate(result["sessions"], 1):
+        lines.append(f"#{i} {row['received_utc']} v{row['version']} {row['kind']}/{row['outcome']} "
+                     f"format={value(row['selected_format'])} (reported={row['reported_format']}) "
+                     f"buffer={value(row['capacity_blocks'])} blocks, "
+                     f"completed={value(row['blocks_completed'])}/{row['blocks_expected']}, "
+                     f"elapsed={value(row['elapsed_s'])}/{row['duration_s']} s, "
+                     f"underruns={value(row['underruns'])}, peak={value(row['peak_pcm_mib'])} MiB, "
+                     f"PCM={value(row['pcm_diagnostics'])}, dropped={value(row['dropped_lines'])}, "
+                     f"pauses/resumes observed={row['pause_events_observed']}/{row['resume_events_observed']}.")
+        if row["startup"]:
+            lines.append("  startup: " + ", ".join(f"{x['format']} {x['ms']:.0f} ms" for x in row["startup"]))
+        for title, stats in [(k, row["block_ms"][k]) for k in
+                             ("headers_ms", "body_ms", "fetch_ms", "decode_ms", "engine_ms", "pcm_scan_ms", "scheduled_lead_ms")] + [
+                             ("renewal_engine_ms", row["renewal_block_ms"]["engine_ms"]),
+                             ("track_fetch_ms", row["track_fetch_ms"]), ("track_decode_ms", row["track_decode_ms"])]:
+            if stats["n"]:
+                lines.append(f"  {title}: n={stats['n']} mean={stats['mean']} min={stats['min']} max={stats['max']} p50/p95/p99={stats['p50']}/{stats['p95']}/{stats['p99']}")
+        if row["http_statuses"] or row["error_categories"]:
+            lines.append(f"  HTTP={row['http_statuses']} categories={row['error_categories']}")
+        for detail in row["details"]:
+            lines.append("  block evidence: "+json.dumps(detail, separators=(",", ":"), allow_nan=False))
+    if not result["sessions"]:
+        lines.append("No valid reports found.")
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--log-dir", type=Path, default=Path.home() / "OpenStageMix-Practice-logs")
+    parser.add_argument("--latest", type=int, choices=range(1, 21), default=3, metavar="1..20")
+    parser.add_argument("--details", type=int, choices=range(0, 6), default=3, metavar="0..5")
+    parser.add_argument("--json", action="store_true", help="Machine-readable compact summary (no raw logs)")
+    args = parser.parse_args(argv)
+    if not args.log_dir.is_dir():
+        print("Diagnostic directory not found. Pass --log-dir from the server command.", file=sys.stderr)
+        return 2
+    reports, counts = ReportReader().latest(args.log_dir, args.latest)
+    result = {**counts, "sessions": [RunAnalyzer(report).parse().summary(args.details) for report in reports]}
+    print(json.dumps(result, separators=(",", ":"), allow_nan=False) if args.json else render_compact(result))
+    return 0 if reports else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

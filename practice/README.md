@@ -614,3 +614,44 @@ URLs are not linked in the musician interface. Start/checkpoint uploads
 are bounded and scheduled just after a full buffer, with a two-second
 timeout; the final report and retry delivery can run idle. No adaptive
 change of format or capacity during a song, no scores or user accounts yet.
+
+## Compact local log analysis
+
+From the `practice` directory, use the analyzer before asking Codex or
+ChatGPT to interpret a test:
+
+```powershell
+python tools/analyze_logs.py --latest 3
+```
+
+The default report directory is `~/OpenStageMix-Practice-logs`, matching
+the diagnostic server. For a customized local directory:
+
+```powershell
+python tools/analyze_logs.py --log-dir "C:\Private\PracticeReports" --latest 2 --details 2
+```
+
+`--json` emits a compact structured object for downstream comparisons.
+`--details 0` suppresses all anomaly rows. Default: three distinct runs
+and up to three anomaly rows each, scan at most the 500 newest JSON files
+by modification time, maximum eight MiB per file. The analyzer prefers a
+final report over start/checkpoints for the same client/run; older reports
+without IDs are treated as separate runs. No raw logs, paths, identifiers,
+addresses or user-agent string are included in the output. No external
+dependencies, network access or writes. Exit code 1 = no valid reports;
+2 = directory missing or CLI argument error.
+
+The analyzer prints version, format selection evidence, completion,
+duration, initial capacity, peak logical PCM, underruns, dropped lines,
+pause/resume observations, startup measurements, and per-block/per-track
+sample counts and nearest-rank P50/P95/P99 in milliseconds. Statistics
+include only retained successfully accepted blocks (renewal samples are
+separated if initial capacity is known); partial or failed blocks appear
+as bounded anomaly evidence, including phase, completed tracks and lead.
+No final report means incomplete, not failed; missing evidence is unknown.
+Actual WAV/AAC selection is not inferred from an unconfirmed startup
+candidate. The summarized observations cannot diagnose physical audio
+glitches or distinguish server latency from Wi-Fi on their own.
+
+Agents are required by `AGENTS.md` to use this analyzer first. The browser
+client and server version remain v0.0.8; this is an offline tooling change.

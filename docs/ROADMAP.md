@@ -46,3 +46,10 @@ Milestones are sequential gates rather than promised dates. Contributions can ad
   authenticated users, private music/score library, Nextcloud integration,
   administrator dashboard and activity journal by user. No release dates
   promised; validate each stage on PC and tablet.
+
+- Before further client changes: offline compact report analysis (mandatory
+  Codex workflow); compare controlled HTTP concurrency 1/2/4/8, initial
+  buffers and startup progress. Verify 10-minute physical playback before
+  proceeding to encoded/decoded buffer separation, bundled transport,
+  automatic recovery, or partition display. Interrupted sessions remain
+  incomplete, not audio failures.

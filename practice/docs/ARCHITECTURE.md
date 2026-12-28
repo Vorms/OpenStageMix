@@ -157,3 +157,14 @@ Server records observed request IP, saves atomically and returns the same
 receipt for an identical report ID/payload. No authenticated identity,
 administration API or new dependencies. Storage eviction or shutdown
 can prevent delivery.
+
+### Offline diagnostic analysis
+
+`tools/analyze_logs.py` reads the existing private JSON envelope. ReportReader
+bounds input and groups client/run IDs privately; RunAnalyzer extracts only
+known numeric fields and enums. Block owns per-attempt measurement state
+and only accepted blocks contribute to timing distributions; interrupted
+loads and startup fallback are separately identified. No changes to the
+browser, telemetry transport, or audio scheduler. Outputs are compact,
+privacy-minimized text or JSON for local automation and future administrator
+analytics. Nearest-rank P50/P95/P99 are empirical, with sample count.
