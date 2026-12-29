@@ -114,7 +114,7 @@ function refresh() {
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
   if (!starting) $('status').textContent = `${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
-  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
+  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · attempts available ${s.recoveryAttemptsRemaining} · rearms ${s.recoveryRearms} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
 }
 /** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
 async function refreshTrackNames() {
@@ -223,7 +223,7 @@ $('start').onclick = async () => {
     log.write(`Track labels: ${trackNames ? 'manifest loaded' : 'numbered fallback'}.`);
     log.write('AudioContext: ' + JSON.stringify(contextDetails(context)));
     const diagnostics = {log:s=>log.write(s),parallel:testConfig.parallel,progress:info=>{startupTrack=info;},
-      httpRetry:{onRetry:()=>{runInfo.httpRetries++;}}};
+      httpRetry:{onRetry:()=>{runInfo.httpRetries++;engine?.noteHttpRetry();}}};
     const selector = new AutomaticBlockLoader({formats, loaders:{
       m4a:createM4aLoader(context,16,fetch,diagnostics),
       wav:(index,signal)=>loadWavBlock(context,index,16,signal,fetch,diagnostics)},

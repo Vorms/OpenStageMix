@@ -332,3 +332,58 @@ test('Stop during delayed recovery wins; paused recovery never resumes the conte
   assert.equal(next.snapshot().rebuilding,'recovery');
   next.stop();await settle(next);assert.equal(next.state,'stopped');assert.equal(next.snapshot().recoveries,0);
 });
+
+test('two failed attempts consumed by first incident; second independent outage recovers',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();let n2=0,n3=0;
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:10,maxRecoveries:2,recoveryDelayMs:0,
+    loadBlock:async i=>{
+      if(i===2 && ++n2<=2)throw new TransientHttpError('first outage');
+      if(i===3 && ++n3===1)throw new TransientHttpError('second outage');
+      return fakeBlock(1);
+    }});
+  await engine.start();context.currentTime=sources[0].when+5.1;endBlock(sources,0,1);
+  await settle(engine);
+  assert.equal(engine.state,'playing');
+  assert.equal(engine.snapshot().recoveryAttempts,2);
+  assert.equal(engine.snapshot().recoveries,1);
+  assert.equal(engine.snapshot().recoveryAttemptsRemaining,0);
+  // The restored segment starts at 5.1 seconds; actual audio clock must
+  // advance by 3 seconds beyond its scheduled start (not the prebuffer).
+  const first=sources[2];
+  context.currentTime=first.when+2.9;engine.check();
+  assert.equal(engine.snapshot().recoveryAttemptsRemaining,0);
+  context.currentTime=first.when+3.01;engine.check();
+  assert.equal(engine.snapshot().recoveryAttemptsRemaining,2);
+  assert.equal(engine.snapshot().recoveryRearms,1);
+  context.currentTime=first.when+5-first.offset;first.onended?.();
+  await settle(engine);
+  assert.equal(engine.state,'playing');
+  assert.equal(engine.snapshot().recoveries,2);
+  assert.equal(engine.snapshot().recoveryAttempts,3);
+  assert.equal(engine.snapshot().recoveryIncidentAttempts,1);
+  assert.equal(engine.snapshot().recoveryWindowRemaining,3);
+  assert.equal(engine.snapshot().underruns,0);
+});
+
+test('pause and seek cannot immediately rearm a partially used recovery budget',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();let n=0;
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:10,maxRecoveries:2,recoveryDelayMs:0,
+    loadBlock:async i=>{if(i===2 && ++n===1)throw new TransientHttpError('offline');return fakeBlock(1);}});
+  await engine.start();context.currentTime=sources[0].when+5.1;endBlock(sources,0,1);await settle(engine);
+  const first=sources[2];context.currentTime=first.when+1;engine.check();
+  context.state='suspended';
+  for(let i=0;i<100;i++)engine.check(); // frozen audio clock
+  assert.equal(engine.snapshot().recoveryAttemptsRemaining,1);
+  await engine.seek(30);
+  assert.equal(context.state,'suspended');
+  assert.equal(engine.snapshot().recoveryAttemptsRemaining,1);
+  context.state='running';
+  const seekStart=sources.at(-2).when;
+  context.currentTime=seekStart+2.95;engine.check();
+  assert.equal(engine.snapshot().recoveryAttemptsRemaining,1);
+  context.currentTime=seekStart+3.1;engine.check();
+  assert.equal(engine.snapshot().recoveryAttemptsRemaining,2);
+  assert.equal(engine.snapshot().recoveryRearms,1);
+});

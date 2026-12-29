@@ -117,6 +117,17 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(got["recoveries"], 1)
         self.assertFalse(got["uninterrupted_end"])
 
+    def test_cumulative_recoveries_can_exceed_incident_limit(self):
+        got = analyze(loaded(120), version="0.0.12", httpRetries=4,
+                      finalState={"state":"ended","completed":118,"elapsed":600,"seekCount":0,
+                        "underruns":0,"recoveryAttempts":7,"recoveries":4,"recoveryRearms":3,
+                        "recoveryIncidentAttempts":1,"recoveryAttemptsRemaining":1,"recoveryWindowRemaining":2})
+        self.assertEqual(got["recovery_attempts"], 7)
+        self.assertEqual(got["recoveries"], 4)
+        self.assertEqual(got["recovery_rearms"], 3)
+        self.assertEqual(got["recovery_attempts_remaining"], 1)
+        self.assertFalse(got["uninterrupted_end"])
+
     def test_final_priority_and_privacy_cli(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

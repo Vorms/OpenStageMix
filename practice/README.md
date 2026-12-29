@@ -783,3 +783,31 @@ injection on the PC; reconnect promptly and observe status, audio position
 and synchronization. A long outage can exhaust the bounded recovery
 attempts. Do not interpret a buffer absorbing a brief outage as proof of
 recovery. Analyze reports locally before sharing compact findings.
+
+## v0.0.12 — recovery budget rearming
+
+The v0.0.11 real Wi-Fi trial recovered from its first interruption after
+two attempts, then stopped at a second independent interruption because
+the old limit applied to the entire session. The revised RecoveryBudget
+allows two consecutive attempts per incident and restores that budget after
+three seconds of stable scheduled audio playback. The audio clock, not the
+song position or wall clock, measures stability; pause and rebuild time do
+not count, a seek starts a fresh stability interval, and an HTTP retry
+interrupts the interval. A second attempt still waits five seconds.
+
+At most six automatic recovery attempts are allowed in any rolling 60-second
+monotonic wall-clock window within a run. Old attempts expire independently
+of the incident budget. Stop/seek cancellation does not refund an attempt.
+Cumulative recovery attempts, successful rebuilds and rearm count remain in
+private reports, together with incident attempts and remaining capacity.
+The analyzer accepts cumulative counts greater than two and does not classify
+recovered runs as uninterrupted.
+
+For the next tablet validation use the same prepared AAC bundle. Cause a
+short interruption, restore Wi-Fi and wait at least three seconds of actual
+playing audio (preferably five seconds for manual testing), then interrupt
+again. Confirm recovery requested/ready and budget rearmed in the compact
+report. Repeat with 3 blocks/8 requests; a short interruption may simply be
+absorbed by the buffer. A persistently failing acquisition must still stop.
+This revision does not alter buffer sizing, format policy, HTTP parallelism
+or the audio engine clock/grid.

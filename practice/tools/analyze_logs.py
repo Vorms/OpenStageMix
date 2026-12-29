@@ -267,9 +267,13 @@ class RunAnalyzer:
         completed = integer(state.get("completed"), 0, expected)
         if completed is None:
             completed = self.ended
-        recovery_attempts = integer(state.get("recoveryAttempts"), 0, 2)
-        recoveries = integer(state.get("recoveries"), 0, 2)
+        recovery_attempts = integer(state.get("recoveryAttempts"), 0, 10**9)
+        recoveries = integer(state.get("recoveries"), 0, 10**9)
         retries = integer(data.get("httpRetries"), 0, 10**9)
+        rearms = integer(state.get("recoveryRearms"), 0, 10**9)
+        incident_attempts = integer(state.get("recoveryIncidentAttempts"), 0, 2)
+        attempts_remaining = integer(state.get("recoveryAttemptsRemaining"), 0, 2)
+        window_remaining = integer(state.get("recoveryWindowRemaining"), 0, 6)
         if tuple(map(int, data["version"].split("."))) < (0, 0, 11):
             recovery_attempts = recoveries = retries = 0
         underruns = integer(state.get("underruns"), 0, 120)
@@ -321,7 +325,8 @@ class RunAnalyzer:
                 "elapsed_s": finite(state.get("elapsed")), "duration_s": data["durationSeconds"],
                 "blocks_completed": completed, "blocks_expected": expected, "underruns": underruns,
                 "seek_count": seeks, "recovery_attempts": recovery_attempts, "recoveries": recoveries,
-                "http_retries": retries,
+                "http_retries": retries, "recovery_rearms": rearms, "recovery_incident_attempts": incident_attempts,
+                "recovery_attempts_remaining": attempts_remaining, "recovery_window_remaining": window_remaining,
                 "uninterrupted_end": outcome == "ended" and seeks == 0 and recovery_attempts == 0 and completed == expected and underruns == 0,
                 "peak_pcm_mib": round(peak / 1048576, 2) if peak is not None and peak >= 0 else None,
                 "pcm_diagnostics": data.get("audioDiagnostics") if type(data.get("audioDiagnostics")) is bool else None,
@@ -353,6 +358,8 @@ def render_compact(result):
             lines.append(f"  Navigation run: seeks={row['seek_count']}; elapsed is position, completed counts distinct fully played blocks. Not an uninterrupted endurance result; repeated block timings may be incomplete.")
         if row["recovery_attempts"] or row["recoveries"] or row["http_retries"]:
             lines.append(f"  HTTP retries={value(row['http_retries'])}, recoveries={value(row['recoveries'])}/{value(row['recovery_attempts'])}; a recovery run is not uninterrupted.")
+        if row["recovery_rearms"] is not None:
+            lines.append(f"  Recovery budget: rearms={row['recovery_rearms']}, incident attempts={value(row['recovery_incident_attempts'])}, available={value(row['recovery_attempts_remaining'])}, rolling-window available={value(row['recovery_window_remaining'])}.")
         if row["startup"]:
             lines.append("  startup: " + ", ".join(f"{x['format']} {x['ms']:.0f} ms" for x in row["startup"]))
         for title, stats in [(k, row["block_ms"][k]) for k in

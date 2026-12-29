@@ -231,3 +231,18 @@ transport retains pause state and gains; no AudioContext resume from
 recovery. Stop or user seek supersedes the segment. State is buffering
 with explicit recovery rebuild kind; UI reports progress and permits
 pause/resume and cancellation. Permanent errors remain terminal.
+
+### Recovery budget rearming (v0.0.12)
+
+RecoveryBudget separates incident attempt count from BlockEngine cumulative
+attempts/recoveries. It retains a bounded queue (six entries) of monotonic
+wall-clock attempt timestamps in a sliding 60-second window, and grants a
+maximum of two attempts per consecutive incident. The stable interval starts
+at the scheduled audible start of each rebuilt segment and advances only
+while the shared audio context is running. Observe caps the clock by the
+next scheduled-grid boundary, so time beyond unplayed audio cannot count.
+Pause freezes audio-clock time; seek/rebuild invalidates the current interval,
+and HTTP retry while running starts a new interval. After three stable audio
+seconds, incident attempts reset but the rolling window and cumulative
+diagnostics are not reset. Delay is based on incident attempt number. Stop
+and seek continue to supersede recovery without refunding attempts.

@@ -76,15 +76,15 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             expect(page.locator("#log")).to_contain_text("Playback reached end after seek.")
             expect(page.locator("#diagnostic-status")).to_contain_text("underruns 0")
             expect(page.locator("#start")).to_be_enabled()
-            # Force both HTTP attempts for the first renewal to fail with
-            # transient 503. The rebuilt segment can fetch normally.
+            # Consume both recovery attempts in the first outage, then
+            # rearm during actual playback and inject an independent outage.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"
             pattern = f"**/fixtures/{directory}/block-{buffer:03d}/track-01.{fixture_format}"
             failures = 0
 
             def temporary_failure(route):
                 nonlocal failures
-                if failures < 2:
+                if failures < 4:
                     failures += 1
                     route.fulfill(status=503)
                 else:
@@ -95,12 +95,22 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
             expect(page.locator("#log")).to_contain_text("HTTP retry 1", timeout=30000)
             expect(page.locator("#log")).to_contain_text("Recovery ready:", timeout=30000)
-            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 1/1")
+            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 1/2")
+            expect(page.locator("#log")).to_contain_text("Recovery budget rearmed after 3 s", timeout=20000)
+            # Seek itself does not grant attempts; the prior stable playback did.
+            failures = 2
+            page.locator("#progress").evaluate("""(el) => {
+                el.value=0;
+                el.dispatchEvent(new Event('input'));
+                el.dispatchEvent(new Event('change'));
+            }""")
+            expect(page.locator("#log")).to_contain_text("Seek ready: 0.000 s.", timeout=30000)
+            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 2/3", timeout=30000)
             expect(page.locator("#start")).to_have_attribute("data-state", "playing")
             page.locator("#stop").click()
             expect(page.locator("#start")).to_be_enabled()
             page.unroute(pattern, temporary_failure)
-            print("Injected HTTP 503 retry and segment recovery passed; no physical speaker measurement.")
+            print("Two injected independent network incidents and rearming passed; no physical speaker measurement.")
             # Verify missing block is reported rather than silently skipping audio.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"
             page.route(f"**/fixtures/{directory}/block-000/track-01.{fixture_format}",

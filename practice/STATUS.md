@@ -687,3 +687,30 @@ executed here. PC Codex browser/fault injection and maintainer physical
 validation pending. No private audio, IDs, addresses, or diagnostic
 reports committed. Do not merge draft PR. Next: local validation and
 then adaptive policy/whole-run timing statistics lot.
+
+## 2026-12-29 — physical v0.0.11 recovery evidence and v0.0.12 rearm
+
+Maintainer-supplied local Codex analyzer: actual Nemone AAC with buffer 2,
+parallel 1, 29.30 MiB PCM. First real interruption at block 33 consumed
+both automatic attempts; resumed at 155.227 s in about 9 s. After a seek
+to 468.4 s, independent second interruption (block 96, track 10, 9/16
+loaded) ended with HTTP headers network failure because both attempts
+were already consumed. Three HTTP retries, two recovery attempts, one
+success, zero underruns. No raw logs available here; first recovery
+confirmed by report, second failure is consistent with global-budget
+design. This was not 3 blocks / 8 parallel.
+
+Maintainer approved targeted correction before adaptive policy: two
+attempts per incident, rearm after three seconds of effective scheduled
+audio clock, maximum six attempts in any rolling 60-second monotonic
+window. Seek/rebuild does not itself grant attempts; HTTP retry restarts
+stability, pause time cannot count. Cumulative counters preserved, backoff
+per incident, no changes to PCM size, codec, parallelism or scheduling.
+Updated analyzer and browser fault injection. Version 0.0.12.
+
+Local tests Node 24.24.0, Python 3.12.16: 86/86 JS, 38/38 Python; JS
+syntax and Python compile pass. Browser executable unavailable here
+(previous Playwright launch failed); browser scenario not executed.
+Physical repeat and PC browser validation pending. No private music or
+logs committed. Adaptive buffer/concurrency and complete timing telemetry
+remain a separate development lot. Draft PR remains unmerged.

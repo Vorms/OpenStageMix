@@ -338,3 +338,24 @@ into Git or an agent context. Continue physical playback validation separately.
   when outage exceeds budget. Do not demand a recovery if the existing
   buffer already absorbed the interruption.
 - Analyzer distinguishes recovered completion from uninterrupted playback.
+
+### v0.0.12 rearm acceptance
+
+- RecoveryBudget tests: 2 attempts per incident, exact 3-second audio
+  threshold, cap at end of scheduled audio, reset interval on seek/retry,
+  six attempts per rolling 60 seconds and exact expiry.
+- Engine tests: first interruption uses both attempts, recovery succeeds,
+  three seconds of stable playback rearms, second interruption recovers
+  and cumulative attempts reach three. Paused seek cannot mechanically
+  rearm; playback after seek must advance. Existing persistent failure,
+  late watchdog, memory, stale decoder and stop tests remain.
+- Analyzer: cumulative attempt/recovery counts above two retained with
+  new incident/rolling-window/rearm fields; legacy reports accepted.
+- Browser runner injects four 503 replies across the original attempt
+  and first recovery, allows the second recovery to succeed, waits for
+  the rearm, seeks and injects two additional failures; expect two
+  successful recoveries out of three attempts. Permanent error remains
+  terminal. Run on PC with Chromium for WAV/AAC separately.
+- Tablet: repeat two independent real outages after audible stable
+  playback, and a persistent outage; compare 3/8 with previous 2/1
+  engineering configuration. Log compact evidence and subjective sound.
