@@ -246,3 +246,25 @@ and HTTP retry while running starts a new interval. After three stable audio
 seconds, incident attempts reset but the rolling window and cumulative
 diagnostics are not reset. Delay is based on incident attempt number. Stop
 and seek continue to supersede recovery without refunding attempts.
+
+### Network wait and scheduled-tail preservation (v0.0.13)
+
+The block UI injects the availability probe into BlockEngine; callers
+without a probe retain the old direct-rebuild behavior for isolation.
+NetworkWindow owns the bounded wall-clock signal and probe cadence
+(30 s / 2 s / 1 s per native HEAD probe). Segment abort also cancels
+the probe. Once the initial transient failure settles, discard only
+unscheduled/partial reservations and rewind next to nextScheduled.
+Do not stop already scheduled sources. BlockEngine snapshots clamp
+position to the scheduled grid even if the audio clock runs beyond it.
+Watchdog with probe enabled waits until the grid boundary; if active
+load is still pending at exhaustion, abort its segment and await settle.
+When the server responds and the missing block fits before the existing
+50 ms scheduling threshold, schedule with unchanged origin. Otherwise
+allow old audio to drain and rebuild from the exact boundary. No
+simultaneous duplicate loader; all new loads observe the incident signal.
+RecoveryBudget is consumed only for reconstruction, not availability
+checks or a seamless continuation. One incident deadline is shared
+across failed rebuilds; terminal error on expiry or budget exhaustion.
+No adaptive capacity/parallelism changes. Native Fetch and foreground
+clock/watchdog assumptions remain; process memory is not measured.

@@ -714,3 +714,27 @@ syntax and Python compile pass. Browser executable unavailable here
 Physical repeat and PC browser validation pending. No private music or
 logs committed. Adaptive buffer/concurrency and complete timing telemetry
 remain a separate development lot. Draft PR remains unmerged.
+
+## 2026-12-29 — v0.0.12 physical failure; v0.0.13 network wait
+
+Local PC Codex reported 86/86 JS, 38/38 Python (Windows permissions error
+on first attempt), 4/4 browser synchronization, two fault recoveries in
+WAV/AAC, one rearm, 404 isolated verification succeeded after a blocked
+AAC attempt. On Nemone the two real Wi-Fi trials failed at 20.223 s,
+recoveries 0/2, zero underruns, abandonment 6.138/6.148 s after detection.
+2/1 had 3 HTTP retries; 3/8 had 24. The latter still had about 9.8 s of
+scheduled audio when the old recovery discarded it. Duration of actual
+network loss not measured; maintainer reports Wi-Fi disabled only a few
+seconds. Physical rearm unvalidated; do not conflate with PC simulation.
+
+Approved v0.0.13: preserve scheduled audio; one lightweight same-origin
+HEAD probe at a time every 2 s; 30 s wall-window across probe/reload/rebuild;
+retry exact missing block on grid if timely, otherwise drain and rebuild
+at exact scheduled boundary. Stop/seek cancels; permanent failures remain
+terminal; two reconstruction attempts, 3 s rearm and rolling six/min cap
+unchanged. Snapshot/audio clock clamp and network telemetry; no format,
+capacity or concurrency policy changes. Local Node 24.24.0, Python
+3.12.16, 92/92 JS, 39/39 Python; syntax/compile passes. Chromium unavailable
+here (previous Playwright launch missing browser executable); updated
+two 18-second outage browser runner unexecuted. Physical PC/tablet tests
+pending. No private audio/logs committed. Draft PR remains unmerged.

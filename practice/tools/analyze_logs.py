@@ -276,6 +276,11 @@ class RunAnalyzer:
         window_remaining = integer(state.get("recoveryWindowRemaining"), 0, 6)
         if tuple(map(int, data["version"].split("."))) < (0, 0, 11):
             recovery_attempts = recoveries = retries = 0
+        network_incidents = integer(state.get("networkIncidents"), 0, 10**9)
+        network_probes = integer(state.get("networkProbes"), 0, 10**9)
+        network_seamless = integer(state.get("networkSeamless"), 0, 10**9)
+        network_drains = integer(state.get("networkDrains"), 0, 10**9)
+        network_wait_ms = finite(state.get("networkWaitMs"))
         underruns = integer(state.get("underruns"), 0, 120)
         if underruns is None and self.failures:
             underruns = len(self.failures)
@@ -327,7 +332,9 @@ class RunAnalyzer:
                 "seek_count": seeks, "recovery_attempts": recovery_attempts, "recoveries": recoveries,
                 "http_retries": retries, "recovery_rearms": rearms, "recovery_incident_attempts": incident_attempts,
                 "recovery_attempts_remaining": attempts_remaining, "recovery_window_remaining": window_remaining,
-                "uninterrupted_end": outcome == "ended" and seeks == 0 and recovery_attempts == 0 and completed == expected and underruns == 0,
+                "network_incidents":network_incidents, "network_probes":network_probes,
+                "network_seamless":network_seamless, "network_drains":network_drains, "network_wait_ms":network_wait_ms,
+                "uninterrupted_end": outcome == "ended" and seeks == 0 and recovery_attempts == 0 and network_drains in (None,0) and completed == expected and underruns == 0,
                 "peak_pcm_mib": round(peak / 1048576, 2) if peak is not None and peak >= 0 else None,
                 "pcm_diagnostics": data.get("audioDiagnostics") if type(data.get("audioDiagnostics")) is bool else None,
                 "invalid_samples_observed": sum(invalid) if invalid else None, "dropped_lines": dropped,
@@ -360,6 +367,8 @@ def render_compact(result):
             lines.append(f"  HTTP retries={value(row['http_retries'])}, recoveries={value(row['recoveries'])}/{value(row['recovery_attempts'])}; a recovery run is not uninterrupted.")
         if row["recovery_rearms"] is not None:
             lines.append(f"  Recovery budget: rearms={row['recovery_rearms']}, incident attempts={value(row['recovery_incident_attempts'])}, available={value(row['recovery_attempts_remaining'])}, rolling-window available={value(row['recovery_window_remaining'])}.")
+        if row["network_incidents"]:
+            lines.append(f"  Network: incidents={row['network_incidents']}, probes={value(row['network_probes'])}, seamless={value(row['network_seamless'])}, buffer drains={value(row['network_drains'])}, incident wall ms={value(row['network_wait_ms'])}.")
         if row["startup"]:
             lines.append("  startup: " + ", ".join(f"{x['format']} {x['ms']:.0f} ms" for x in row["startup"]))
         for title, stats in [(k, row["block_ms"][k]) for k in

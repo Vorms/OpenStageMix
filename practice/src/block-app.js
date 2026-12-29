@@ -1,3 +1,4 @@
+import {probePracticeServer} from './server-availability.js';
 import {BlockEngine} from './block-engine.js';
 import {loadWavBlock} from './block-loader.js';
 import {createM4aLoader} from './m4a-block-loader.js';
@@ -67,12 +68,15 @@ function refresh() {
   const starting = namesPending || s?.state==='buffering';
   $('startup-progress').hidden = !starting;
   const seeking = Boolean(s?.rebuilding && s.state==='buffering');
-  const recovering = s?.rebuilding==='recovery';
+  const recovering = s?.rebuilding==='recovery' || s?.rebuilding==='network';
   $('progress').hidden = starting && !seeking;
   $('progress').disabled = !active || (starting && !seeking) || Boolean(transport?.pending);
   if (starting) {
     const bar = $('startup-progress');
-    if (s?.state==='buffering' && s.initialCapacityKnown) {
+    if (s?.networkWaiting && s.rebuilding==='network') {
+      bar.removeAttribute('value');
+      $('status').textContent='Reconnecting · waiting for server…';
+    } else if (s?.state==='buffering' && s.initialCapacityKnown) {
       const prepared = s.preparedBlocks;
       const extra = startupTrack?.index===s.startBlock+prepared ? startupTrack.decoded : 0;
       bar.max = Math.min(s.capacity, s.duration/5-s.startBlock)*16;
@@ -113,8 +117,8 @@ function refresh() {
   if (!scrubbing) $('progress').value = s.elapsed;
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
-  if (!starting) $('status').textContent = `${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
-  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · attempts available ${s.recoveryAttemptsRemaining} · rearms ${s.recoveryRearms} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
+  if (!starting) $('status').textContent = `${s.networkWaiting ? 'Reconnecting · '+s.remainingAudio.toFixed(1)+' s buffered · ' : ''}${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
+  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · attempts available ${s.recoveryAttemptsRemaining} · rearms ${s.recoveryRearms} · network incidents ${s.networkIncidents} · probes ${s.networkProbes} · seamless ${s.networkSeamless} · drains ${s.networkDrains} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
 }
 /** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
 async function refreshTrackNames() {
@@ -232,7 +236,7 @@ $('start').onclick = async () => {
     // Engineering overrides are fixed for the run; normal playback remains automatic.
     const loadBlock = (index,signal)=>selector.load(index,signal);
     transport = new PauseTransport(context, message=>log.write(message));
-    engine = new BlockEngine(context,{totalBlocks,maxRecoveries:2,
+    engine = new BlockEngine(context,{totalBlocks,maxRecoveries:2,probeServer:signal=>probePracticeServer(signal),
       initialTarget:()=>testConfig.buffer ?? selector.target,
       loadBlock: async (index, signal) => {
         const buffers = await loadBlock(index, signal);
@@ -256,7 +260,7 @@ $('start').onclick = async () => {
   }
 };
 $('pause').onclick = async () => {
-  if ((engine?.state !== 'playing' && engine?.snapshot().rebuilding!=='recovery') || transport?.pending) return;
+  if ((engine?.state !== 'playing' && !['recovery','network'].includes(engine?.snapshot().rebuilding)) || transport?.pending) return;
   const pending = transport.toggle();
   refresh();
   try { await pending; }

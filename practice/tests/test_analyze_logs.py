@@ -128,6 +128,19 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(got["recovery_attempts_remaining"], 1)
         self.assertFalse(got["uninterrupted_end"])
 
+    def test_network_incident_metrics_and_seamless_end(self):
+        state={"state":"ended","completed":120,"elapsed":600,"seekCount":0,
+               "underruns":0,"recoveryAttempts":0,"recoveries":0,
+               "networkIncidents":1,"networkProbes":3,"networkSeamless":1,
+               "networkDrains":0,"networkWaitMs":4100}
+        got=analyze(loaded(120),version="0.0.13",finalState=state)
+        self.assertEqual(got["network_probes"],3)
+        self.assertEqual(got["network_seamless"],1)
+        self.assertEqual(got["network_wait_ms"],4100)
+        self.assertTrue(got["uninterrupted_end"])
+        state["networkDrains"]=1
+        self.assertFalse(analyze(loaded(120),version="0.0.13",finalState=state)["uninterrupted_end"])
+
     def test_final_priority_and_privacy_cli(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

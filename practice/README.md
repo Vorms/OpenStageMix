@@ -811,3 +811,48 @@ report. Repeat with 3 blocks/8 requests; a short interruption may simply be
 absorbed by the buffer. A persistently failing acquisition must still stop.
 This revision does not alter buffer sizing, format policy, HTTP parallelism
 or the audio engine clock/grid.
+
+## v0.0.13 — drain the scheduled audio and wait for reachability
+
+Real v0.0.12 tests on the low-performance Nemone/unstable Mexico Wi-Fi
+both stopped at 20.223 s after about 6.14 s of unsuccessful recovery.
+With 3 blocks/8 requests, roughly 9.8 s was already scheduled but stopped
+prematurely. The physical tests did not validate rearming on the tablet.
+
+After a transient renewal failure (or a missed grid deadline), the browser
+client opens one bounded 30-second wall-clock incident window, starting at
+detection after the existing per-request retry. The same window covers
+server probes, reload, and any subsequent rebuild for that incident; it
+does not restart after a successful probe. Native Fetch must settle on
+abort. One uncached same-origin HEAD /blocks.html probe at a time, at most
+every 2 seconds (1-second probe timeout), verifies actual server reachability.
+No server endpoint or music fixture changes. Initial format selection still
+uses its existing startup policy. Permanent invalid files or HTTP 404
+remain terminal. The initial parallel batch may have attempted retries
+before loss is recognized; no parallel audio acquisition while probes fail.
+
+Preserve already scheduled audio until its natural end. Retry only the
+missing block once the server replies. If loaded with enough lead, schedule
+on the original grid without resetting position or consuming recovery
+attempts. Otherwise allow the scheduled tail to finish, clamp progress at
+the exact missing block boundary, then rebuild. Do not skip audio or
+reallocate until an aborted decode settles. If the network is down longer
+than the bounded window, stop explicitly; pause time cannot extend the
+wall-clock window. Stop/seek cancels the incident; familiar numeric recovery
+budget and stable three-second rearm remain for actual reconstruction.
+Mix and user pause state are preserved. No guarantee of uninterrupted audio
+through outages longer than the scheduled reserve.
+
+Reports expose network incident count, probe count, seamless refills,
+buffer drains and cumulative incident wall milliseconds (includes refill
+and rebuild time, not a measured physical Wi-Fi outage duration). Existing
+recovery and retry counts remain separate. UI shows remaining scheduled
+audio during reconnecting and a waiting indicator when the buffer drains.
+
+PC: browser runner now injects two independent 18-second server outages
+affecting both audio and HEAD probes; verify exact boundary, two recoveries,
+rearm, and permanent-404 behavior. Tablet: repeat AAC 2/1 and 3/8; cause
+a short interruption, then a longer interruption that drains the buffer,
+and restore Wi-Fi within the window. Repeat after audible stable playback.
+Check Stop during wait and expiry for persistent outage. No actual Chromium
+fault injection or physical sound acceptance has been performed here.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {TransientHttpError, abortableDelay} from './http-recovery.js';
 import {RecoveryBudget, RECOVERY_STABLE_SECONDS} from './recovery-budget.js';
+import {NetworkWindow, NETWORK_WINDOW_MS, NETWORK_PROBE_INTERVAL_MS} from './server-availability.js';
 import {effectiveGains} from './engine.js';
 
 export const BLOCK_SECONDS = 5;
@@ -18,12 +19,21 @@ const SECOND_RECOVERY_BACKOFF = 10; // default 0.5 s, then 5 s
  * of all tracks and honor abort between asynchronous operations.
  */
 export class BlockEngine {
-  constructor(context, {tracks = 16, totalBlocks, loadBlock, initialTarget = () => MAX_BLOCKS_IN_MEMORY, log = () => {}, maxRecoveries = 0, recoveryDelayMs = 500, recoveryNow = ()=>performance.now()}) {
+  constructor(context, {tracks = 16, totalBlocks, loadBlock, initialTarget = () => MAX_BLOCKS_IN_MEMORY, log = () => {}, maxRecoveries = 0, recoveryDelayMs = 500, recoveryNow = ()=>performance.now(),
+      probeServer = null, networkTimeoutMs = NETWORK_WINDOW_MS, probeIntervalMs = NETWORK_PROBE_INTERVAL_MS}) {
     if (context.sampleRate !== BLOCK_RATE || !Number.isInteger(tracks) || tracks < 1 || tracks > 16 ||
         !Number.isInteger(totalBlocks) || totalBlocks < 2 || totalBlocks > 120 ||
         typeof loadBlock !== 'function' || typeof initialTarget !== 'function') throw new RangeError('Expected 48 kHz, 1–16 tracks and 2–120 blocks.');
     if (!Number.isInteger(maxRecoveries) || maxRecoveries < 0 || maxRecoveries > 2 ||
         !Number.isFinite(recoveryDelayMs) || recoveryDelayMs < 0) throw new RangeError('Invalid recovery policy');
+    if (probeServer!==null && typeof probeServer!=='function') throw new TypeError('Invalid server probe');
+    if (!Number.isInteger(networkTimeoutMs) || networkTimeoutMs<=0 ||
+        !Number.isFinite(probeIntervalMs) || probeIntervalMs<0) throw new RangeError('Invalid network policy');
+    this.probeServer=probeServer;
+    this.networkTimeoutMs=networkTimeoutMs;
+    this.probeIntervalMs=probeIntervalMs;
+    this.networkIncident=null;
+    this.networkStats={networkIncidents:0,networkProbes:0,networkSeamless:0,networkDrains:0,networkWaitMs:0};
     this.maxRecoveries = maxRecoveries;
     this.recoveryBudget = new RecoveryBudget({maxAttempts:maxRecoveries,now:recoveryNow});
     this.recoveryDelayMs = recoveryDelayMs;
@@ -75,7 +85,10 @@ export class BlockEngine {
   snapshot() {
     const r = this.run;
     const budget = this.recoveryBudget.remaining();
+    const network=this.networkIncident;
     return {state: this.state, busy: Boolean(this.pending), ...this.stats,
+      ...this.networkStats,networkWaiting:Boolean(network), networkWaitMs:this.networkStats.networkWaitMs+(network?.elapsed()??0),
+      remainingAudio: r?.startTime == null ? 0 : Math.max(0,r.startTime+r.nextScheduled*BLOCK_SECONDS-Math.max(this.context.currentTime,r.startTime+r.position)),
       residentBlocks: r?.blocks.size ?? 0, capacity: this.capacity,
       preparedBlocks: r ? [...r.blocks.values()].filter(b=>b.buffers!==null).length : 0,
       initialCapacityKnown: Boolean(r?.initialCapacityKnown),
@@ -85,7 +98,7 @@ export class BlockEngine {
       lastIncident: this.lastIncident, rebuilding: r?.rebuildKind ?? null, startBlock: r?.firstIndex ?? 0,
       reservedPcmBytes: (r?.blocks.size ?? 0) * this.blockBytes,
       elapsed: r?.startTime == null ? (r?.position ?? this.position) :
-        Math.max(r.position, Math.min(this.totalBlocks * BLOCK_SECONDS, this.context.currentTime - r.startTime)),
+        Math.max(r.position, Math.min(r.nextScheduled * BLOCK_SECONDS, this.totalBlocks * BLOCK_SECONDS, this.context.currentTime - r.startTime)),
       duration: this.totalBlocks * BLOCK_SECONDS, contextState: this.context.state, error: this.error};
   }
   start() {
@@ -98,6 +111,8 @@ export class BlockEngine {
     this.lastIncident = '';
     this.completedIndices.clear();
     this.recoveryBudget.reset();
+    this.networkIncident=null;
+    this.networkStats={networkIncidents:0,networkProbes:0,networkSeamless:0,networkDrains:0,networkWaitMs:0};
     this.run = r;
     this.stats = {completed: 0, scheduled: 0, peakPcmBytes: 0, underruns: 0};
     this.error = '';
@@ -150,6 +165,7 @@ export class BlockEngine {
       throw new RangeError('Invalid seek position.');
     const position = Math.round(seconds*BLOCK_RATE)/BLOCK_RATE;
     this.observeRecoveryStability(old);
+    this.finishNetwork(false);
     this.seekCount++;
     this.write(`Seek requested: ${position.toFixed(3)} s (request ${this.seekCount}).`);
     if (position === this.totalBlocks*BLOCK_SECONDS) {
@@ -161,18 +177,19 @@ export class BlockEngine {
     return this.rebuild(old,position,'seek');
   }
   /** Shared seek/recovery pipeline; old work must settle before new allocation. */
-  rebuild(old,position,kind) {
+  rebuild(old,position,kind,network=null) {
     const previous = this.pending;
-    this.stopRun(old,'buffering');
+    this.stopRun(old,'buffering',Boolean(network));
     this.position = position;
     const r = this.newRun(position);
     r.rebuildKind = kind;
+    r.network=network;
     r.initialCapacityKnown = true;
     this.run = r;
     return this.launch(r, async () => {
       if (previous) await previous;
       if (!this.current(r)) return;
-      if (kind==='recovery') {
+      if (kind==='recovery' && !network) {
         const delay = this.recoveryDelayMs*(this.recoveryBudget.incidentAttempts===1 ? 1 : SECOND_RECOVERY_BACKOFF);
         await abortableDelay(delay,r.controller.signal);
       }
@@ -184,6 +201,7 @@ export class BlockEngine {
       }
       this.beginPlayback(r);
       r.rebuildKind = null;
+      if (network) {r.network=null;this.finishNetwork(false);}
       if (kind==='recovery') {
         this.recoveries++;
         this.write(`Recovery ready: ${position.toFixed(3)} s.`);
@@ -209,7 +227,9 @@ export class BlockEngine {
     r.blocks.set(index, entry);
     this.stats.peakPcmBytes = Math.max(this.stats.peakPcmBytes, r.blocks.size * this.blockBytes);
     const started = performance.now();
-    const buffers = await this.loadBlock(index, r.controller.signal);
+    const signal=r.network ? r.network.combined(r.controller.signal) : r.controller.signal;
+    const buffers = await this.loadBlock(index, signal);
+    signal.throwIfAborted();
     if (!this.current(r)) return null;
     if (!Array.isArray(buffers) || buffers.length !== this.tracks ||
         buffers.some(b => b.sampleRate !== BLOCK_RATE || b.length !== BLOCK_SECONDS * BLOCK_RATE ||
@@ -259,7 +279,7 @@ export class BlockEngine {
     this.pump(r);
   }
   pump(r) {
-    if (!this.current(r) || this.pending || r.next >= this.totalBlocks || r.blocks.size >= this.capacity) return;
+    if (!this.current(r) || this.pending || r.network || r.next >= this.totalBlocks || r.blocks.size >= this.capacity) return;
     this.launch(r, async () => {
       if (!this.current(r)) return;
       const entry = await this.reserveAndLoad(r);
@@ -269,7 +289,7 @@ export class BlockEngine {
   /** Only actual scheduled audio-clock advancement counts. Pause freezes
    * the context; buffering, seek jumps and late watchdog time do not count. */
   observeRecoveryStability(r) {
-    if (this.state!=='playing' || !r || r.startTime === null ||
+    if (this.state!=='playing' || !r || r.network || r.startTime === null ||
         this.context.state!=='running') return;
     if (this.recoveryBudget.observe(this.context.currentTime,r.startTime+r.nextScheduled*BLOCK_SECONDS))
       this.write(`Recovery budget rearmed after ${RECOVERY_STABLE_SECONDS} s of stable playback.`);
@@ -286,13 +306,142 @@ export class BlockEngine {
   check() {
     const r = this.run;
     this.observeRecoveryStability(r);
-    if (this.state === 'playing' && r && r.nextScheduled < this.totalBlocks) {
+    if (r?.network && this.current(r)) this.updateDrainState(r);
+    if (this.state === 'playing' && r && !r.network && r.nextScheduled < this.totalBlocks) {
       const when = r.startTime + r.nextScheduled * BLOCK_SECONDS;
       const clock = this.context.currentTime;
-      if (clock >= when - MIN_LEAD_SECONDS)
+      if (clock >= when - (this.probeServer ? 0 : MIN_LEAD_SECONDS))
         this.fail(r, new Error(`Underrun: next block ${r.nextScheduled + 1} was not ready. Lead=${((when-clock)*1000).toFixed(1)} ms; minimum=${MIN_LEAD_SECONDS * 1000} ms.`));
     }
     return this.snapshot();
+  }
+  /** Unscheduled failed/partial blocks are never reused. Old scheduled
+   * sources stay connected; the next transfer starts at the missing index. */
+  discardUnscheduled(r) {
+    for (const [index,entry] of r.blocks) {
+      if (index<r.nextScheduled) continue;
+      for (const source of entry.sources) {
+        source.onended=null;
+        try {source.stop();} catch { /* not yet started */ }
+        source.disconnect();
+      }
+      entry.buffers=null;entry.sources.clear();r.blocks.delete(index);
+    }
+    r.next=r.nextScheduled;
+  }
+  finishNetwork(seamless) {
+    const network=this.networkIncident;
+    if (!network) return;
+    this.networkStats.networkWaitMs+=network.elapsed();
+    if (seamless) this.networkStats.networkSeamless++;
+    this.networkIncident=null;
+  }
+  updateDrainState(r) {
+    if (r.startTime===null || this.state!=='playing') return;
+    if (this.context.currentTime >= r.startTime+r.nextScheduled*BLOCK_SECONDS) {
+      this.state='buffering';
+      r.rebuildKind='network';
+      this.networkStats.networkDrains++;
+      this.write(`Network buffer exhausted at ${(r.nextScheduled*BLOCK_SECONDS).toFixed(3)} s.`);
+    }
+  }
+  networkFailure(r,error) {
+    if (!this.current(r)) return;
+    const prior=this.pending;
+    const network=this.networkIncident ?? new NetworkWindow({
+      timeoutMs:this.networkTimeoutMs,intervalMs:this.probeIntervalMs
+    });
+    if (!this.networkIncident) {
+      this.networkIncident=network;
+      this.networkStats.networkIncidents++;
+      this.write(`Network waiting: ${this.snapshot().remainingAudio.toFixed(3)} s scheduled audio remaining.`);
+    }
+    this.lastIncident=String(error.message??error);
+    this.error='';
+    this.recoveryBudget.interrupted();
+    r.network=network;
+    if (r.startTime===null) r.rebuildKind='network';
+    this.updateDrainState(r);
+    // A watchdog can arrive during a non-abortable load. If the grid has
+    // already run out, cancel that segment and wait for settlement before
+    // probing; don't race a second loader against it.
+    if (prior && r.startTime!==null && this.state==='buffering') {
+      // For an error thrown by that very load, the promise is already
+      // settling. For a watchdog, a pending load must be canceled.
+      if (String(error.message??error).startsWith('Underrun: next block')) {
+        const position=r.nextScheduled*BLOCK_SECONDS;
+        this.stopRun(r,'buffering',true);
+        this.position=position;
+        const next=this.newRun(position);
+        next.initialCapacityKnown=true;next.rebuildKind='network';next.network=network;
+        this.run=next;
+        this.launch(next,async()=>{
+          await prior;
+          if (this.current(next)) await this.awaitNetwork(next,network);
+        });
+        return;
+      }
+    }
+    this.launch(r,async()=>{
+      if (prior) await prior;
+      if (!this.current(r)) return;
+      this.discardUnscheduled(r);
+      await this.awaitNetwork(r,network);
+    });
+  }
+  async awaitNetwork(r,network) {
+    const signal=network.combined(r.controller.signal);
+    for (;;) {
+      await network.waitForServer(this.probeServer,r.controller.signal,()=>{
+        this.networkStats.networkProbes++;
+        this.write('Network probe: checking server.');
+      });
+      if (!this.current(r)) return;
+      this.write('Network probe: server reachable.');
+      const boundary=r.startTime===null ? null : r.startTime+r.nextScheduled*BLOCK_SECONDS;
+      // If enough of the original timeline remains, retry only the missing
+      // block, not the already scheduled audio. Check lead again after load.
+      if (boundary!==null && this.state==='playing' &&
+          boundary-this.context.currentTime>=MIN_LEAD_SECONDS) {
+        try {
+          const entry=await this.reserveAndLoad(r);
+          if (!this.current(r)) return;
+          if (boundary-this.context.currentTime>=MIN_LEAD_SECONDS) {
+            this.schedule(r,entry);
+            r.network=null;r.rebuildKind=null;
+            this.finishNetwork(true);
+            this.recoveryBudget.playbackStarted(this.context.currentTime);
+            this.write('Network recovered without interrupting playback.');
+            return;
+          }
+          this.discardUnscheduled(r);
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!(error instanceof TransientHttpError) && !String(error.message??error).startsWith('Underrun')) throw error;
+          this.lastIncident=String(error.message??error);
+          if (this.lastIncident.startsWith('Underrun')) this.stats.underruns++;
+          this.write(this.lastIncident);
+          this.discardUnscheduled(r);
+          continue;
+        }
+      }
+      // Wait through the remaining (possibly very short) audible tail.
+      // Paused context does not advance; Stop/seek/deadline cancels the wait.
+      if (boundary!==null) {
+        while (this.context.currentTime<boundary) await abortableDelay(50,signal);
+        this.updateDrainState(r);
+      }
+      signal.throwIfAborted();
+      if (!this.current(r)) return;
+      const position=boundary===null?r.position:r.nextScheduled*BLOCK_SECONDS;
+      const budget=this.recoveryBudget.take();
+      if (!budget.allowed) throw new Error(`Recovery refused: ${budget.reason}.`);
+      this.recoveryAttempts++;
+      this.write(`Recovery requested: ${position.toFixed(3)} s (attempt ${budget.attempt}/${this.maxRecoveries}; cumulative=${this.recoveryAttempts}).`);
+      // Do not await: rebuild waits for the current task to settle.
+      this.rebuild(r,position,'recovery',network);
+      return;
+    }
   }
   fail(r, error) {
     if (!this.current(r)) return;
@@ -302,6 +451,17 @@ export class BlockEngine {
     if (underrun) this.stats.underruns++;
     this.write(this.error);
     const transient = underrun || error instanceof TransientHttpError;
+    if (this.networkIncident?.signal.aborted) {
+      this.error='Network recovery timed out after '+this.networkTimeoutMs/1000+' s.';
+      this.write(this.error);
+      this.stopRun(r,'error');
+      return;
+    }
+    if (this.probeServer && this.maxRecoveries && transient && r.initialCapacityKnown &&
+        (this.state==='playing' || r.rebuildKind || r.network)) {
+      this.networkFailure(r,error);
+      return;
+    }
     // A late watchdog may run after the scheduled grid ran out. Never skip
     // unplayed audio: cap the restart position at the next unscheduled block.
     if (transient && r.initialCapacityKnown && (this.state==='playing' || r.rebuildKind)) {
@@ -326,7 +486,8 @@ export class BlockEngine {
     }
     this.stopRun(r, 'error');
   }
-  stopRun(r, state) {
+  stopRun(r, state, preserveNetwork=false) {
+    if (!preserveNetwork) this.finishNetwork(false);
     this.recoveryBudget.interrupted();
     this.position = this.snapshot().elapsed;
     this.run = null;

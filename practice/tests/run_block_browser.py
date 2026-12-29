@@ -1,6 +1,7 @@
 """Real-time browser test for the separate block POC (requires Playwright)."""
 import argparse
 import json
+import time
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
@@ -76,41 +77,53 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             expect(page.locator("#log")).to_contain_text("Playback reached end after seek.")
             expect(page.locator("#diagnostic-status")).to_contain_text("underruns 0")
             expect(page.locator("#start")).to_be_enabled()
-            # Consume both recovery attempts in the first outage, then
-            # rearm during actual playback and inject an independent outage.
+            # Simulate actual server unavailability (not only one failed track)
+            # long enough to drain even the four-block configuration. HEAD
+            # probes fail until the same 18-second window expires.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"
-            pattern = f"**/fixtures/{directory}/block-{buffer:03d}/track-01.{fixture_format}"
-            failures = 0
+            trigger = f"/{directory}/block-{buffer:03d}/track-01.{fixture_format}"
+            offline_until = 0.0
+            arm = True
 
-            def temporary_failure(route):
-                nonlocal failures
-                if failures < 4:
-                    failures += 1
-                    route.fulfill(status=503)
+            def audio_outage(route):
+                nonlocal offline_until, arm
+                now = time.monotonic()
+                if arm and trigger in route.request.url:
+                    offline_until = now + 18
+                    arm = False
+                if now < offline_until:
+                    route.abort("connectionreset")
                 else:
                     route.continue_()
 
-            page.route(pattern, temporary_failure)
+            def probe_outage(route):
+                if route.request.method == "HEAD" and time.monotonic() < offline_until:
+                    route.abort("connectionreset")
+                else:
+                    route.continue_()
+
+            page.route("**/fixtures/**", audio_outage)
+            page.route("**/blocks.html*", probe_outage)
             page.locator("#start").click()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
-            expect(page.locator("#log")).to_contain_text("HTTP retry 1", timeout=30000)
-            expect(page.locator("#log")).to_contain_text("Recovery ready:", timeout=30000)
-            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 1/2")
+            expect(page.locator("#log")).to_contain_text("Network waiting:", timeout=30000)
+            expect(page.locator("#log")).to_contain_text("Network buffer exhausted at", timeout=30000)
+            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 1/1", timeout=45000)
             expect(page.locator("#log")).to_contain_text("Recovery budget rearmed after 3 s", timeout=20000)
-            # Seek itself does not grant attempts; the prior stable playback did.
-            failures = 2
+            arm = True
             page.locator("#progress").evaluate("""(el) => {
                 el.value=0;
                 el.dispatchEvent(new Event('input'));
                 el.dispatchEvent(new Event('change'));
             }""")
             expect(page.locator("#log")).to_contain_text("Seek ready: 0.000 s.", timeout=30000)
-            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 2/3", timeout=30000)
-            expect(page.locator("#start")).to_have_attribute("data-state", "playing")
+            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 2/2", timeout=60000)
+            expect(page.locator("#diagnostic-status")).to_contain_text("drains 2")
             page.locator("#stop").click()
             expect(page.locator("#start")).to_be_enabled()
-            page.unroute(pattern, temporary_failure)
-            print("Two injected independent network incidents and rearming passed; no physical speaker measurement.")
+            page.unroute("**/fixtures/**", audio_outage)
+            page.unroute("**/blocks.html*", probe_outage)
+            print("Two 18-second network outage simulations passed; no physical speaker measurement.")
             # Verify missing block is reported rather than silently skipping audio.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"
             page.route(f"**/fixtures/{directory}/block-000/track-01.{fixture_format}",

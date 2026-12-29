@@ -387,3 +387,94 @@ test('pause and seek cannot immediately rearm a partially used recovery budget',
   assert.equal(engine.snapshot().recoveryAttemptsRemaining,2);
   assert.equal(engine.snapshot().recoveryRearms,1);
 });
+
+test('network outage retains scheduled audio and refills missing block seamlessly',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();let offline=true,probes=0,release,entered;
+  const enteredProbe=new Promise(r=>{entered=r});
+  const requests=[];
+  const engine=new BlockEngine(context,{tracks:2,totalBlocks:8,initialTarget:()=>3,maxRecoveries:2,
+    probeServer:async signal=>{probes++;entered();await new Promise(r=>{release=r;});signal.throwIfAborted();return !offline;},
+    networkTimeoutMs:1000,probeIntervalMs:1,
+    loadBlock:async i=>{requests.push(i);if(i===3&&offline)throw new TransientHttpError('offline');return fakeBlock(2);}});
+  await engine.start();const origin=sources[0].when;
+  context.currentTime=origin+5.2;endBlock(sources,0,2);await enteredProbe;
+  assert.equal(engine.state,'playing');assert.equal(engine.snapshot().networkWaiting,true);
+  assert.ok(Math.abs(engine.snapshot().remainingAudio-9.8)<1e-8);
+  assert.ok(sources.slice(2).every(s=>!s.stopped));
+  assert.deepEqual(requests,[0,1,2,3]);assert.equal(probes,1);
+  offline=false;context.currentTime=origin+7;release();await settle(engine);
+  assert.equal(engine.state,'playing');assert.equal(engine.snapshot().networkSeamless,1);
+  assert.equal(engine.snapshot().recoveryAttempts,0);
+  assert.equal(engine.snapshot().networkDrains,0);
+  assert.equal(sources[6].when,origin+15);
+  assert.equal(sources[6].offset,0);
+  assert.deepEqual(requests,[0,1,2,3,3]);
+  assert.equal(engine.snapshot().peakPcmBytes,3*2*240000*4);
+  engine.stop();
+});
+
+test('network drains to exact block boundary then resumes, no audio downloads while probe fails',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();let offline=true,entered,release;
+  const waiting=new Promise(r=>{entered=r});const requests=[];
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:8,maxRecoveries:2,
+    networkTimeoutMs:1000,probeIntervalMs:1,probeServer:async signal=>{
+      entered();await new Promise(r=>{release=r;});signal.throwIfAborted();return !offline;},
+    loadBlock:async i=>{requests.push(i);if(i===2&&offline)throw new TransientHttpError('offline');return fakeBlock(1);}});
+  await engine.start();const origin=sources[0].when;
+  context.currentTime=origin+5.2;endBlock(sources,0,1);await waiting;
+  context.currentTime=origin+10.2;endBlock(sources,1,1);engine.check();
+  assert.equal(engine.state,'buffering');assert.equal(engine.snapshot().elapsed,10);
+  assert.equal(engine.snapshot().networkDrains,1);assert.equal(engine.snapshot().recoveryAttempts,0);
+  assert.deepEqual(requests,[0,1,2]);
+  offline=false;release();await settle(engine);
+  assert.equal(engine.state,'playing');assert.equal(engine.snapshot().recoveries,1);
+  assert.equal(engine.snapshot().elapsed,10);assert.equal(engine.snapshot().networkWaiting,false);
+  assert.equal(sources[2].offset,0);assert.deepEqual(requests,[0,1,2,2,3]);
+  assert.equal(engine.snapshot().peakPcmBytes,2*240000*4);
+  engine.stop();
+});
+
+test('network deadline expires without consuming reconstruction attempts; Stop cancels probe',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  for(const stop of [false,true]){
+    const {context,sources}=fakeContext();let entered,requests=0;
+    const waiting=new Promise(r=>{entered=r});
+    const engine=new BlockEngine(context,{tracks:1,totalBlocks:8,maxRecoveries:2,
+      networkTimeoutMs:40,probeIntervalMs:2,probeServer:async()=>{entered();return false;},
+      loadBlock:async i=>{requests++;if(i>=2)throw new TransientHttpError('offline');return fakeBlock(1);}});
+    await engine.start();context.currentTime=sources[0].when+5;endBlock(sources,0,1);await waiting;
+    if(stop)engine.stop();
+    await settle(engine);
+    assert.equal(engine.state,stop?'stopped':'error');
+    if(!stop)assert.match(engine.snapshot().error,/Network recovery timed out/);
+    assert.equal(engine.snapshot().recoveryAttempts,0);
+    assert.equal(requests,3);
+    assert.equal(engine.snapshot().networkWaiting,false);
+    assert.equal(engine.snapshot().reservedPcmBytes,0);
+  }
+});
+
+test('watchdog aborts late in-flight load before rebuilding, preserves exact position',async()=>{
+  const {context,sources}=fakeContext();let release,entered,oldSignal,n=0;
+  const waiting=new Promise(r=>{entered=r});
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:8,maxRecoveries:2,
+    networkTimeoutMs:1000,probeIntervalMs:1,probeServer:async()=>true,
+    loadBlock:async(i,signal)=>{
+      if(i===2&&++n===1){oldSignal=signal;entered();return new Promise(r=>{release=r;});}
+      return fakeBlock(1);
+    }});
+  await engine.start();const origin=sources[0].when;
+  context.currentTime=origin+5;endBlock(sources,0,1);await waiting;
+  context.currentTime=origin+10.2;engine.check();
+  assert.equal(oldSignal.aborted,true);
+  assert.equal(engine.snapshot().elapsed,10);
+  assert.equal(engine.snapshot().recoveryAttempts,0);
+  assert.equal(n,1);
+  release(fakeBlock(1));await settle(engine);
+  assert.equal(engine.snapshot().recoveries,1);
+  assert.equal(engine.snapshot().elapsed,10);
+  assert.equal(n,2);
+  engine.stop();
+});

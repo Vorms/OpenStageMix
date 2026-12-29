@@ -359,3 +359,25 @@ into Git or an agent context. Continue physical playback validation separately.
 - Tablet: repeat two independent real outages after audible stable
   playback, and a persistent outage; compare 3/8 with previous 2/1
   engineering configuration. Log compact evidence and subjective sound.
+
+### v0.0.13 scheduled-tail and server-wait acceptance
+
+- Tests: lightweight HEAD only, cache bypass, probe timeout/cancellation,
+  sequential polling; preserve scheduled sources after future-block
+  failure and retry exact index on existing grid; late recovery clamps
+  to boundary and preserves PCM bound; no audio loads while probe fails;
+  persistent timeout consumes no reconstruction attempts; Stop; old
+  pending decode cancelled/settled before new allocation. Existing legacy
+  seek/recovery/persistent-failure/limits tests remain.
+- Analyzer: new integral incident/probe/seamless/drain counts and cumulative
+  wall duration survive diagnostic text truncation; seamless full end is
+  distinguished from a drained/recovered run.
+- Browser runner: two 18-second outages covering audio and probe, require
+  first real drain/rebuild, stable rearm, seek and second drain/rebuild;
+  verify unchanged permanent missing-file handling. Run on Windows Codex
+  in WAV and AAC with generated fixtures; no real browser run here.
+- Physical: low-end Nemone repeat previous failed 2/1 and 3/8 settings,
+  shorter and longer Wi-Fi interruption, actual return within 30 s,
+  preserve audio until reserve exhausted, observe position and sound
+  continuity, Stop and expiry. Record compact analyzer results separately
+  from synthetic simulation.
