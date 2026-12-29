@@ -738,3 +738,18 @@ capacity or concurrency policy changes. Local Node 24.24.0, Python
 here (previous Playwright launch missing browser executable); updated
 two 18-second outage browser runner unexecuted. Physical PC/tablet tests
 pending. No private audio/logs committed. Draft PR remains unmerged.
+
+## 2026-12-29 — v0.0.14 connectivity instrumentation
+
+Physical v0.0.13 AAC test A (2/1) on low-performance Nemone and variable
+Wi-Fi: first incident retained 4.755 s, drained at 55 s, probe success
+at 20.08 s, rebuild 4.43 s, stable rearm. Second retained 4.774 s,
+drained at 75 s, 15 unsuccessful checks, 30 s expiry with both
+reconstruction attempts still available. Actual Wi-Fi/IP restoration
+unknown. Approved: 60 s incident window, 3 s probe timeout; alternating
+HEAD/GET with bounded client telemetry and private server receipts;
+manual reconnect preserves position/mix and rolling limit. No scheduler,
+format or buffer policy change. Node 24.24.0: 96/96 JS; Python 3.12.16:
+41/41 tests. Chromium executable unavailable here; browser runner updated
+but not executed. Windows/Chromium and physical tablet validation pending.
+No private music or logs committed; draft PR remains unmerged.

@@ -26,6 +26,7 @@ export class RecoveryBudget {
   playbackStarted(audioClock) {
     this.stableFrom = this.incidentAttempts ? audioClock : null;
   }
+  resetIncident() {this.incidentAttempts=0;this.stableFrom=null;}
   interrupted() { this.stableFrom = null; }
   /** A retry is a transient fault even if audio did not stop. */
   httpRetry(audioClock) {

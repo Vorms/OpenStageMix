@@ -104,6 +104,17 @@ class DiagnosticServerTests(unittest.TestCase):
         self.assertEqual(self.request(body=json.dumps({**report,"reportId":"../bad"}))[0],400)
         self.assertEqual(self.request(body=json.dumps({**report,"clientId":"bad"}))[0],400)
 
+    def test_connectivity_receipts_get_head_private_and_validated(self):
+        query = "/connectivity.txt?run=" + "a"*32 + "&probe="
+        self.assertEqual(self.request("HEAD", query + "1"), (200, b""))
+        self.assertEqual(self.request("GET", query + "2"), (200, b"ok\n"))
+        self.assertEqual(self.request("GET", query + "0")[0], 400)
+        self.assertEqual(self.request("GET", "/probe-receipts.jsonl")[0], 404)
+        rows = [json.loads(line) for line in (self.logs / "probe-receipts.jsonl").read_text().splitlines()]
+        self.assertEqual([(r["seq"], r["method"]) for r in rows], [(1,"HEAD"),(2,"GET")])
+        self.assertTrue(all(r["runId"] == "a"*32 for r in rows))
+        self.assertEqual(list(self.logs.glob("*.json")), [])
+
     def test_logs_must_be_outside_repo(self):
         with self.assertRaisesRegex(ValueError, "outside the repository"):
             ReportStore(self.web / "logs", self.web)
@@ -113,3 +124,4 @@ class DiagnosticServerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

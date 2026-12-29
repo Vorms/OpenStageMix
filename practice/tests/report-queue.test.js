@@ -31,3 +31,13 @@ test('checkpoints coalesce, final replaces unsent checkpoint, queue bounded',()=
   for(let i=0;i<10;i++)queue.enqueue(report('z'+i));
   assert.equal(queue.items.length,4);
 });
+
+
+test('manual reopen supersedes only unsent reports of the same cumulative run',()=>{
+  const queue=new ReportQueue(setup());
+  queue.enqueue(report('other'));queue.enqueue(report('same'));
+  queue.reopen('same');
+  assert.deepEqual(queue.items.map(x=>x.runId),['other']);
+  queue.enqueue(report('same','checkpoint'));
+  assert.equal(queue.items.at(-1).reportKind,'checkpoint');
+});

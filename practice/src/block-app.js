@@ -1,4 +1,4 @@
-import {probePracticeServer} from './server-availability.js';
+import {ConnectivityTrace} from './server-availability.js';
 import {BlockEngine} from './block-engine.js';
 import {loadWavBlock} from './block-loader.js';
 import {createM4aLoader} from './m4a-block-loader.js';
@@ -20,7 +20,7 @@ const panelLog = new DiagnosticLog(text => {
   panel.textContent = text;
   panel.scrollTop = panel.scrollHeight;
 }, 400);
-let context, engine, transport, audioDiagnostics, runInfo;
+let context, engine, transport, audioDiagnostics, runInfo, connectivity;
 let storage;
 try { storage = window.localStorage; } catch { /* session-only fallback */ }
 const queue = new ReportQueue({storage});
@@ -49,7 +49,7 @@ function enqueueReport(kind, snapshot) {
     reportLog.log = tail.join('\n').slice(-6000);
     reportLog.droppedLines += archive.lines.length-tail.length;
   }
-  queue.enqueue({...runInfo, ...reportLog, reportKind:kind,
+  queue.enqueue({...runInfo, ...reportLog, connectivity:connectivity?.snapshot(), reportKind:kind,
     sentAt:new Date().toISOString(), finalContext:context ? contextDetails(context) : null, finalState});
   lastReportAt = Date.now();
 }
@@ -64,6 +64,8 @@ function refresh() {
   const s = engine?.check();
   const active = Boolean(s && ['playing','buffering'].includes(s.state));
   const busy = Boolean(s?.busy || transport?.pending);
+  $('reconnect').hidden=!s?.manualReconnectAvailable;
+  $('reconnect').disabled=busy || queue.pending;
   $('start').disabled = active || busy || queue.pending || namesPending || !formats.length;
   const starting = namesPending || s?.state==='buffering';
   $('startup-progress').hidden = !starting;
@@ -215,6 +217,8 @@ $('start').onclick = async () => {
       durationSeconds: totalBlocks * 5, parallel: testConfig.parallel, httpRetries:0, testMode: Boolean(forcedFormat),
       userAgent: navigator.userAgent, platform: navigator.platform,
       audioDiagnostics: $('audio-diagnostics').checked};
+    connectivity=new ConnectivityTrace(runInfo.runId,{log:s=>log.write(s)});
+    connectivity.event('initial');
     log.write(`${PRACTICE_VERSION_LABEL}; block playback requested; automatic format candidate=${format.toUpperCase()}.`);
     if (!context) {
       context = new AudioContext({sampleRate:48000});
@@ -236,7 +240,7 @@ $('start').onclick = async () => {
     // Engineering overrides are fixed for the run; normal playback remains automatic.
     const loadBlock = (index,signal)=>selector.load(index,signal);
     transport = new PauseTransport(context, message=>log.write(message));
-    engine = new BlockEngine(context,{totalBlocks,maxRecoveries:2,probeServer:signal=>probePracticeServer(signal),
+    engine = new BlockEngine(context,{totalBlocks,maxRecoveries:2,probeServer:signal=>connectivity.probe(signal),
       initialTarget:()=>testConfig.buffer ?? selector.target,
       loadBlock: async (index, signal) => {
         const buffers = await loadBlock(index, signal);
@@ -282,10 +286,21 @@ $('progress').onchange = async () => {
   } catch (e) { log.write('Seek rejected: '+String(e.message??e)); }
   finally { refresh(); }
 };
+$('reconnect').onclick = async () => {
+  if (!engine?.snapshot().manualReconnectAvailable || engine.snapshot().busy || queue.pending || transport?.pending) return;
+  queue.reopen(runInfo.runId);
+  finalQueued=false;
+  lastReportAt=Date.now();startupTrack=null;
+  if(runInfo.audioDiagnostics) audioDiagnostics=new BlockAudioDiagnostics(engine,s=>log.write(s));
+  try {const pending=engine.reconnect();refresh();await pending;}
+  catch(error){log.write('Reconnect rejected: '+String(error.message??error));}
+  finally {refresh();}
+};
 $('stop').onclick = () => {scrubbing=false; engine?.stop(); log.write('Stop requested.'); refresh();};
 setInterval(refresh,250);
 void refreshTrackNames();
-window.addEventListener('online',()=>{queue.nextRetry=0;refresh();});
+window.addEventListener('online',()=>{connectivity?.event('online');queue.nextRetry=0;refresh();});
+window.addEventListener('offline',()=>{connectivity?.event('offline');refresh();});
 window.addEventListener('pagehide',()=>{
   if (runInfo && !finalQueued) {
     log.write('Page closed; report queued for next visit.');

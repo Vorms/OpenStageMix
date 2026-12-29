@@ -16,6 +16,8 @@ from uuid import uuid4
 
 MAX_BYTES = 1024 * 1024
 MAX_REPORTS = 100
+MAX_PROBE_BYTES = 1024 * 1024
+PROBE = re.compile(r"/connectivity\.txt\?run=([a-f0-9]{32})&probe=([1-9][0-9]{0,8})")
 PRACTICE_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -66,6 +68,18 @@ class ReportStore:
         self.max_reports = max_reports
         self.lock = Lock()
 
+    def record_probe(self, run_id, seq, method):
+        """Bounded private receipt; means request reached this handler, not that the client got the response."""
+        row = {"receivedAt": datetime.now(timezone.utc).isoformat(),
+               "runId": run_id, "seq": seq, "method": method}
+        payload = (json.dumps(row, separators=(",", ":")) + "\n").encode("utf-8")
+        with self.lock:
+            path = self.directory / "probe-receipts.jsonl"
+            if path.exists() and path.stat().st_size + len(payload) > MAX_PROBE_BYTES:
+                path.replace(self.directory / "probe-receipts.previous.jsonl")
+            with path.open("ab") as stream:
+                stream.write(payload)
+
     def save(self, report, remote_address=None):
         """Return server-generated ID only after the file is committed."""
         with self.lock:
@@ -115,6 +129,35 @@ class DiagnosticHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def serve_probe(self):
+        if not self.path.startswith("/connectivity.txt?"):
+            return False
+        match = PROBE.fullmatch(self.path)
+        if not match:
+            self.send_error(400, "Invalid connectivity probe")
+            return True
+        try:
+            self.store.record_probe(match[1], int(match[2]), self.command)
+        except OSError:
+            # The probe still measures reachability if diagnostic storage fails.
+            self.log_error("Could not save connectivity receipt")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", "3")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command == "GET":
+            self.wfile.write(b"ok\n")
+        return True
+
+    def do_GET(self):
+        if not self.serve_probe():
+            super().do_GET()
+
+    def do_HEAD(self):
+        if not self.serve_probe():
+            super().do_HEAD()
 
     def do_POST(self):
         if self.path != "/api/diagnostics":
@@ -179,3 +222,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

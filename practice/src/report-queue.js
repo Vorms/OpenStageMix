@@ -54,6 +54,12 @@ export class ReportQueue {
     this.persist();
     return item;
   }
+  /** Reopen the same run; its cumulative trace supersedes an unsent final. */
+  reopen(runId) {
+    if (this.pending) throw new Error('Report delivery in progress.');
+    this.items=this.items.filter(item=>item.runId!==runId);
+    this.persist();
+  }
   async flushOne(send = this.send) {
     if (this.pending || !this.items.length || this.now()<this.nextRetry) return null;
     this.pending = true;
@@ -70,3 +76,4 @@ export class ReportQueue {
     } finally { this.pending = false; }
   }
 }
+

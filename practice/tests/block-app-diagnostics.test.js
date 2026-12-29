@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('block UI automatically reports start and stop, retains failed final report', async()=>{
-  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label','startup-progress'];
+  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label','startup-progress','reconnect'];
   const element=()=>({dataset:{},children:[],textContent:'',
     append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]},setAttribute(){},removeAttribute(key){delete this[key]}});
   const ui=Object.fromEntries(ids.map(id=>[id,element()]));

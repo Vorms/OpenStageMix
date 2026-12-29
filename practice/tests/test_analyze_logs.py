@@ -9,7 +9,7 @@ import unittest
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
-from analyze_logs import Report, ReportReader, RunAnalyzer, distribution, render_compact
+from analyze_logs import Report, ReportReader, RunAnalyzer, distribution, render_compact, connectivity_summary, read_probe_receipts
 
 
 def sample(log, **updates):
@@ -38,6 +38,25 @@ def loaded(block, count=16, fetch=2400, decode=560, engine=3.0):
 
 
 class AnalyzerTests(unittest.TestCase):
+    def test_connectivity_receipts_and_privacy(self):
+        run = "b"*32
+        data = sample("test", version="0.0.14", connectivity={"probes": [
+            {"seq": 1, "method": "HEAD", "outcome": "timeout", "durationMs": 3000},
+            {"seq": 2, "method": "GET", "outcome": "ok", "status": 200, "durationMs": 18},
+            {"seq": 3, "method": "HEAD", "outcome": "network-error", "durationMs": 4}
+        ], "events": [{"kind": "online", "online": True, "utc": "2026-01-01T00:00:00Z"}]})
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertIsNone(read_probe_receipts(root))
+            (root / "probe-receipts.jsonl").write_text("\n".join(json.dumps(
+                {"runId": run, "seq": seq, "method": method}) for seq, method in [(1,"HEAD"),(2,"GET")]))
+            c = connectivity_summary(data, read_probe_receipts(root))
+            self.assertEqual((c["server_received"],c["server_received_client_failed"],c["server_not_observed"]), (2,1,1))
+            self.assertEqual(c["browser_events"], {"online":1})
+            self.assertEqual(c["outcomes"], {"HEAD:timeout":1,"GET:ok":1,"HEAD:network-error":1})
+            self.assertNotIn(run,json.dumps(c))
+            self.assertIsNone(connectivity_summary(data)["server_received"])
+
     def test_percentiles_and_missing_values(self):
         self.assertEqual(distribution([None]), {"n": 0})
         got = distribution([4, 1, 3, 2, None])

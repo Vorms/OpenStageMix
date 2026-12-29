@@ -856,3 +856,32 @@ a short interruption, then a longer interruption that drains the buffer,
 and restore Wi-Fi within the window. Repeat after audible stable playback.
 Check Stop during wait and expiry for persistent outage. No actual Chromium
 fault injection or physical sound acceptance has been performed here.
+
+### v0.0.14 — Physical Wi-Fi diagnosis and manual reconnect
+
+The Nemone low-performance Android tablet on variable Wi-Fi recovered the
+first v0.0.13 outage after 20.08 s of probes plus 4.43 s of reconstruction,
+resuming at 55 s. A second incident drained at 75 s; all 15 probes failed
+within 30 s. Actual Wi-Fi reconnection time remains unknown.
+
+The incident deadline is now 60 s (including any rebuild); one uncached
+probe at a time, at least 2 s between starts, with a 3 s individual timeout.
+HEAD and GET alternate on the tiny same-origin connectivity.txt resource.
+GET checks the expected three-byte response. The diagnostic server records
+private request receipts correlated by random run identifier and probe
+number. Restart diagnostic_server.py after updating. A basic static server
+can serve the file but will not record receipts. The browser records initial
+online state, online/offline events, each probe's status, outcome, duration
+and time. Browser online does not establish server reachability.
+After a terminal network timeout or exhausted recovery budget the user can
+select **Reconnect and resume**: same track controls, position and codec;
+a fresh incident, retaining cumulative counters and rolling attempt cap.
+No new automatic loop, no change to memory/format/concurrency policy.
+A permanent HTTP 404 remains terminal.
+
+Run `python tools/analyze_logs.py --latest 3` for safe correlation counts
+and last six probe/event records. Receipt journals rotate at 1 MiB, retaining
+the previous file, outside the repository. An absent receipt is not proof
+that the request never arrived (static server, storage failure or rotation).
+A receipt proves handler arrival, not successful response delivery. Never
+share the raw receipt journals or commit them.

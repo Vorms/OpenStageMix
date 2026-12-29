@@ -97,13 +97,13 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
                     route.continue_()
 
             def probe_outage(route):
-                if route.request.method == "HEAD" and time.monotonic() < offline_until:
+                if time.monotonic() < offline_until:
                     route.abort("connectionreset")
                 else:
                     route.continue_()
 
             page.route("**/fixtures/**", audio_outage)
-            page.route("**/blocks.html*", probe_outage)
+            page.route("**/connectivity.txt*", probe_outage)
             page.locator("#start").click()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
             expect(page.locator("#log")).to_contain_text("Network waiting:", timeout=30000)
@@ -122,7 +122,7 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             page.locator("#stop").click()
             expect(page.locator("#start")).to_be_enabled()
             page.unroute("**/fixtures/**", audio_outage)
-            page.unroute("**/blocks.html*", probe_outage)
+            page.unroute("**/connectivity.txt*", probe_outage)
             print("Two 18-second network outage simulations passed; no physical speaker measurement.")
             # Verify missing block is reported rather than silently skipping audio.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"

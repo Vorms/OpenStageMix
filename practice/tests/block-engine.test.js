@@ -478,3 +478,31 @@ test('watchdog aborts late in-flight load before rebuilding, preserves exact pos
   assert.equal(n,2);
   engine.stop();
 });
+
+test('manual reconnect after timeout resumes exact drained position with unchanged gains',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();let offline=true,entered;
+  const waiting=new Promise(r=>{entered=r});
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:8,maxRecoveries:2,
+    networkTimeoutMs:40,probeIntervalMs:2,probeServer:async()=>{entered();return !offline;},
+    loadBlock:async i=>{if(i>=2&&offline)throw new TransientHttpError('offline');return fakeBlock(1);}});
+  await engine.start();
+  engine.gains[0].gain.value=.37;
+  const origin=sources[0].when;
+  context.currentTime=origin+5.2;endBlock(sources,0,1);await waiting;
+  context.currentTime=origin+10.2;endBlock(sources,1,1);engine.check();
+  await settle(engine);
+  assert.equal(engine.state,'error');
+  assert.equal(engine.snapshot().manualReconnectAvailable,true);
+  assert.equal(engine.snapshot().elapsed,10);
+  offline=false;
+  engine.reconnect();
+  await settle(engine);
+  assert.equal(engine.state,'playing');
+  assert.equal(engine.snapshot().elapsed,10);
+  assert.equal(engine.snapshot().manualReconnects,1);
+  assert.equal(engine.snapshot().manualReconnectAvailable,false);
+  assert.equal(engine.gains[0].gain.value,.37);
+  engine.stop();
+  assert.throws(()=>engine.reconnect());
+});

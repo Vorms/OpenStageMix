@@ -15,6 +15,7 @@ main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px
 <p>Start at low listening volume.</p>
 <label id="duration-label">Duration <select id="duration"><option id="duration-full" value="full" disabled>Full song (manifest required)</option><option id="duration-6" value="6" selected>30 seconds</option><option id="duration-60" value="60">5 minutes</option><option id="duration-120" value="120">10 minutes (if generated)</option></select></label>
 <button id="start" type="button">Play</button> <button id="pause" type="button" disabled>Pause</button> <button id="stop" type="button" disabled>Stop</button>
+<button id="reconnect" type="button" hidden>Reconnect and resume</button>
 <p id="status" role="status">Ready.</p>
 <progress id="startup-progress" hidden aria-label="Music preparation progress"></progress>
 <input id="progress" type="range" min="0" max="30" step="0.1" value="0" disabled aria-label="Playback position (seconds)">

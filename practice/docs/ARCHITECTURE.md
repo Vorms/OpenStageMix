@@ -268,3 +268,24 @@ checks or a seamless continuation. One incident deadline is shared
 across failed rebuilds; terminal error on expiry or budget exhaustion.
 No adaptive capacity/parallelism changes. Native Fetch and foreground
 clock/watchdog assumptions remain; process memory is not measured.
+
+### Connectivity instrumentation and explicit reconnect (v0.0.14)
+
+Supersedes the v0.0.13 timing/probe policy: NetworkWindow now uses 60 s,
+2 s cadence and 3 s native probe timeout. ConnectivityTrace owns bounded
+structured observations (256 probes, 128 browser events) separate from log
+truncation. HEAD/GET alternate; no concurrent probes or audio downloads
+during failed checks. The fixed three-byte GET body distinguishes an HTTP
+success from an unexpected payload. Query parameters contain only run
+pseudonym and sequence. DiagnosticHandler records private journal receipts
+before responding (best effort, bounded at two 1 MiB files). Analyzer joins
+on run/sequence/method without exposing identifiers. Local wall-clock times
+are recorded, not assumed synchronized.
+
+A terminal timed-out/refused network run is explicitly reconnectable.
+BlockEngine retains the exact clamped position, gains, selected loader,
+capacity, rolling budget and cumulative diagnostics. User reconnect resets
+only per-incident attempts, allocates a fresh segment and waits for the
+server before any reconstruction. Stop invalidates reconnect. A resumed
+run supersedes its unsent final report; a later report supersedes an earlier
+final for analysis. No change to audio source timeline or adaptive policy.

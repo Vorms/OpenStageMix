@@ -33,6 +33,8 @@ export class BlockEngine {
     this.networkTimeoutMs=networkTimeoutMs;
     this.probeIntervalMs=probeIntervalMs;
     this.networkIncident=null;
+    this.manualReconnectAvailable=false;
+    this.manualReconnects=0;
     this.networkStats={networkIncidents:0,networkProbes:0,networkSeamless:0,networkDrains:0,networkWaitMs:0};
     this.maxRecoveries = maxRecoveries;
     this.recoveryBudget = new RecoveryBudget({maxAttempts:maxRecoveries,now:recoveryNow});
@@ -87,7 +89,7 @@ export class BlockEngine {
     const budget = this.recoveryBudget.remaining();
     const network=this.networkIncident;
     return {state: this.state, busy: Boolean(this.pending), ...this.stats,
-      ...this.networkStats,networkWaiting:Boolean(network), networkWaitMs:this.networkStats.networkWaitMs+(network?.elapsed()??0),
+      ...this.networkStats,networkWaiting:Boolean(network), manualReconnectAvailable:this.manualReconnectAvailable, manualReconnects:this.manualReconnects, networkWaitMs:this.networkStats.networkWaitMs+(network?.elapsed()??0),
       remainingAudio: r?.startTime == null ? 0 : Math.max(0,r.startTime+r.nextScheduled*BLOCK_SECONDS-Math.max(this.context.currentTime,r.startTime+r.position)),
       residentBlocks: r?.blocks.size ?? 0, capacity: this.capacity,
       preparedBlocks: r ? [...r.blocks.values()].filter(b=>b.buffers!==null).length : 0,
@@ -112,6 +114,8 @@ export class BlockEngine {
     this.completedIndices.clear();
     this.recoveryBudget.reset();
     this.networkIncident=null;
+    this.manualReconnectAvailable=false;
+    this.manualReconnects=0;
     this.networkStats={networkIncidents:0,networkProbes:0,networkSeamless:0,networkDrains:0,networkWaitMs:0};
     this.run = r;
     this.stats = {completed: 0, scheduled: 0, peakPcmBytes: 0, underruns: 0};
@@ -435,7 +439,7 @@ export class BlockEngine {
       if (!this.current(r)) return;
       const position=boundary===null?r.position:r.nextScheduled*BLOCK_SECONDS;
       const budget=this.recoveryBudget.take();
-      if (!budget.allowed) throw new Error(`Recovery refused: ${budget.reason}.`);
+      if (!budget.allowed) {this.manualReconnectAvailable=true;throw new Error(`Recovery refused: ${budget.reason}.`);}
       this.recoveryAttempts++;
       this.write(`Recovery requested: ${position.toFixed(3)} s (attempt ${budget.attempt}/${this.maxRecoveries}; cumulative=${this.recoveryAttempts}).`);
       // Do not await: rebuild waits for the current task to settle.
@@ -452,6 +456,7 @@ export class BlockEngine {
     this.write(this.error);
     const transient = underrun || error instanceof TransientHttpError;
     if (this.networkIncident?.signal.aborted) {
+      this.manualReconnectAvailable=true;
       this.error='Network recovery timed out after '+this.networkTimeoutMs/1000+' s.';
       this.write(this.error);
       this.stopRun(r,'error');
@@ -504,7 +509,25 @@ export class BlockEngine {
     r.blocks.clear();
     this.state = state;
   }
+  /** Explicit user action after a terminal network wait; reuse the chosen
+   * codec, gains, pause and position. New incident window, same rolling cap.
+   */
+  reconnect() {
+    if (!this.manualReconnectAvailable || this.state!=='error' || this.pending || this.run)
+      throw new Error('No interrupted network run to reconnect.');
+    this.manualReconnectAvailable=false;
+    this.manualReconnects++;
+    this.recoveryBudget.resetIncident();
+    this.error='';
+    const r=this.newRun(this.position);
+    r.initialCapacityKnown=true;r.rebuildKind='network';
+    this.run=r;this.state='buffering';
+    this.write(`Manual reconnect requested at ${this.position.toFixed(3)} s.`);
+    this.networkFailure(r,new TransientHttpError('Manual reconnect'));
+    return this.pending;
+  }
   stop() {
+    this.manualReconnectAvailable=false;
     if (this.run) this.stopRun(this.run, 'stopped');
   }
   dispose() {

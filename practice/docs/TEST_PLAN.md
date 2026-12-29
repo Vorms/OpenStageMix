@@ -381,3 +381,23 @@ into Git or an agent context. Continue physical playback validation separately.
   preserve audio until reserve exhausted, observe position and sound
   continuity, Stop and expiry. Record compact analyzer results separately
   from synthetic simulation.
+
+### v0.0.14 connectivity acceptance
+
+- Unit: alternating HEAD/GET, fixed body, HTTP/network/timeout/cancel
+  classification, browser event snapshot; manual reconnect after expiry
+  preserves exact drained position and gain, Stop prevents restart.
+- HTTP integration: private matching receipt, HEAD no body, GET fixed
+  three bytes, malformed query rejection, receipt not served publicly;
+  compact analyzer joins receipts and distinguishes observed failed response
+  from missing evidence. Reopened run supersedes unsent final only.
+- PC: restart the diagnostic server and verify version 0.0.14. Run the
+  existing WAV and AAC Chromium scenarios, now intercepting both probe
+  methods. Manually or via browser simulation hold server loss past 60 s,
+  verify explicit reconnect after service returns and exact position/mix.
+  Verify permanent 404 remains terminal. 
+- Nemone: repeat AAC 2/1 then 3/8, two independent Wi-Fi outages after
+  5 s audible stable playback; note actual switch off/on times, not just
+  browser icon. Observe drained position, 60 s wait, manual reconnect if
+  needed. Fetch compact analyzer report with the server's log directory.
+  Keep Wi-Fi quality, browser and hardware constraints in evidence.

@@ -6,6 +6,7 @@ All timing fields use milliseconds unless explicitly named otherwise.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
@@ -74,6 +75,89 @@ def timestamp(value, fallback):
     return fallback
 
 
+def read_probe_receipts(directory):
+    """Read the bounded local receipt journals; never output their identifiers."""
+    keys = set()
+    available = False
+    for filename in ("probe-receipts.previous.jsonl", "probe-receipts.jsonl"):
+        path = directory / filename
+        if path.is_symlink():
+            continue
+        try:
+            with path.open("rb") as stream:
+                raw = stream.read(1024 * 1024 + 1)
+            if len(raw) > 1024 * 1024:
+                continue
+            available = True
+            for line in raw.splitlines():
+                try:
+                    row = json.loads(line)
+                    if not isinstance(row, dict):
+                        continue
+                    run, seq, method = row.get("runId"), row.get("seq"), row.get("method")
+                    if isinstance(run, str) and ID.fullmatch(run) and integer(seq, 1, 999999999) and method in ("HEAD", "GET"):
+                        keys.add((run, seq, method))
+                except (ValueError, RecursionError):
+                    continue
+        except OSError:
+            continue
+    return keys if available else None
+
+
+def connectivity_summary(data, receipts=None):
+    trace = data.get("connectivity")
+    if not isinstance(trace, dict):
+        return None
+    probes = trace.get("probes")
+    events = trace.get("events")
+    run = data.get("runId")
+    methods, outcomes, statuses, browser_events = Counter(), Counter(), Counter(), Counter()
+    timings = {"HEAD": [], "GET": []}
+    received = received_failed = not_observed = 0
+    details = []
+    event_details = []
+    for row in probes[-256:] if isinstance(probes, list) else []:
+        if not isinstance(row, dict):
+            continue
+        seq, method, outcome = row.get("seq"), row.get("method"), row.get("outcome")
+        if not integer(seq, 1, 999999999) or method not in ("HEAD", "GET") or outcome not in (
+                "ok", "http-error", "invalid-body", "network-error", "timeout", "cancelled"):
+            continue
+        ms = finite(row.get("durationMs"))
+        status = integer(row.get("status"), 100, 599)
+        methods[method] += 1
+        outcomes[method + ":" + outcome] += 1
+        if ms is not None and 0 <= ms <= 10**7:
+            timings[method].append(ms)
+        else:
+            ms = None
+        if status:
+            statuses[status] += 1
+        seen = None
+        if receipts is not None and isinstance(run, str) and ID.fullmatch(run):
+            seen = (run, seq, method) in receipts
+            received += int(seen)
+            received_failed += int(seen and outcome != "ok")
+            not_observed += int(not seen)
+        utc = timestamp(row.get("utc"), None)
+        details.append({"seq": seq, "method": method, "outcome": outcome, "status": status,
+                        "ms": ms, "utc": utc.isoformat() if utc else None, "server_receipt": seen})
+    for row in events[-128:] if isinstance(events, list) else []:
+        if isinstance(row, dict) and row.get("kind") in ("initial", "online", "offline"):
+            browser_events[row["kind"]] += 1
+            utc = timestamp(row.get("utc"), None)
+            event_details.append({"kind": row["kind"], "utc": utc.isoformat() if utc else None,
+                                  "online": row.get("online") if type(row.get("online")) is bool else None})
+    return {"methods": dict(methods), "outcomes": dict(outcomes), "http_statuses": dict(statuses),
+            "ms_by_method": {method: distribution(values) for method, values in timings.items()},
+            "browser_events": dict(browser_events), "dropped_probes": integer(trace.get("droppedProbes"), 0, 10**9),
+            "dropped_events": integer(trace.get("droppedEvents"), 0, 10**9),
+            "server_received": received if receipts is not None else None,
+            "server_received_client_failed": received_failed if receipts is not None else None,
+            "server_not_observed": not_observed if receipts is not None else None,
+            "last_probes": details[-6:], "last_browser_events": event_details[-6:]}
+
+
 @dataclass(frozen=True)
 class Report:
     """Raw input stays private; only allowlisted numeric/enum fields leave analysis."""
@@ -126,7 +210,10 @@ class ReportReader:
                 invalid += 1
                 continue
             previous = grouped.get(report.key)
-            priority = lambda r: (r.kind in ("final", "legacy"), r.received)
+            def priority(r):
+                if tuple(map(int, r.data["version"].split("."))) >= (0, 0, 14):
+                    return (True, timestamp(r.data.get("sentAt"), r.received), r.received)
+                return (r.kind in ("final", "legacy"), r.received, r.received)
             if previous is None or priority(report) > priority(previous):
                 grouped[report.key] = report
         ranked = sorted(grouped.values(), key=lambda r: r.received, reverse=True)
@@ -245,7 +332,7 @@ class RunAnalyzer:
             self.http.update(map(int, HTTP.findall(line)))
         return self
 
-    def summary(self, detail_limit=3):
+    def summary(self, detail_limit=3, receipts=None):
         data = self.report.data
         state = data.get("finalState")
         state = state if isinstance(state, dict) else {}
@@ -332,6 +419,7 @@ class RunAnalyzer:
                 "seek_count": seeks, "recovery_attempts": recovery_attempts, "recoveries": recoveries,
                 "http_retries": retries, "recovery_rearms": rearms, "recovery_incident_attempts": incident_attempts,
                 "recovery_attempts_remaining": attempts_remaining, "recovery_window_remaining": window_remaining,
+                "connectivity": connectivity_summary(data, receipts), "manual_reconnects": integer(state.get("manualReconnects"), 0, 10**9),
                 "network_incidents":network_incidents, "network_probes":network_probes,
                 "network_seamless":network_seamless, "network_drains":network_drains, "network_wait_ms":network_wait_ms,
                 "uninterrupted_end": outcome == "ended" and seeks == 0 and recovery_attempts == 0 and network_drains in (None,0) and completed == expected and underruns == 0,
@@ -369,6 +457,14 @@ def render_compact(result):
             lines.append(f"  Recovery budget: rearms={row['recovery_rearms']}, incident attempts={value(row['recovery_incident_attempts'])}, available={value(row['recovery_attempts_remaining'])}, rolling-window available={value(row['recovery_window_remaining'])}.")
         if row["network_incidents"]:
             lines.append(f"  Network: incidents={row['network_incidents']}, probes={value(row['network_probes'])}, seamless={value(row['network_seamless'])}, buffer drains={value(row['network_drains'])}, incident wall ms={value(row['network_wait_ms'])}.")
+        if row["connectivity"] is not None:
+            c = row["connectivity"]
+            lines.append(f"  Connectivity: manual reconnects={value(row['manual_reconnects'])}; browser events={c['browser_events']}; outcomes={c['outcomes']}; "
+                         f"receipts observed={value(c['server_received'])}, observed/client failed={value(c['server_received_client_failed'])}, not observed={value(c['server_not_observed'])}; dropped={value(c['dropped_probes'])}/{value(c['dropped_events'])}.")
+            for event in c["last_browser_events"]:
+                lines.append("  browser: " + json.dumps(event, separators=(",", ":"), allow_nan=False))
+            for probe in c["last_probes"]:
+                lines.append("  probe: " + json.dumps(probe, separators=(",", ":"), allow_nan=False))
         if row["startup"]:
             lines.append("  startup: " + ", ".join(f"{x['format']} {x['ms']:.0f} ms" for x in row["startup"]))
         for title, stats in [(k, row["block_ms"][k]) for k in
@@ -397,7 +493,8 @@ def main(argv=None):
         print("Diagnostic directory not found. Pass --log-dir from the server command.", file=sys.stderr)
         return 2
     reports, counts = ReportReader().latest(args.log_dir, args.latest)
-    result = {**counts, "sessions": [RunAnalyzer(report).parse().summary(args.details) for report in reports]}
+    receipts = read_probe_receipts(args.log_dir)
+    result = {**counts, "sessions": [RunAnalyzer(report).parse().summary(args.details, receipts) for report in reports]}
     print(json.dumps(result, separators=(",", ":"), allow_nan=False) if args.json else render_compact(result))
     return 0 if reports else 1
 
