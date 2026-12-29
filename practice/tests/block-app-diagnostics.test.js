@@ -9,7 +9,7 @@ test('block UI automatically reports start and stop, retains failed final report
   ui.duration.value='6'; ui.format.value='wav'; ui['audio-diagnostics'].checked=true;
   globalThis.document={getElementById:id=>ui[id],createElement:element};
   const originalFetch=globalThis.fetch, originalTimer=globalThis.setInterval;
-  const posts=[]; let fail=false, tick; const events={};
+  const posts=[]; let fail=false, tick, resumes=0, starts=0; const events={};
   let releaseFirst, observeFirst, releaseSecond, observeSecond;
   const firstEntered=new Promise(r=>{observeFirst=r;});
   const secondEntered=new Promise(r=>{observeSecond=r;});
@@ -39,11 +39,11 @@ test('block UI automatically reports start and stop, retains failed final report
   globalThis.AudioContext=class {
     constructor(){this.sampleRate=48000;this.state='suspended';this.currentTime=0;this.destination={channelCount:2};}
     addEventListener(){}
-    resume(){this.state='running';return Promise.resolve()}
+    resume(){resumes++;this.state='running';return Promise.resolve()}
     suspend(){this.state='suspended';return Promise.resolve()}
     createGain(){return {gain:{value:0,setValueAtTime(v){this.value=v}},connect(){},disconnect(){}}}
     createAnalyser(){return {fftSize:0,getFloatTimeDomainData(a){a.fill(.1)},disconnect(){}}}
-    createBufferSource(){return {start(){},stop(){},connect(){},disconnect(){}}}
+    createBufferSource(){return {start(){starts++;},stop(){},connect(){},disconnect(){}}}
     decodeAudioData(){return Promise.resolve({sampleRate:48000,numberOfChannels:1,length:240000,
       getChannelData:()=>new Float32Array(240000).fill(.25)})}
   };
@@ -53,8 +53,10 @@ test('block UI automatically reports start and stop, retains failed final report
     assert.match(ui['metadata-status'].textContent,/Source track names loaded/);
     assert.equal(ui.duration.value,'full');
     assert.equal(ui['duration-6'].disabled,true);
-    const starting=ui.start.onclick();
     await firstEntered;
+    assert.equal(resumes,0);
+    assert.equal(starts,0);
+    assert.equal(ui.start.disabled,true);
     assert.equal(ui['startup-progress'].hidden,false);
     assert.match(ui.status.textContent,/Checking connection/);
     assert.equal(ui.progress.hidden,true);
@@ -65,12 +67,20 @@ test('block UI automatically reports start and stop, retains failed final report
     assert.equal(ui['startup-progress'].max,32);
     assert.equal(ui['startup-progress'].value,16);
     releaseSecond();
-    await starting;
+    for(let i=0;i<100 && ui.start.dataset.state!=='ready';i++) await new Promise(r=>setTimeout(r,1));
+    assert.equal(ui.start.dataset.state,'ready');
+    assert.equal(ui.start.disabled,false);
+    assert.equal(resumes,0);
+    assert.equal(starts,0);
+    assert.equal(posts.length,0);
     assert.equal(ui['startup-progress'].hidden,true);
     assert.equal(ui.progress.hidden,false);
     assert.equal(ui.progress.max,15);
     assert.equal(ui.log.textContent,'');
     ui.diagnostics.open=true; ui.diagnostics.ontoggle();
+    await ui.start.onclick();
+    assert.equal(resumes,1);
+    assert.equal(starts,32);
     await ui.pause.onclick();
     assert.equal(ui.start.dataset.state,'paused');
     assert.equal(ui.pause.textContent,'Resume');

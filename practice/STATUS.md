@@ -753,3 +753,24 @@ format or buffer policy change. Node 24.24.0: 96/96 JS; Python 3.12.16:
 41/41 tests. Chromium executable unavailable here; browser runner updated
 but not executed. Windows/Chromium and physical tablet validation pending.
 No private music or logs committed; draft PR remains unmerged.
+
+## 2026-12-29 — v0.0.15 preloading and recovery deadline
+
+v0.0.14 Test A on low-performance Nemone over variable Mexico Wi-Fi:
+4/4 automatic physical recoveries; offline 12.44–46.65 s; after browser
+online <=650 ms to find server. Test B AAC 3/8: first recovery worked;
+second browser offline 57.52 s, probe reachable 58.161 s after engine
+incident, block 9 loaded in 1.413 s, global 60 s deadline aborted block
+10 during decode. User reported manual reconnect succeeded, exact
+position not yet independently confirmed by available report.
+
+Approved v0.0.15: 60 s discovery + one 15 s reconstruction window,
+absolute 75 s; preload selected format and bounded target before Play,
+green ready indicator, no autoplay and no changes to format or dynamic
+capacity policy. Preserve paused audio and report timeout classes.
+User also approved per-track left/right routing; scheduled separately
+after validating this transport/recovery change (centre unchanged).
+Local Node 24.24.0: 101/101 JS; Python 3.12.16: 42/42 tests;
+syntax/compile checks pass. Playwright Chromium executable unavailable
+here; updated browser runner and physical PC/Nemone tests pending.
+No private music/logs committed; draft PR remains unmerged.

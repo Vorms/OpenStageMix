@@ -29,7 +29,7 @@ const testConfig = parseTestConfig(window.location?.search??'');
 const forcedFormat = testConfig.format;
 let startupTrack = null, scrubbing = false;
 const checkpointMillis = 120000;
-let lastReportAt = 0, finalQueued = false, formats = [];
+let lastReportAt = 0, finalQueued = false, formats = [], autoPrepareRequested = false;
 $('duration-label').hidden = !forcedFormat;
 let playbackManifest = null, trackNames = null, namesPending = false, namesRequest;
 const log = {write(message) {
@@ -62,20 +62,27 @@ async function deliverReports(active = false) {
 }
 function refresh() {
   const s = engine?.check();
-  const active = Boolean(s && ['playing','buffering'].includes(s.state));
+  const active = Boolean(s && ['playing','buffering','ready'].includes(s.state));
   const busy = Boolean(s?.busy || transport?.pending);
+  // A metadata completion may coincide with a pending report upload. Wait
+  // for settlement before starting music downloads, never overlap preparations.
+  if (autoPrepareRequested && !busy && !queue.pending && !namesPending && formats.length && !active) {
+    autoPrepareRequested=false;
+    void prepareMusic();
+    return;
+  }
   $('reconnect').hidden=!s?.manualReconnectAvailable;
   $('reconnect').disabled=busy || queue.pending;
-  $('start').disabled = active || busy || queue.pending || namesPending || !formats.length;
+  $('start').disabled = (active && s.state!=='ready') || busy || queue.pending || namesPending || !formats.length;
   const starting = namesPending || s?.state==='buffering';
   $('startup-progress').hidden = !starting;
   const seeking = Boolean(s?.rebuilding && s.state==='buffering');
   const recovering = s?.rebuilding==='recovery' || s?.rebuilding==='network';
   $('progress').hidden = starting && !seeking;
-  $('progress').disabled = !active || (starting && !seeking) || Boolean(transport?.pending);
+  $('progress').disabled = !active || s?.state==='ready' || (starting && !seeking) || Boolean(transport?.pending);
   if (starting) {
     const bar = $('startup-progress');
-    if (s?.networkWaiting && s.rebuilding==='network') {
+    if (s?.networkWaiting && s.networkPhase==='discovery') {
       bar.removeAttribute('value');
       $('status').textContent='Reconnecting · waiting for server…';
     } else if (s?.state==='buffering' && s.initialCapacityKnown) {
@@ -91,7 +98,9 @@ function refresh() {
     }
   }
   if (!s) {
-    if (!namesPending) { if (formats.length) $('status').textContent = 'Ready.'; void deliverReports(); }
+    $('start').dataset.state='connecting';
+    $('start').textContent=namesPending?'Connecting…':formats.length?'Preparing…':'Unavailable';
+    if (!namesPending) { if (formats.length) $('status').textContent = 'Preparing music…'; void deliverReports(); }
     return;
   }
   if (!active && !busy && runInfo && !finalQueued) {
@@ -108,23 +117,23 @@ function refresh() {
       s.residentBlocks===s.capacity && s.elapsed%5 < 1)
     void deliverReports(true);
   const state = s.state === 'playing' && transport?.paused ? 'paused' : s.state;
-  $('start').dataset.state = state;
+  $('start').dataset.state = s.networkWaiting ? 'reconnecting' : state;
   $('pause').disabled = (s.state !== 'playing' && !recovering) || Boolean(transport?.pending);
   $('pause').textContent = transport?.paused && active ? 'Resume' : 'Pause';
-  $('start').textContent = state === 'paused' ? 'Paused' : state === 'playing' ? 'Playing' : state === 'buffering' ? (recovering ? 'Reconnecting' : 'Buffering') : 'Play';
-  $('audio-diagnostics').disabled = active || busy;
+  $('start').textContent = s.networkWaiting ? 'Reconnecting…' : state === 'paused' ? 'Paused' : state === 'playing' ? 'Playing' : state === 'ready' ? 'Play' : state === 'buffering' ? (recovering ? 'Reconnecting' : 'Preparing…') : 'Prepare again';
+  $('audio-diagnostics').disabled = (active && state!=='ready') || busy;
   $('stop').disabled = !active;
-  $('duration').disabled = active || busy;
+  $('duration').disabled = (active && state!=='ready') || busy;
   $('progress').max = s.duration;
   if (!scrubbing) $('progress').value = s.elapsed;
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
-  if (!starting) $('status').textContent = `${s.networkWaiting ? 'Reconnecting · '+s.remainingAudio.toFixed(1)+' s buffered · ' : ''}${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
+  if (!starting) $('status').textContent = state==='ready' ? `Ready · ${s.capacity*5} s buffered` : `${s.networkWaiting ? 'Reconnecting · '+s.remainingAudio.toFixed(1)+' s buffered · ' : ''}${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
   $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · attempts available ${s.recoveryAttemptsRemaining} · rearms ${s.recoveryRearms} · network incidents ${s.networkIncidents} · probes ${s.networkProbes} · seamless ${s.networkSeamless} · drains ${s.networkDrains} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
 }
 /** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
 async function refreshTrackNames() {
-  if (engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
+  if (engine?.snapshot().busy || ['playing','buffering','ready'].includes(engine?.state)) return;
   namesRequest?.abort();
   $('tracks').replaceChildren();
   const request = new AbortController();
@@ -155,6 +164,7 @@ async function refreshTrackNames() {
     clearTimeout(timer);
     if (namesRequest === request) {
       namesPending = false;
+      autoPrepareRequested=Boolean(formats.length);
       refresh();
     }
   }
@@ -197,9 +207,9 @@ function controlChanged(i, property, value) {
   log.write(`Control: track ${i+1} ${property}=${value}; clock=${context.currentTime.toFixed(3)} s.`);
   audioDiagnostics?.gains(`track ${i+1} ${property}`);
 }
-$('start').onclick = async () => {
+async function prepareMusic() {
   try {
-    if (namesPending || queue.pending || !formats.length || transport?.pending || engine?.snapshot().busy || ['playing','buffering'].includes(engine?.state)) return;
+    if (namesPending || queue.pending || !formats.length || transport?.pending || engine?.snapshot().busy || ['playing','buffering','ready'].includes(engine?.state)) return;
     const format = formats[0];
     const totalBlocks = $('duration').value === 'full' ? playbackManifest?.blockCount : Number($('duration').value);
     if (!Number.isInteger(totalBlocks) || totalBlocks < 2 || totalBlocks > 120 ||
@@ -250,10 +260,9 @@ $('start').onclick = async () => {
       log:s=>log.write(s)});
     if (runInfo.audioDiagnostics) audioDiagnostics = new BlockAudioDiagnostics(engine, s=>log.write(s));
     buildControls();
-    const pending = engine.start();
+    const pending = engine.prepare();
     refresh();
     await pending;
-    if (engine?.state==='playing' && !finalQueued) enqueueReport('start',engine.snapshot());
     refresh();
   } catch (e) {
     engine?.stop();
@@ -262,7 +271,35 @@ $('start').onclick = async () => {
     if (!finalQueued && runInfo) {finalQueued=true; enqueueReport('final',engine?.snapshot());}
     refresh();
   }
+}
+$('start').onclick = async () => {
+  if (namesPending || queue.pending || engine?.snapshot().busy || transport?.pending) return;
+  if (engine?.state==='ready') {
+    try {
+      const pending=engine.playPrepared();
+      refresh();
+      await pending;
+      if (engine?.state==='playing' && !finalQueued) enqueueReport('start',engine.snapshot());
+    } catch(error) {log.write('Play rejected: '+String(error.message??error));}
+    finally {refresh();}
+  } else if (!['playing','buffering'].includes(engine?.state)) {
+    await prepareMusic();
+  }
 };
+// Engineering options may change only while idle or fully prepared. Reload
+// using the new options; discard previous unscheduled buffers before allocation.
+function reprepare() {
+  if (engine?.state==='ready' && !engine.snapshot().busy) {
+    audioDiagnostics?.dispose();
+    engine.stop();
+    // The unplayed preparation is not an endurance run. Avoid a spurious final.
+    finalQueued=true;
+  }
+  autoPrepareRequested=true;
+  refresh();
+}
+$('duration').onchange=reprepare;
+$('audio-diagnostics').onchange=reprepare;
 $('pause').onclick = async () => {
   if ((engine?.state !== 'playing' && !['recovery','network'].includes(engine?.snapshot().rebuilding)) || transport?.pending) return;
   const pending = transport.toggle();
@@ -296,7 +333,7 @@ $('reconnect').onclick = async () => {
   catch(error){log.write('Reconnect rejected: '+String(error.message??error));}
   finally {refresh();}
 };
-$('stop').onclick = () => {scrubbing=false; engine?.stop(); log.write('Stop requested.'); refresh();};
+$('stop').onclick = () => {autoPrepareRequested=false;scrubbing=false; engine?.stop(); log.write('Stop requested.'); refresh();};
 setInterval(refresh,250);
 void refreshTrackNames();
 window.addEventListener('online',()=>{connectivity?.event('online');queue.nextRetry=0;refresh();});

@@ -885,3 +885,44 @@ the previous file, outside the repository. An absent receipt is not proof
 that the request never arrived (static server, storage failure or rotation).
 A receipt proves handler arrival, not successful response delivery. Never
 share the raw receipt journals or commit them.
+
+### v0.0.15 — Preload before Play and separate recovery deadlines
+
+The physical AAC 3/8 trial found the server 58.16 s after an incident;
+the first block decoded in 1.413 s, but the shared 60 s deadline aborted
+the second block. The user confirmed manual reconnect succeeded (its exact
+position was not independently confirmed by the report available then).
+Discovery now has a 60 s window, followed by one reconstruction window of
+15 s from the FIRST successful probe, bounded by 75 s total. A second
+probe or reconstruction failure does not renew that window. The existing
+incident/rolling attempt limits and manual reconnect remain. Browser
+foreground timing is assumed; background/sleep timing is not validated.
+
+Once prepared-song metadata is available, blocks.html automatically
+selects format and decodes the bounded initial target without resuming the
+AudioContext or scheduling sources. Preparing is orange; green Play
+means the selected two-to-four blocks are ready. A user Play gesture
+resumes the context and schedules the retained samples; blue indicates
+playback. No autoplay. Stop releases the prepared samples; after stop,
+end or error, Prepare again rebuilds the startup reserve and waits for
+Play. Engineering duration/PCM diagnostic changes when ready discard the
+unplayed reserve and prepare again. Failed startup is visible and can be
+retried explicitly. No new playlist, format preference or dynamic
+resize policy. Normal audio remains mono-track mixing to the existing
+output. Optional diagnostic reports now include preparation duration and
+separate discovery/reconstruction timeout counts.
+
+Windows Codex: run browser tests for WAV and AAC separately, including
+`python tests/run_block_browser.py --format m4a --buffer 3 --parallel 8 --late-return`
+(using generated fixtures or the existing private local server via --url).
+The optional test injects 57 s outages and delayed first-track responses,
+then a persistent outage followed by manual reconnect. It takes several
+minutes. Verify Ready before Play and no audible autoplay on actual devices.
+
+Next approved feature, after v0.0.15 physical validation: per-track
+Left / Centre / Right assignment with independent level, mute and solo.
+Centre preserves the existing dual-mono output level; left/right direct
+the selected track to one speaker/headphone channel. Avoid expanding PCM
+channels or changing the sample grid. Validate channel isolation, centre
+level, mono-device behaviour, gain interaction, and persistence across
+pause, seek and recovery before release. No routing changes in v0.0.15.

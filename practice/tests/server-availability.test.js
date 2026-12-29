@@ -56,3 +56,18 @@ test('individual timeout is distinct from cancellation',async()=>{
   await assert.rejects(pending,{name:'AbortError'});
   assert.equal(rows[1].outcome,'cancelled');
 });
+
+test('late discovery grants one rebuild window, never renewed by another successful probe',async()=>{
+  const c=new AbortController();
+  const network=new NetworkWindow({timeoutMs:50,rebuildMs:70,intervalMs:0});
+  await new Promise(r=>setTimeout(r,30));
+  await network.waitForServer(async()=>true,c.signal);
+  const first=network.signal;
+  assert.equal(network.phase,'reconstruction');
+  await new Promise(r=>setTimeout(r,30)); // past original 50ms discovery
+  assert.equal(network.expired,false);
+  await network.waitForServer(async()=>true,c.signal);
+  assert.equal(network.signal,first);
+  await new Promise(r=>setTimeout(r,50));
+  assert.equal(network.expired,true);
+});

@@ -401,3 +401,36 @@ into Git or an agent context. Continue physical playback validation separately.
   browser icon. Observe drained position, 60 s wait, manual reconnect if
   needed. Fetch compact analyzer report with the server's log directory.
   Keep Wi-Fi quality, browser and hardware constraints in evidence.
+
+### v0.0.15 preparation and two-phase recovery
+
+- Mock: initial target decoded without source nodes, context resume,
+  position advancement or start report. Play uses the retained blocks,
+  gains and one audio clock; Stop releases everything. UI indicates
+  ready vs playing, preserves reporting, pause and seek.
+- Deadline: simulated late discovery followed by reconstruction crossing
+  the old discovery deadline; first successful probe grants only one
+  rebuild window; timeout preserves position and manual reconnect; no
+  refund of rolling cap. Pause with only a short tail preserves the
+  unplayed frame and suspended context. Analyzer distinguishes counters.
+- Browser: wait for ready before Play; verify no progress without gesture,
+  rerun duration/diagnostic selection, stop and restart. Run WAV/AAC and
+  optional --late-return (two 57 s outages plus 65 s timeout/manual
+  reconnect), retaining permanent missing-file tests. Browser fixture
+  alignment tests are unchanged.
+- PC and Nemone: open page and verify automatic preparation, green
+  Play, no sound before Play, and normal independent level/mute/solo.
+  Repeat AAC 2/1 and 3/8; include a return around 55–58 s with enough
+  reconstruction time, a persistent loss and manual reconnect, pause/seek.
+  Do not infer that the Wi-Fi switch timing equals network loss time.
+  Check sound and measure PCM reservation separately from process RAM.
+
+### Next approved output routing experiment (not implemented here)
+
+- Left / Centre / Right per independent track. Verify left and right
+  channel output independently with a known synthetic mono signal,
+  centre unchanged, all existing gain/mute/solo behavior unchanged.
+- Confirm settings survive seek, pause, automatic/manual recovery and
+  block boundaries. Check level, clipping, physical headphones, mono
+  output behavior and usability on Nemone. Keep 16 mono buffers and
+  the scheduling clock unchanged.

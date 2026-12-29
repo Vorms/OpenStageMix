@@ -57,6 +57,16 @@ class AnalyzerTests(unittest.TestCase):
             self.assertNotIn(run,json.dumps(c))
             self.assertIsNone(connectivity_summary(data)["server_received"])
 
+    def test_preparation_and_timeout_counters(self):
+        got = analyze("test", version="0.0.15", finalState={"state":"error",
+            "preparedBeforePlay":True, "preparationMs":1800,
+            "networkDiscoveryTimeouts":0, "networkRebuildTimeouts":1})
+        self.assertIs(got["prepared_before_play"],True)
+        self.assertEqual(got["preparation_ms"],1800)
+        self.assertEqual(got["network_discovery_timeouts"],0)
+        self.assertEqual(got["network_rebuild_timeouts"],1)
+        self.assertIsNone(analyze("legacy")["prepared_before_play"])
+
     def test_percentiles_and_missing_values(self):
         self.assertEqual(distribution([None]), {"n": 0})
         got = distribution([4, 1, 3, 2, None])

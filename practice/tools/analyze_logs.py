@@ -420,6 +420,10 @@ class RunAnalyzer:
                 "http_retries": retries, "recovery_rearms": rearms, "recovery_incident_attempts": incident_attempts,
                 "recovery_attempts_remaining": attempts_remaining, "recovery_window_remaining": window_remaining,
                 "connectivity": connectivity_summary(data, receipts), "manual_reconnects": integer(state.get("manualReconnects"), 0, 10**9),
+                "prepared_before_play": state.get("preparedBeforePlay") if type(state.get("preparedBeforePlay")) is bool else None,
+                "preparation_ms": finite(state.get("preparationMs")),
+                "network_discovery_timeouts": integer(state.get("networkDiscoveryTimeouts"), 0, 10**9),
+                "network_rebuild_timeouts": integer(state.get("networkRebuildTimeouts"), 0, 10**9),
                 "network_incidents":network_incidents, "network_probes":network_probes,
                 "network_seamless":network_seamless, "network_drains":network_drains, "network_wait_ms":network_wait_ms,
                 "uninterrupted_end": outcome == "ended" and seeks == 0 and recovery_attempts == 0 and network_drains in (None,0) and completed == expected and underruns == 0,
@@ -455,6 +459,10 @@ def render_compact(result):
             lines.append(f"  HTTP retries={value(row['http_retries'])}, recoveries={value(row['recoveries'])}/{value(row['recovery_attempts'])}; a recovery run is not uninterrupted.")
         if row["recovery_rearms"] is not None:
             lines.append(f"  Recovery budget: rearms={row['recovery_rearms']}, incident attempts={value(row['recovery_incident_attempts'])}, available={value(row['recovery_attempts_remaining'])}, rolling-window available={value(row['recovery_window_remaining'])}.")
+        if row["prepared_before_play"] is not None:
+            lines.append(f"  Prepared before Play={row['prepared_before_play']}; preparation ms={value(row['preparation_ms'])}.")
+        if row["network_discovery_timeouts"] is not None:
+            lines.append(f"  Network timeouts: discovery={row['network_discovery_timeouts']}, reconstruction={value(row['network_rebuild_timeouts'])}.")
         if row["network_incidents"]:
             lines.append(f"  Network: incidents={row['network_incidents']}, probes={value(row['network_probes'])}, seamless={value(row['network_seamless'])}, buffer drains={value(row['network_drains'])}, incident wall ms={value(row['network_wait_ms'])}.")
         if row["connectivity"] is not None:

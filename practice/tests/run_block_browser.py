@@ -10,7 +10,7 @@ from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from playwright.sync_api import sync_playwright, expect
 
 
-def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buffer=2, parallel=1):
+def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buffer=2, parallel=1, late_return=False):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=channel)
         try:
@@ -24,11 +24,25 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             label = f"Practice v{version}"
             expect(page.locator("#practice-version")).to_have_text(label)
             expect(page.locator("#diagnostics")).not_to_have_attribute("open", "")
+            def wait_ready():
+                expect(page.locator("#start")).to_have_attribute("data-state", "ready", timeout=60000)
+                expect(page.locator("#start")).to_be_enabled()
+                assert float(page.locator("#progress").evaluate("(el) => el.value")) == 0
+
+            def prepare_and_play():
+                expect(page.locator("#start")).to_be_enabled(timeout=60000)
+                page.locator("#start").click() # Prepare again after end/stop
+                wait_ready()
+                page.locator("#start").click()
+
+            wait_ready()
+            page.wait_for_timeout(800)
+            assert float(page.locator("#progress").evaluate("(el) => el.value")) == 0
             page.locator("#diagnostics summary").click()
-            page.locator("#clear").click()
             page.locator("#audio-diagnostics").check()
-            expect(page.locator("#start")).to_be_enabled()
+            wait_ready()
             page.locator("#duration").select_option(str(blocks))
+            wait_ready()
             page.locator("#start").click()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
             expect(page.locator("#log")).to_contain_text(label)
@@ -58,7 +72,7 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             print("Chromium", browser.version, ":", page.locator("#diagnostic-status").inner_text())
             # Seek to a partial final block while paused. The clock and
             # slider remain at the requested position until explicit Resume.
-            page.locator("#start").click()
+            prepare_and_play()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
             page.locator("#pause").click()
             expect(page.locator("#start")).to_have_attribute("data-state", "paused")
@@ -78,22 +92,29 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             expect(page.locator("#diagnostic-status")).to_contain_text("underruns 0")
             expect(page.locator("#start")).to_be_enabled()
             # Simulate actual server unavailability (not only one failed track)
-            # long enough to drain even the four-block configuration. HEAD
-            # probes fail until the same 18-second window expires.
+            # long enough to drain even the four-block configuration. Both
+            # probe methods fail until the outage expires.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"
             trigger = f"/{directory}/block-{buffer:03d}/track-01.{fixture_format}"
             offline_until = 0.0
             arm = True
+            delayed = set()
+            duration = 57 if late_return else 18
 
             def audio_outage(route):
                 nonlocal offline_until, arm
                 now = time.monotonic()
                 if arm and trigger in route.request.url:
-                    offline_until = now + 18
+                    offline_until = now + duration
                     arm = False
                 if now < offline_until:
                     route.abort("connectionreset")
                 else:
+                    if late_return and offline_until>0 and "/track-01." in route.request.url:
+                        key = route.request.url.split("/track-01.")[0]
+                        if key not in delayed and len(delayed)<3:
+                            delayed.add(key)
+                            time.sleep(1.3)
                     route.continue_()
 
             def probe_outage(route):
@@ -104,11 +125,11 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
 
             page.route("**/fixtures/**", audio_outage)
             page.route("**/connectivity.txt*", probe_outage)
-            page.locator("#start").click()
+            prepare_and_play()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
             expect(page.locator("#log")).to_contain_text("Network waiting:", timeout=30000)
             expect(page.locator("#log")).to_contain_text("Network buffer exhausted at", timeout=30000)
-            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 1/1", timeout=45000)
+            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 1/1", timeout=85000)
             expect(page.locator("#log")).to_contain_text("Recovery budget rearmed after 3 s", timeout=20000)
             arm = True
             page.locator("#progress").evaluate("""(el) => {
@@ -117,13 +138,31 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
                 el.dispatchEvent(new Event('change'));
             }""")
             expect(page.locator("#log")).to_contain_text("Seek ready: 0.000 s.", timeout=30000)
-            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 2/2", timeout=60000)
+            expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 2/2", timeout=85000)
             expect(page.locator("#diagnostic-status")).to_contain_text("drains 2")
             page.locator("#stop").click()
             expect(page.locator("#start")).to_be_enabled()
+            if late_return:
+                # Expire discovery with a persistent outage, then restore and
+                # explicitly reconnect at the drained boundary.
+                duration = 65
+                arm = True
+                offline_until = 0.0
+                prepare_and_play()
+                expect(page.locator("#status")).to_contain_text("Network recovery timed out during discovery", timeout=85000)
+                position = float(page.locator("#progress").evaluate("(el) => el.value"))
+                assert position == buffer*5
+                offline_until = 0.0
+                expect(page.locator("#reconnect")).to_be_enabled(timeout=30000)
+                page.locator("#reconnect").click()
+                expect(page.locator("#log")).to_contain_text(f"Recovery ready: {position:.3f} s.", timeout=30000)
+                expect(page.locator("#start")).to_have_attribute("data-state","playing")
+                page.locator("#stop").click()
+                expect(page.locator("#start")).to_be_enabled()
+                print("Manual reconnect after discovery deadline passed.")
             page.unroute("**/fixtures/**", audio_outage)
             page.unroute("**/connectivity.txt*", probe_outage)
-            print("Two 18-second network outage simulations passed; no physical speaker measurement.")
+            print(f"Two {57 if late_return else 18}-second network outage simulations passed; no physical speaker measurement.")
             # Verify missing block is reported rather than silently skipping audio.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"
             page.route(f"**/fixtures/{directory}/block-000/track-01.{fixture_format}",
@@ -144,19 +183,20 @@ if __name__ == "__main__":
     parser.add_argument("--buffer",type=int,choices=(2,3,4),default=2)
     parser.add_argument("--parallel",type=int,choices=(1,2,4,8),default=1)
     parser.add_argument("--channel", help="Installed browser channel, e.g. chrome for AAC support")
+    parser.add_argument("--late-return", action="store_true", help="Inject two 57-second outages (optional longer scenario)")
     parser.add_argument("--send-report", action="store_true", help="Explicitly save test report to a running diagnostic server (requires --url)")
     args = parser.parse_args()
     if args.send_report and not args.url:
         parser.error("--send-report requires --url to an explicit local diagnostic server")
     if args.url:
-        run(args.url, args.blocks, args.format, args.channel, args.send_report,args.buffer,args.parallel)
+        run(args.url, args.blocks, args.format, args.channel, args.send_report,args.buffer,args.parallel,args.late_return)
     else:
         root = Path(__file__).resolve().parents[1]
         server = ThreadingHTTPServer(("127.0.0.1", 0),
                                     partial(SimpleHTTPRequestHandler, directory=str(root)))
         Thread(target=server.serve_forever, daemon=True).start()
         try:
-            run(f"http://127.0.0.1:{server.server_port}/blocks.html", args.blocks, args.format, args.channel,buffer=args.buffer,parallel=args.parallel)
+            run(f"http://127.0.0.1:{server.server_port}/blocks.html", args.blocks, args.format, args.channel,buffer=args.buffer,parallel=args.parallel,late_return=args.late_return)
         finally:
             server.shutdown()
             server.server_close()

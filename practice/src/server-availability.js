@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import {abortableDelay} from './http-recovery.js';
 
-export const NETWORK_WINDOW_MS = 60_000;
+export const NETWORK_WINDOW_MS = 60_000; // discovery
+export const REBUILD_WINDOW_MS = 15_000;
 export const NETWORK_PROBE_INTERVAL_MS = 2_000;
 export const NETWORK_PROBE_TIMEOUT_MS = 3_000;
 
@@ -77,23 +78,39 @@ export class ConnectivityTrace {
   }
 }
 
-/** One wall-clock window shared by all probes and rebuilds of an incident.
+/** Discovery and reconstruction have separate limits, with one absolute
+ * deadline; the first successful probe grants at most one rebuild window.
  * No audio requests during a failed probe; one probe in flight at a time.
  * An injected probe must honor the supplied signal, as native Fetch does.
  */
 export class NetworkWindow {
-  constructor({timeoutMs=NETWORK_WINDOW_MS,intervalMs=NETWORK_PROBE_INTERVAL_MS,now=()=>performance.now()}={}) {
-    if (!Number.isInteger(timeoutMs) || timeoutMs<=0 || !Number.isFinite(intervalMs) || intervalMs<0)
+  constructor({timeoutMs=NETWORK_WINDOW_MS,rebuildMs=REBUILD_WINDOW_MS,intervalMs=NETWORK_PROBE_INTERVAL_MS,now=()=>performance.now()}={}) {
+    if (!Number.isInteger(timeoutMs) || timeoutMs<=0 || !Number.isInteger(rebuildMs) || rebuildMs<=0 || !Number.isFinite(intervalMs) || intervalMs<0)
       throw new RangeError('Invalid network wait policy');
     this.now=now;
     this.started=now();
     this.intervalMs=intervalMs;
-    this.signal=AbortSignal.timeout(timeoutMs);
+    this.discoverySignal=AbortSignal.timeout(timeoutMs);
+    this.absoluteSignal=AbortSignal.timeout(timeoutMs+rebuildMs);
+    this.rebuildMs=rebuildMs;
+    this.rebuildSignal=null;
     this.timeoutMs=timeoutMs;
+    this.reachableAt=null;
     this.lastProbeAt=null;
     this.probes=0;
   }
-  combined(signal) {return AbortSignal.any([signal,this.signal]);}
+  get phase() {return this.rebuildSignal?'reconstruction':'discovery';}
+  get signal() {return this.rebuildSignal ?? this.discoverySignal;}
+  combined(signal) {return AbortSignal.any([signal,this.absoluteSignal,this.signal]);}
+  get expired() {return this.absoluteSignal.aborted || this.signal.aborted;}
+  beginReconstruction() {
+    // No repeated probe or failed rebuild can extend the incident.
+    if (this.rebuildSignal) return;
+    this.discoverySignal.throwIfAborted();
+    this.absoluteSignal.throwIfAborted();
+    this.reachableAt=this.now();
+    this.rebuildSignal=AbortSignal.timeout(this.rebuildMs);
+  }
   elapsed() {return Math.max(0,this.now()-this.started);}
   async waitForServer(probe, signal, onProbe=()=>{}) {
     const bounded=this.combined(signal);
@@ -109,7 +126,7 @@ export class NetworkWindow {
       onProbe();
       const ready=await probe(bounded);
       bounded.throwIfAborted();
-      if (ready) return;
+      if (ready) {this.beginReconstruction();return;}
     }
   }
 }

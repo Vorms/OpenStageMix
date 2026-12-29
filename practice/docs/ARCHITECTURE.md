@@ -289,3 +289,29 @@ only per-incident attempts, allocates a fresh segment and waits for the
 server before any reconstruction. Stop invalidates reconnect. A resumed
 run supersedes its unsent final report; a later report supersedes an earlier
 final for analysis. No change to audio source timeline or adaptive policy.
+
+### Prepared transport and two-phase network deadline (v0.0.15)
+
+BlockEngine.prepare() creates a bounded segment and decodes its initial
+target without resuming the context or constructing BufferSources.
+State ready owns those decoded blocks. playPrepared() invokes resume in
+the user's gesture, then schedules the same buffers on the common grid.
+The original start() convenience remains for engine tests. Ready retains
+PCM and mixer state, is not playback, and does not upload a final report.
+Stop/end/error permit explicit re-preparation; configuration changes in
+ready cancel that reserve before starting another. The normal page
+prepares automatically after metadata. No hidden source playing or
+autoplay-policy bypass. Reports expose preparedBeforePlay, preparationMs.
+
+NetworkWindow has discovery (60 s), one reconstruction allowance (15 s
+from first successful probe), and an absolute 75 s foreground limit.
+New load signals use the active phase and absolute controller; the old
+discovery deadline no longer interrupts a successful late discovery.
+Neither probe retries nor rebuild retries renew the allowance. The
+reconstruction counters distinguish two deadline types. A suspended
+context with insufficient scheduled lead rebuilds at its actual clamped
+frame, not an unplayed future boundary; no implicit resume. Same PCM
+bound and recovery budget as v0.0.14.
+
+Planned stereo routing is a separate output-graph change after acceptance,
+not an alteration to decoded block format or timing.

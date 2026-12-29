@@ -506,3 +506,106 @@ test('manual reconnect after timeout resumes exact drained position with unchang
   engine.stop();
   assert.throws(()=>engine.reconnect());
 });
+
+test('late server return allows reconstruction across discovery deadline',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();
+  let offline=true,entered;
+  const waiting=new Promise(r=>{entered=r});
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:8,maxRecoveries:2,
+    networkTimeoutMs:250,networkRebuildMs:450,probeIntervalMs:2,
+    probeServer:async()=>{entered();return !offline;},
+    loadBlock:async i=>{
+      if(i>=2&&offline)throw new TransientHttpError('offline');
+      if(i>=2)await new Promise(r=>setTimeout(r,125));
+      return fakeBlock(1);
+    }});
+  await engine.start();
+  const origin=sources[0].when;
+  context.currentTime=origin+5.2;endBlock(sources,0,1);await waiting;
+  context.currentTime=origin+10.2;endBlock(sources,1,1);engine.check();
+  await new Promise(r=>setTimeout(r,160));offline=false;
+  await settle(engine);
+  assert.equal(engine.state,'playing');
+  assert.equal(engine.snapshot().elapsed,10);
+  assert.equal(engine.snapshot().recoveries,1);
+  engine.stop();
+});
+
+test('rebuild timeout retains position and manual reconnect option',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();
+  let calls=0,entered;
+  const waiting=new Promise(r=>{entered=r});
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:8,maxRecoveries:2,
+    networkTimeoutMs:100,networkRebuildMs:30,probeIntervalMs:1,
+    probeServer:async()=>{entered();return true;},
+    loadBlock:async i=>{
+      if(i===2&&++calls===1)throw new TransientHttpError('offline');
+      if(i>=2)await new Promise(r=>setTimeout(r,45));
+      return fakeBlock(1);
+    }});
+  await engine.start();
+  const origin=sources[0].when;
+  context.currentTime=origin+10.2;endBlock(sources,0,1);await waiting;
+  endBlock(sources,1,1);engine.check();
+  await settle(engine);
+  assert.equal(engine.state,'error');
+  assert.match(engine.snapshot().error,/reconstruction/);
+  assert.equal(engine.snapshot().networkRebuildTimeouts,1);
+  assert.equal(engine.snapshot().elapsed,10);
+  assert.equal(engine.snapshot().manualReconnectAvailable,true);
+  assert.equal(engine.snapshot().reservedPcmBytes,0);
+});
+
+test('preload is silent and bounded, Play reuses decoded data without extra fetch',async()=>{
+  const {context,sources}=fakeContext();context.state='suspended';
+  let resumes=0,requests=[];
+  context.resume=async()=>{resumes++;context.state='running';};
+  const engine=new BlockEngine(context,{tracks:2,totalBlocks:10,initialTarget:()=>3,
+    loadBlock:async i=>{requests.push(i);return fakeBlock(2);}});
+  await engine.prepare();
+  assert.equal(engine.state,'ready');
+  assert.equal(engine.snapshot().preparedBlocks,3);
+  assert.equal(engine.snapshot().preparedBeforePlay,true);
+  assert.ok(engine.snapshot().preparationMs>=0);
+  assert.equal(engine.snapshot().elapsed,0);
+  assert.equal(engine.snapshot().reservedPcmBytes,3*2*240000*4);
+  assert.equal(context.state,'suspended');
+  assert.equal(resumes,0);
+  assert.equal(sources.length,0);
+  engine.setTrack(0,'level',.25);
+  await engine.playPrepared();
+  assert.equal(engine.state,'playing');
+  assert.equal(resumes,1);
+  assert.equal(sources.length,6);
+  assert.deepEqual(requests,[0,1,2]);
+  assert.equal(engine.levels[0],.25);
+  engine.stop();
+  await engine.prepare();
+  engine.stop();
+  assert.equal(engine.snapshot().reservedPcmBytes,0);
+  assert.throws(()=>engine.playPrepared());
+});
+
+test('network reconstruction with paused short tail preserves unplayed position and suspension',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();
+  let failed=false;
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:8,maxRecoveries:2,
+    probeServer:async()=>true,networkTimeoutMs:1000,networkRebuildMs:1000,
+    loadBlock:async i=>{
+      if(i===2&&!failed){failed=true;throw new TransientHttpError('offline');}
+      return fakeBlock(1);
+    }});
+  await engine.start();
+  const origin=sources[0].when;
+  context.currentTime=origin+9.98;context.state='suspended';
+  endBlock(sources,0,1);
+  await settle(engine);
+  assert.equal(engine.state,'playing');
+  assert.equal(context.state,'suspended');
+  assert.ok(Math.abs(engine.snapshot().elapsed-9.98)<1/48000+1e-9);
+  assert.equal(engine.snapshot().recoveries,1);
+  engine.stop();
+});
