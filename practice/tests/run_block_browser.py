@@ -66,6 +66,23 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             if fixture_format == "m4a":
                 expect(page.locator("#log")).to_contain_text("M4A alignment probe passed")
             expect(page.locator("#tracks .track")).to_have_count(16)
+            # Score navigation is an independent UI action during playback.
+            expect(page.locator("#score-panel")).to_be_hidden()
+            assert page.locator("#score-viewport img").count() == 0
+            page.locator("#score-toggle").click()
+            expect(page.locator("#score-panel")).to_be_visible()
+            expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
+            expect(page.locator("#score-page")).to_have_text("Page 1 / 2")
+            page.locator("#score-next").click()
+            expect(page.locator("#score-page")).to_have_text("Page 2 / 2")
+            expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
+            page.locator("#score-zoomIn").click()
+            expect(page.locator("#score-zoom")).to_have_text("125%")
+            page.locator("#score-previous").click()
+            expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
+            page.locator("#score-toggle").click()
+            expect(page.locator("#score-panel")).to_be_hidden()
+            expect(page.locator("#start")).to_have_attribute("data-state", "playing")
             page.locator("#tracks input[type=checkbox]").first.check()
             page.locator("#tracks input[type=checkbox]").first.uncheck()
             page.locator("#pause").click()

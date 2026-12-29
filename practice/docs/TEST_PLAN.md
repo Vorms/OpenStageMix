@@ -492,3 +492,22 @@ into Git or an agent context. Continue physical playback validation separately.
   after repeated outages and stable playback. Verify automatic final reports
   using tools/analyze_logs.py; record actual interruptions as distinct from
   underruns. Independently check physical stereo when headphones are available.
+
+### v0.0.19 score display
+
+- Unit: hidden initially, no image creation/request before open; bounded
+  pages and zoom; zoom does not reload; stale events do not overwrite a
+  newer selection; failed page can be retried; local assets bounded.
+- Browser: existing WAV/AAC runner opens the score during playback,
+  navigates both pages, zooms, hides it and checks transport remains
+  playing, all track controls remain accessible and full playback ends
+  without underruns. Check on physical narrow/landscape tablet separately.
+- Nemone: use AAC adaptive / parallel 8, select full song, play 600 s;
+  open score, change page and zoom repeatedly during music, adjust mixer,
+  pause, resume and seek. Compare report with v0.0.18 (120 blocks, zero
+  underruns, logical PCM, renewal times, perceived audio). Test hiding
+  the score and opening it again. Check PDF link separately (browser may
+  download instead of opening). Optional offline page failure + retry.
+- The score has no timing map and does not represent the selected private
+  audio. No synchronization acceptance claim; do not infer physical audio
+  quality or total browser memory from mock or browser counters alone.

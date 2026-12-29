@@ -1019,3 +1019,22 @@ deadlines. Repeat the physical 600-second adaptive and fixed 3/8 comparisons,
 including a 4->3->2 shrink and a short outage fully absorbed by the buffer.
 A full 120-block mock-clock regression verifies bounded reservations, source
 alignment and request order; it cannot establish real-device sound quality.
+
+### v0.0.19 — Independent demonstration score
+
+The block mixer now has a **Show score** button. It displays the two-page
+public-domain Old 100th demonstration with manual page navigation, 100–200%
+zoom and an optional link to the source PDF. On larger displays it sits
+beside the track mixer; on narrow screens it sits above the track controls.
+No page requests occur until it is opened. Only the selected page is attached
+to the DOM; zoom changes CSS width, not audio scheduling or image resolution.
+A missing page displays a local error and Retry; it never stops playback.
+
+Pages are pre-rendered from the PDF on the development/server side at 144 DPI
+so Android need not support inline PDF rendering or download a PDF runtime.
+See [score source and regeneration](examples/score/README.md).
+The demonstration is intentionally **not synchronized or associated with
+the current audio selection**. No new runtime libraries, server changes or
+audio engine changes. Import of arbitrary PDFs and score timing maps is a
+later phase. Use the engineering AAC adaptive 2–4 / parallel 8 URL for
+physical comparisons with v0.0.18.

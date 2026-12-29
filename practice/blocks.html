@@ -8,6 +8,17 @@ body{font:16px system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1
 main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px}button,input,select{font:inherit}button{padding:.45rem .8rem}.track span{overflow-wrap:anywhere;min-width:0}.track{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto auto;gap:.5rem;align-items:center;border-bottom:1px solid #e8edf2;padding:.65rem 0}@media(max-width:600px){.track{grid-template-columns:1fr 1fr 1fr}.track span{grid-column:1 / -1}.track input[type=range]{grid-column:1 / -1;width:100%}.track-route{min-width:0;max-width:100%}}
 #start[data-state=ready]{background:#176b38;color:white}#start[data-state=playing]{background:#1558a0;color:white}#start[data-state=paused],#start[data-state=reconnecting]{background:#855900;color:white}#start[data-state=buffering]{background:#a04d09;color:white}#start[data-state=connecting]{background:#596470;color:white}#start[data-state=error]{background:#a32228;color:white}
 #log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto;background:#17212d;color:#edf3fa;padding:.75rem;font:12px/1.5 ui-monospace,monospace}progress,#progress{width:100%}
+[hidden]{display:none!important}
+body:has(.score-open){max-width:1250px}
+.score-open{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:1.25rem}
+#score-panel{min-width:0;border:1px solid #dce2e9;border-radius:8px;padding:.75rem;background:#f6f8fa}
+#score-panel h2{font-size:1.1rem;margin:.15rem 0 .4rem}
+#score-panel p{margin:.5rem 0}
+.score-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+#score-viewport{overflow:auto;min-width:0;background:white}
+#score-viewport img{display:block;height:auto;max-width:none}
+@media(min-width:901px){.score-open .track{grid-template-columns:1fr 1fr 1fr}.score-open .track span,.score-open .track input[type=range]{grid-column:1 / -1}.score-open .track input[type=range]{width:100%}}
+@media(max-width:900px){.score-open{display:block}#score-panel{margin-bottom:1rem}}
 </style>
 <main>
 <h1>Practice mixer</h1>
@@ -21,7 +32,26 @@ main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px
 <input id="progress" type="range" min="0" max="30" step="0.1" value="0" disabled aria-label="Playback position (seconds)">
 <p id="metadata-status" role="status"></p>
 <p id="routing-status" role="status"></p>
+<button id="score-toggle" type="button" aria-expanded="false" aria-controls="score-panel">Show score</button>
+<div id="score-layout">
+<section id="score-panel" aria-label="Demonstration sheet music" hidden>
+<h2>Old 100th · Demonstration score</h2>
+<p><small>Display test only — not synchronized with the selected audio.</small></p>
+<div class="score-controls">
+<button id="score-previous" type="button" disabled>Previous</button>
+<span id="score-page" aria-live="polite">Page 1 / 2</span>
+<button id="score-next" type="button">Next</button>
+<button id="score-zoomOut" type="button" aria-label="Zoom out" disabled>−</button>
+<span id="score-zoom">100%</span>
+<button id="score-zoomIn" type="button" aria-label="Zoom in">+</button>
+</div>
+<p id="score-status" role="status"></p>
+<button id="score-retry" type="button" hidden>Retry score page</button>
+<div id="score-viewport" tabindex="0" aria-label="Sheet music page"></div>
+<p><a href="./examples/score/old-100th.pdf" target="_blank" rel="noopener">Open PDF</a></p>
+</section>
 <section id="tracks" aria-label="Track controls"></section>
+</div>
 <p><small>Technical reports are saved automatically on the local server.</small></p>
 <details id="diagnostics" hidden><summary>Diagnostics</summary>
 <p id="diagnostic-status"></p>
@@ -32,5 +62,6 @@ main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px
 </details>
 </main>
 <script type="module" src="./src/block-app.js"></script>
+<script type="module" src="./src/score-app.js"></script>
 </html>
 

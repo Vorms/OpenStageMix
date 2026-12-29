@@ -368,3 +368,18 @@ connectivity evidence and automatic report delivery remain independent of UI
 visibility; hiding or clearing the display cannot discard archived evidence.
 Debug is a presentation switch, not an authorization boundary. The Phase 0
 local-file diagnostic page remains an engineering-only proof of concept.
+
+### Independent score display (v0.0.19)
+
+ScoreViewer is a separate presentation controller, mounted by score-app.js.
+It has no references to the AudioContext, block engine, clock, diagnostics,
+transport, or loaders. User-selected pages are same-origin fixed assets;
+there is no arbitrary URL or file upload. The PDF is a source/download
+artifact; the reader displays its two pre-rendered 1440x840 PNG pages.
+No PDF runtime on Android. A page is requested only on open or navigation
+and the DOM retains at most one page image (not a browser process-memory
+guarantee). Zoom is bounded to 100/125/150/200%; stale load/error events
+are ignored; a page error is local and explicitly retryable. The audio
+engine, format policy, recovery behavior and diagnostic schema are frozen.
+The public-domain score is only a display fixture, not the selected song's
+sheet music or a timing map.

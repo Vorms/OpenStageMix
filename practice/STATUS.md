@@ -843,3 +843,45 @@ and shown. Node 24.24.0: 109/109 tests; Python 3.12.16: 44/44 tests;
 JS/Python syntax checks passed. Chromium binary unavailable in this local
 execution environment; Windows Chromium and physical validation pending.
 No private recordings/logs/host data committed. Draft PR stays unmerged.
+
+## 2026-12-29 — v0.0.18 physical consolidation results
+
+Source revision 6d3f767d; maintainer-supplied compact analyzer report.
+Low-performance physical Nemone, variable Mexico Wi-Fi, AAC, 16 tracks,
+5 s blocks, parallel=8. Three complete 600 s / 120-block runs, no
+reported underruns (360/360 blocks). A adaptive: 2 blocks throughout,
+1.989 s preload, 29.30 MiB logical PCM, min lead 2.785 s. B fixed 3:
+2.862 s preload, 43.95 MiB, min lead 8.027 s. Mean renewal times 1.126
+and 1.124 s; mean HTTP 535 and 534 ms on retained observations.
+C adaptive: 2->3->4->3->2, 58.59 MiB peak, 2.067 s preload, 1.010 s
+mean renewal. One physical browser offline interval of 264.16 s,
+initial 60 s discovery expired, manual reconnect succeeded, complete
+playback thereafter. Two engine incidents refer to that same outage,
+not two independent physical losses. No claim of continuous sound
+through the outage. All 12 automatic reports (start, two checkpoints,
+final per run) received with panel hidden. 81 renewal observations per
+run retained; logs dropped 810/809/905 detailed entries respectively.
+Total browser memory and physical stereo isolation unmeasured; short
+seamless loss still to verify physically.
+
+Adaptive 2–4 / parallel 8 AAC is the validated engineering candidate,
+not a universal guarantee. Maintainer-approved transition to score
+display; freeze the audio engine and its policy, use existing
+engineering overrides for comparable trials. Existing default format
+and parallelism policy not changed.
+
+## 2026-12-29 — v0.0.19 independent score display
+
+Maintainer approved transition to score phase. Added independent opt-in
+score viewer, two-page CC0 Old 100th demonstration PDF (1551 edition as
+identified in examples/README.md) and 144 DPI raster pages, manual page
+navigation, bounded zoom and page retry. No score/audio association or
+timing map; no changes to engine, buffer, loaders, transport, report
+schema, server or private musical files. Source engraving reproducible
+with optional offline ReportLab/Poppler/Noto Music; player requires no
+new runtime dependency. Inspected both rasterized PDF pages visually.
+
+Node 24.24.0: 113/113 JS; Python 3.12.16: 44/44 tests; JS/Python syntax
+checks passed. Chromium executable unavailable here. Browser runner now
+checks score navigation while playing; Windows and physical Nemone
+validation pending. Draft PR remains unmerged.
