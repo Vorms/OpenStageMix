@@ -120,3 +120,9 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
 - Show preparation progress before playback, independent of position.
 - Report observed HTTP service vs wall time, concurrency and encoded batch
   payload; analyzer compares distinct runs.
+
+### Approved v0.0.10 scope
+
+See [field validation and acceptance per increment](V009_VALIDATION_V010_PLAN.md).
+Seek/rebuild, bounded recovery and adaptive buffer/concurrency are now approved;
+fixed five-second grid, existing gain/codec checks and four-block ceiling remain.

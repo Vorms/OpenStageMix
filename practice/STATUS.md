@@ -625,3 +625,16 @@ Existing local Chromium binary absent; browser runner updated with
 CI results pending. No actual improvement claimed from mock tests.
 Keep draft PR open and use analyzer-first workflow; no private reports
 or audio committed. Next gate: controlled ten-minute physical trials.
+
+## 2026-12-28/29 — physical v0.0.9 matrix complete; v0.0.10 approved
+
+All six AAC configurations completed at least one full 600-second run on
+low-performance Nemone Android/ARM (Chrome 159) and unstable Mexico Wi-Fi.
+D1 failed at 114.78 s after a 9.69 s HTTP body stall; D2 succeeded. E had
+1102 ms mean engine renewal and 8.014 s minimum observed lead; B had
+11.659 s minimum lead; reference only 1.291 s. These observations are
+not reliability guarantees; raw logs remain private, no browser heap,
+CPU or acoustic instrumentation data. Full results, limitations, and
+approved three-increment development plan: [v0.0.9 physical validation
+and v0.0.10 plan](docs/V009_VALIDATION_V010_PLAN.md).
+Documentation-only checkpoint; no client changes, version stays 0.0.9.

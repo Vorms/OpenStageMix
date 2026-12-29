@@ -57,3 +57,10 @@ Milestones are sequential gates rather than promised dates. Contributions can ad
 - v0.0.9: URL-controlled bounded HTTP batches, preparation progress,
   existing serial normal mode. Establish measured configuration on
   PC/Nemone before transport grouping or continuous buffer adaptation.
+
+- v0.0.9 field matrix complete: six configurations each reached 600 s
+  on low-performance Nemone; one D failure also recorded. See
+  [validation and v0.0.10 plan](../practice/docs/V009_VALIDATION_V010_PLAN.md).
+- Approved v0.0.10: three coherent implementation increments: seek/rebuild,
+  bounded network recovery, adaptive policy and durable telemetry. Score
+  display/sync follows, then private catalog and authenticated server.
