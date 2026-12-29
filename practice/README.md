@@ -714,3 +714,31 @@ and available AAC fixtures. Run real 10-minute tests on PC and Nemone,
 keeping song, format, PCM probe setting, and initial buffer constant when
 comparing concurrency. Repeat trials under similar conditions; no
 performance benefit or zero-underrun guarantee is asserted from mock tests.
+
+
+## v0.0.10 — navigation increment (pending physical validation)
+
+The position slider is available during playback, pause and seek rebuilding.
+Move to a position and release to seek; the preparation bar shows a rebuild.
+The current format, track gains, mute and solo remain unchanged. A paused
+player stays paused until Resume. Stop cancels reconstruction. Play after
+Stop or end starts a fresh run at zero. Seeking currently rebuilds all
+requested blocks; it does not cache already scheduled decoded samples.
+A partial first block starts at the same sample offset for every track.
+The seek position is aligned to the common 48 kHz sample grid. No automatic
+retry, underrun recovery or continuous adaptive policy in this increment.
+
+A seek run is not an endurance run: report elapsed is actual song position,
+not wall time or listening duration; completed counts distinct fully played
+blocks, excluding skipped/partial blocks. Seek count is kept in the snapshot,
+and the offline analyzer flags navigation runs. Retained timing summaries
+can omit repeated attempts at the same block index. The full-run numeric
+telemetry improvement remains planned.
+
+For PC/Nemone tests refresh and confirm Practice v0.0.10. Use the same
+private prepared bundle, preferably the fixed AAC engineering test with
+buffer=3 and parallel=4 or 8. Test forward/backward, a position inside a
+block, near the end, rapid successive moves, Pause then seek then Resume,
+and Stop during preparation. Keep mixer settings and verify that all
+tracks return together and no stale audio is heard. Then perform a separate
+uninterrupted 600-second run. No private source names or audio in reports.

@@ -55,6 +55,27 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
                 expect(page.locator("#report-status")).to_contain_text("Saved on server:", timeout=20000)
                 print(page.locator("#report-status").inner_text())
             print("Chromium", browser.version, ":", page.locator("#diagnostic-status").inner_text())
+            # Seek to a partial final block while paused. The clock and
+            # slider remain at the requested position until explicit Resume.
+            page.locator("#start").click()
+            expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
+            page.locator("#pause").click()
+            expect(page.locator("#start")).to_have_attribute("data-state", "paused")
+            target = blocks*5-2.5
+            page.locator("#progress").evaluate("""(el, seconds) => {
+                el.value=seconds;
+                el.dispatchEvent(new Event('input'));
+                el.dispatchEvent(new Event('change'));
+            }""", target)
+            expect(page.locator("#log")).to_contain_text(f"Seek ready: {target:.3f} s.", timeout=30000)
+            expect(page.locator("#start")).to_have_attribute("data-state", "paused")
+            page.wait_for_timeout(600)
+            assert float(page.locator("#progress").evaluate("(el) => el.value")) == target
+            page.locator("#pause").click()
+            expect(page.locator("#status")).to_contain_text("ended", timeout=15000)
+            expect(page.locator("#log")).to_contain_text("Playback reached end after seek.")
+            expect(page.locator("#diagnostic-status")).to_contain_text("underruns 0")
+            expect(page.locator("#start")).to_be_enabled()
             # Verify missing block is reported rather than silently skipping audio.
             directory = "blocks-m4a" if fixture_format == "m4a" else "blocks"
             page.route(f"**/fixtures/{directory}/block-000/track-01.{fixture_format}",
@@ -91,3 +112,4 @@ if __name__ == "__main__":
         finally:
             server.shutdown()
             server.server_close()
+

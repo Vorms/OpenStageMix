@@ -9,7 +9,7 @@ function fakeContext() {
     resume: async()=>{},
     createGain:()=>({gain:{value:0,setValueAtTime(v){this.value=v}},connect(){},disconnect(){}}),
     createBufferSource:()=>{
-      const s={start(when){this.when=when},stop(){this.stopped=true},connect(){},disconnect(){this.disconnected=true}};
+      const s={start(when,offset=0){this.when=when;this.offset=offset},stop(){this.stopped=true},connect(){},disconnect(){this.disconnected=true}};
       sources.push(s); return s;
     }};
   return {context,sources};
@@ -171,4 +171,94 @@ test('adaptive target cannot exceed song length or hard capacity',async()=>{
     loadBlock:async()=>fakeBlock(1)});
   const engine=make(4);await engine.start();assert.equal(engine.snapshot().capacity,2);engine.dispose();
   const bad=make(5);await bad.start();assert.equal(bad.state,'error');assert.equal(bad.snapshot().residentBlocks,0);
+});
+
+
+test('seek rebuilds the common grid, preserves mix and does not claim skipped blocks', async()=>{
+  const {context,sources}=fakeContext(), requests=[];
+  const engine=new BlockEngine(context,{tracks:2,totalBlocks:6,initialTarget:()=>3,
+    loadBlock:async index=>{requests.push(index);return fakeBlock(2)}});
+  await engine.start();
+  engine.setTrack(0,'mute',true);
+  const old=sources.slice();
+  context.currentTime=1;
+  await engine.seek(17.25);
+  assert.ok(old.every(s=>s.stopped && s.disconnected));
+  assert.deepEqual(requests,[0,1,2,3,4,5]);
+  assert.equal(engine.snapshot().elapsed,17.25);
+  assert.equal(engine.snapshot().seekCount,1);
+  assert.equal(engine.gains[0].gain.value,0);
+  const segment=sources.slice(old.length);
+  assert.ok(segment.slice(0,2).every(s=>s.offset===2.25 && Math.abs(s.when-1.15)<1e-9));
+  assert.ok(segment.slice(2,4).every(s=>s.offset===0 && Math.abs(s.when-3.9)<1e-9));
+  assert.ok(segment.slice(4).every(s=>Math.abs(s.when-8.9)<1e-9));
+  for (let i=0;i<3;i++) {
+    context.currentTime=segment[i*2].when+5-segment[i*2].offset;
+    for(const source of segment.slice(i*2,i*2+2)) source.onended?.();
+    await settle(engine);
+  }
+  assert.equal(engine.state,'ended');
+  assert.equal(engine.snapshot().elapsed,30);
+  assert.equal(engine.snapshot().completed,2);
+  assert.equal(engine.snapshot().peakPcmBytes,3*2*240000*4);
+});
+
+test('rapid seek aborts stale decode, waits for settlement and uses latest position',async()=>{
+  const {context,sources}=fakeContext(); let release, entered;
+  const wait=new Promise(r=>{entered=r}); const requests=[]; let firstSignal;
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:10,loadBlock:async(index,signal)=>{
+    requests.push(index);
+    if(index===3){firstSignal=signal;entered();return new Promise(r=>{release=r;});}
+    return fakeBlock(1);
+  }});
+  await engine.start();
+  const first=engine.seek(16);
+  await wait;
+  const second=engine.seek(27);
+  const third=engine.seek(41);
+  assert.equal(firstSignal.aborted,true);
+  assert.deepEqual(requests,[0,1,3]);
+  release(fakeBlock(1));
+  await Promise.all([first,second,third]);
+  assert.deepEqual(requests,[0,1,3,8,9]);
+  assert.equal(engine.snapshot().elapsed,41);
+  assert.equal(engine.snapshot().seekCount,3);
+  assert.equal(sources.length,4);
+  assert.equal(sources[2].offset,1);
+});
+
+test('seek during suspension preserves paused clock, stop during rebuilding wins',async()=>{
+  const {context,sources}=fakeContext(); let resumeCalls=0;
+  context.resume=async()=>{resumeCalls++;context.state='running'};
+  let release, entered; const wait=new Promise(r=>{entered=r});
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:6,loadBlock:async index=>{
+    if(index===4){entered(); return new Promise(r=>{release=r})}
+    return fakeBlock(1);
+  }});
+  await engine.start(); context.state='suspended'; context.currentTime=1;
+  assert.throws(()=>engine.seek(NaN),/Invalid seek/);
+  assert.throws(()=>engine.seek(-1),/Invalid seek/);
+  assert.throws(()=>engine.seek(31),/Invalid seek/);
+  await engine.seek(7);
+  assert.equal(context.state,'suspended'); assert.equal(resumeCalls,1);
+  assert.equal(engine.snapshot().elapsed,7);
+  const pending=engine.seek(21);
+  await wait; engine.stop(); release(fakeBlock(1)); await pending;
+  assert.equal(engine.state,'stopped'); assert.equal(engine.snapshot().elapsed,21);
+  assert.equal(engine.snapshot().residentBlocks,0);
+  assert.ok(sources.every(s=>s.stopped));
+});
+
+test('seek to final partial block or exact end does not allocate excess PCM',async()=>{
+  const {context,sources}=fakeContext(), requests=[];
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:6,initialTarget:()=>4,
+    loadBlock:async index=>{requests.push(index);return fakeBlock(1)}});
+  await engine.start(); await engine.seek(29.5);
+  assert.deepEqual(requests,[0,1,2,3,5]);
+  assert.equal(sources.at(-1).offset,4.5);
+  assert.equal(engine.snapshot().residentBlocks,1);
+  await engine.seek(30);
+  assert.equal(engine.state,'ended'); assert.equal(engine.snapshot().elapsed,30);
+  assert.equal(engine.snapshot().completed,0);
+  assert.equal(engine.snapshot().residentBlocks,0);
 });

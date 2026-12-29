@@ -100,6 +100,14 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(got["block_ms"]["http_wall_ms"]["mean"], 800)
         self.assertEqual(got["peak_encoded_batch_bytes"], 328000)
 
+    def test_seek_end_is_not_an_uninterrupted_run(self):
+        got = analyze(loaded(120), version="0.0.10",
+                      finalState={"state":"ended","completed":1,"elapsed":600,"seekCount":1,"underruns":0})
+        self.assertEqual(got["seek_count"], 1)
+        self.assertEqual(got["elapsed_s"], 600)
+        self.assertFalse(got["uninterrupted_end"])
+        self.assertEqual(got["blocks_completed"], 1)
+
     def test_final_priority_and_privacy_cli(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -126,3 +134,4 @@ class AnalyzerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

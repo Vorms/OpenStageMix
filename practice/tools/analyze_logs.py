@@ -261,6 +261,9 @@ class RunAnalyzer:
         if self.report.kind in ("start", "checkpoint"):
             outcome = "incomplete"
         expected = data["durationSeconds"] // 5
+        seeks = integer(state.get("seekCount"), 0, 10**9)
+        if seeks is None and tuple(map(int, data["version"].split("."))) < (0, 0, 10):
+            seeks = 0
         completed = integer(state.get("completed"), 0, expected)
         if completed is None:
             completed = self.ended
@@ -312,6 +315,7 @@ class RunAnalyzer:
                 "peak_encoded_batch_bytes": max((b.metrics["peak_encoded_bytes"] for b in accepted if "peak_encoded_bytes" in b.metrics),default=None),
                 "elapsed_s": finite(state.get("elapsed")), "duration_s": data["durationSeconds"],
                 "blocks_completed": completed, "blocks_expected": expected, "underruns": underruns,
+                "seek_count": seeks, "uninterrupted_end": outcome == "ended" and seeks == 0 and completed == expected and underruns == 0,
                 "peak_pcm_mib": round(peak / 1048576, 2) if peak is not None and peak >= 0 else None,
                 "pcm_diagnostics": data.get("audioDiagnostics") if type(data.get("audioDiagnostics")) is bool else None,
                 "invalid_samples_observed": sum(invalid) if invalid else None, "dropped_lines": dropped,
@@ -338,6 +342,8 @@ def render_compact(result):
                      f"underruns={value(row['underruns'])}, peak={value(row['peak_pcm_mib'])} MiB, "
                      f"PCM={value(row['pcm_diagnostics'])}, dropped={value(row['dropped_lines'])}, "
                      f"pauses/resumes observed={row['pause_events_observed']}/{row['resume_events_observed']}.")
+        if row["seek_count"]:
+            lines.append(f"  Navigation run: seeks={row['seek_count']}; elapsed is position, completed counts distinct fully played blocks. Not an uninterrupted endurance result; repeated block timings may be incomplete.")
         if row["startup"]:
             lines.append("  startup: " + ", ".join(f"{x['format']} {x['ms']:.0f} ms" for x in row["startup"]))
         for title, stats in [(k, row["block_ms"][k]) for k in
@@ -373,3 +379,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+

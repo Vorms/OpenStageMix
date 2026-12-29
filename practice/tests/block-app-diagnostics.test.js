@@ -75,6 +75,11 @@ test('block UI automatically reports start and stop, retains failed final report
     assert.equal(ui.start.dataset.state,'paused');
     assert.equal(ui.pause.textContent,'Resume');
 
+    ui.progress.value='11.5';
+    ui.progress.oninput();
+    await ui.progress.onchange();
+    assert.equal(ui.start.dataset.state,'paused');
+    assert.equal(ui.progress.value,11.5);
     await ui.pause.onclick();
     assert.equal(ui.start.dataset.state,'playing');
     assert.equal(ui.tracks.children[0].children[0].textContent,'1 — 01-Origine É');
@@ -108,9 +113,12 @@ test('block UI automatically reports start and stop, retains failed final report
     assert.equal(posts[2].reportId,posts[1].reportId);
     assert.equal(posts[1].format,'wav');
     assert.equal(posts[2].finalState.state,'stopped');
+    assert.equal(posts[2].finalState.seekCount,1);
+    assert.equal(posts[2].finalState.elapsed,11.5);
   } finally {
     ui.stop.onclick?.();
     globalThis.fetch=originalFetch; globalThis.setInterval=originalTimer;
     delete globalThis.document;delete globalThis.window;delete globalThis.AudioContext;
   }
 });
+

@@ -10,8 +10,8 @@ const MIN_LEAD_SECONDS = 0.05;
 
 /**
  * Experimental bounded-buffer player. Fixed 48 kHz mono blocks, one shared
- * AudioContext clock, persistent per-track gain nodes. Pause is external (shared context suspension); no seek or codec
- * conversion. loadBlock(index, signal) is injected; it must decode one block
+ * AudioContext clock, persistent per-track gain nodes. Pause is external (shared context suspension). Seeking rebuilds the
+ * bounded prebuffer on the same sample grid; no codec conversion. loadBlock(index, signal) is injected; it must decode one block
  * of all tracks and honor abort between asynchronous operations.
  */
 export class BlockEngine {
@@ -41,6 +41,9 @@ export class BlockEngine {
     this.pending = null;
     this.stats = {completed: 0, scheduled: 0, peakPcmBytes: 0, underruns: 0};
     this.error = '';
+    this.position = 0;
+    this.completedIndices = new Set();
+    this.seekCount = 0;
   }
   write(message) { try { this.log(message); } catch { /* diagnostics only */ } }
   updateGains() {
@@ -64,14 +67,18 @@ export class BlockEngine {
       residentBlocks: r?.blocks.size ?? 0, capacity: this.capacity,
       preparedBlocks: r ? [...r.blocks.values()].filter(b=>b.buffers!==null).length : 0,
       initialCapacityKnown: Boolean(r?.initialCapacityKnown),
+      seekCount: this.seekCount, startBlock: r?.firstIndex ?? 0,
       reservedPcmBytes: (r?.blocks.size ?? 0) * this.blockBytes,
-      elapsed: r?.startTime == null ? (this.state === 'ended' ? this.totalBlocks * BLOCK_SECONDS : 0) :
-        Math.max(0, Math.min(this.totalBlocks * BLOCK_SECONDS, this.context.currentTime - r.startTime)),
+      elapsed: r?.startTime == null ? (r?.position ?? this.position) :
+        Math.max(r.position, Math.min(this.totalBlocks * BLOCK_SECONDS, this.context.currentTime - r.startTime)),
       duration: this.totalBlocks * BLOCK_SECONDS, contextState: this.context.state, error: this.error};
   }
   start() {
     if (this.run || this.pending || this.state === 'disposed') throw new Error('Stop or wait for previous run.');
-    const r = {controller: new AbortController(), blocks: new Map(), next: 0, startTime: null};
+    const r = this.newRun(0);
+    this.position = 0;
+    this.seekCount = 0;
+    this.completedIndices.clear();
     this.run = r;
     this.stats = {completed: 0, scheduled: 0, peakPcmBytes: 0, underruns: 0};
     this.error = '';
@@ -97,10 +104,54 @@ export class BlockEngine {
         await this.reserveAndLoad(r);
         if (!this.current(r)) return;
       }
-      r.startTime = this.context.currentTime + LEAD_SECONDS;
-      for (const entry of r.blocks.values()) this.schedule(r, entry);
-      this.state = 'playing';
-      this.write(`Playback started at audio clock ${r.startTime.toFixed(3)} s.`);
+      this.beginPlayback(r);
+    });
+  }
+  /** A new timeline segment; position is rounded to the common 48 kHz grid. */
+  newRun(position) {
+    const firstIndex = Math.floor(position / BLOCK_SECONDS);
+    return {controller: new AbortController(), blocks: new Map(), next: firstIndex,
+      nextScheduled: firstIndex, firstIndex, position, startTime: null};
+  }
+  beginPlayback(r) {
+    r.startTime = this.context.currentTime + LEAD_SECONDS - r.position;
+    for (const entry of r.blocks.values()) this.schedule(r, entry);
+    this.state = 'playing';
+    this.write(`Playback started at audio clock ${(r.startTime+r.position).toFixed(3)} s.`);
+  }
+  /** Seek while playing or rebuilding. Keep the externally suspended clock
+   * suspended; only the original Play gesture resumes it. Old decoder work
+   * must settle before another reservation. Last request (or Stop) wins. */
+  seek(seconds) {
+    const old = this.run;
+    if (!old?.initialCapacityKnown || !(this.state === 'playing' || (this.state === 'buffering' && this.seekCount)))
+      throw new Error('Seek requires a selected audio format.');
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds > this.totalBlocks*BLOCK_SECONDS)
+      throw new RangeError('Invalid seek position.');
+    const position = Math.round(seconds*BLOCK_RATE)/BLOCK_RATE;
+    const previous = this.pending;
+    this.stopRun(old, 'buffering');
+    this.position = position;
+    this.seekCount++;
+    this.write(`Seek requested: ${position.toFixed(3)} s (request ${this.seekCount}).`);
+    if (position === this.totalBlocks*BLOCK_SECONDS) {
+      this.state = 'ended';
+      this.write('Seek reached song end; not an uninterrupted endurance run.');
+      return previous ?? Promise.resolve();
+    }
+    const r = this.newRun(position);
+    r.initialCapacityKnown = true;
+    this.run = r;
+    return this.launch(r, async () => {
+      if (previous) await previous;
+      if (!this.current(r)) return;
+      const limit = Math.min(this.totalBlocks, r.firstIndex+this.capacity);
+      while (r.next < limit) {
+        await this.reserveAndLoad(r);
+        if (!this.current(r)) return;
+      }
+      this.beginPlayback(r);
+      this.write(`Seek ready: ${position.toFixed(3)} s.`);
     });
   }
   current(r) { return this.run === r && !r.controller.signal.aborted; }
@@ -132,7 +183,8 @@ export class BlockEngine {
     return entry;
   }
   schedule(r, entry) {
-    const when = r.startTime + entry.index * BLOCK_SECONDS;
+    const offset = Math.max(0, r.position-entry.index*BLOCK_SECONDS);
+    const when = r.startTime + entry.index * BLOCK_SECONDS + offset;
     // Every source is created before calling start; do not log in the start loop.
     for (let i = 0; i < this.tracks; i++) {
       const source = this.context.createBufferSource();
@@ -143,11 +195,12 @@ export class BlockEngine {
     }
     const lead = when - this.context.currentTime;
     if (lead < MIN_LEAD_SECONDS) throw new Error(`Underrun: block ${entry.index + 1} missed its scheduling deadline. Lead=${(lead * 1000).toFixed(1)} ms; minimum=${MIN_LEAD_SECONDS * 1000} ms.`);
-    for (const source of entry.sources) source.start(when);
+    for (const source of entry.sources) source.start(when, offset);
     const remaining = when - this.context.currentTime;
     if (remaining < 0) throw new Error(`Underrun: block ${entry.index + 1} start calls crossed deadline. Lead=${(remaining * 1000).toFixed(1)} ms.`);
     entry.buffers = null; // BufferSources now own the decoded samples.
     this.stats.scheduled++;
+    r.nextScheduled = entry.index+1;
     this.write(`Block ${entry.index + 1} scheduled at ${when.toFixed(3)} s; lead ${(when-this.context.currentTime).toFixed(3)} s; ${this.tracks} sources.`);
   }
   sourceEnded(r, entry, source) {
@@ -156,12 +209,14 @@ export class BlockEngine {
     entry.sources.delete(source);
     if (!this.current(r) || entry.sources.size) return;
     r.blocks.delete(entry.index);
-    this.stats.completed++;
+    if (entry.index*BLOCK_SECONDS >= r.position) this.completedIndices.add(entry.index);
+    this.stats.completed = this.completedIndices.size;
     this.write(`Block ${entry.index + 1} ended; ${this.stats.completed}/${this.totalBlocks} complete.`);
-    if (this.stats.completed === this.totalBlocks) {
+    if (r.nextScheduled === this.totalBlocks && r.blocks.size === 0) {
+      this.position = this.totalBlocks * BLOCK_SECONDS;
       this.run = null;
       this.state = 'ended';
-      this.write('Test complete; all blocks ended.');
+      this.write(this.seekCount ? 'Playback reached end after seek.' : 'Test complete; all blocks ended.');
       return;
     }
     this.pump(r);
@@ -177,11 +232,11 @@ export class BlockEngine {
   /** Called by a UI timer as a watchdog; scheduling itself uses audio time. */
   check() {
     const r = this.run;
-    if (this.state === 'playing' && r && this.stats.scheduled < this.totalBlocks) {
-      const when = r.startTime + this.stats.scheduled * BLOCK_SECONDS;
+    if (this.state === 'playing' && r && r.nextScheduled < this.totalBlocks) {
+      const when = r.startTime + r.nextScheduled * BLOCK_SECONDS;
       const clock = this.context.currentTime;
       if (clock >= when - MIN_LEAD_SECONDS)
-        this.fail(r, new Error(`Underrun: next block ${this.stats.scheduled + 1} was not ready. Lead=${((when-clock)*1000).toFixed(1)} ms; minimum=${MIN_LEAD_SECONDS * 1000} ms.`));
+        this.fail(r, new Error(`Underrun: next block ${r.nextScheduled + 1} was not ready. Lead=${((when-clock)*1000).toFixed(1)} ms; minimum=${MIN_LEAD_SECONDS * 1000} ms.`));
     }
     return this.snapshot();
   }
@@ -192,6 +247,7 @@ export class BlockEngine {
     this.stopRun(r, 'error');
   }
   stopRun(r, state) {
+    this.position = this.snapshot().elapsed;
     this.run = null;
     r.controller.abort();
     for (const entry of r.blocks.values()) {
@@ -215,3 +271,4 @@ export class BlockEngine {
     this.state = 'disposed';
   }
 }
+

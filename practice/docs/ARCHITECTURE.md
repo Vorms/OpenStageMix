@@ -182,3 +182,27 @@ and distinguishes summed HTTP service time from batch wall-clock time.
 The first block still drives selection; initial capacity remains fixed.
 Preparation progress counts accepted blocks/decoded tracks; before the
 initial target is known it is indeterminate. Playback clock is unchanged.
+
+
+### Navigation increment (v0.0.10)
+
+BlockEngine owns an explicit timeline segment per seek. The old segment is
+aborted and its scheduled sources disconnected; new reservation waits for
+any outstanding non-abortable decode and checks segment identity afterward.
+Successive seeks supersede the previous segment and Stop clears it. Rebuild
+uses the existing chosen loader and capacity. For position P on the 48 kHz
+grid, first index is floor(P/5); first source offset is P minus 5*index.
+The new origin is current audio clock + 150 ms minus P; later blocks retain
+the common grid. The watchdog uses the segment's next unscheduled index,
+not a cumulative count. Persistent track gains and externally owned
+PauseTransport are not replaced. A seek never resumes a suspended context;
+the UI disables seek during the initial format selection and during an
+asynchronous pause/resume transition. Logical PCM cap remains unchanged.
+The current implementation re-fetches rather than caches blocks.
+
+Elapsed snapshots report current position (including backward seeks and
+stopped/error position), not maximum reached position. A distinct set
+counts fully played blocks; partial first blocks and skipped blocks do
+not count. A seek counter distinguishes navigation from endurance. The
+analyzer's existing per-index retained timing remains limited for repeated
+seeks. Automatic report collection and engineering overrides are retained.

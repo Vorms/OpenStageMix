@@ -299,3 +299,22 @@ into Git or an agent context. Continue physical playback validation separately.
   actual setting, evaluate HTTP wall and engine percentiles and underruns.
   Complete at least one full run per configuration, repeat variability.
   Interrupted runs are incomplete. No code change between trials.
+
+
+### v0.0.10 navigation increment acceptance
+
+- Node mock tests: seek offsets on every track and subsequent common
+  schedule; gain retention; partial final block and exact endpoint; invalid
+  bounds; repeated seeks while an old decoder is pending; Stop during rebuild;
+  no resume on paused seek; peak logical PCM bound. UI test seeks while
+  paused, preserves labels/gains and reports actual position and seek count.
+- Python analyzer: a navigation run reaching the endpoint is not classified
+  as an uninterrupted endurance result.
+- Browser runner: existing uninterrupted regression plus a paused seek to
+  2.5 seconds before end and explicit resume; expect correct position, end,
+  and no underrun. Repeat WAV and AAC separately when installed/supported.
+- Physical PC/Nemone: manually seek back and forward, partial blocks,
+  repeated seek, pause/resume, stop during rebuild, endpoint; listen for
+  synchronization and discontinuities beyond the intentional rebuffer.
+  Separate untouched full 600-second run confirms original semantics.
+- No browser or device acceptance claim from fake contexts.

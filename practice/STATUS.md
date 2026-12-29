@@ -638,3 +638,26 @@ CPU or acoustic instrumentation data. Full results, limitations, and
 approved three-increment development plan: [v0.0.9 physical validation
 and v0.0.10 plan](docs/V009_VALIDATION_V010_PLAN.md).
 Documentation-only checkpoint; no client changes, version stays 0.0.9.
+
+
+## 2026-12-28/29 — v0.0.10 first increment: navigation
+
+Approved first development lot: interactive playback position, sample-grid
+seek and bounded reconstruction, preserved mixer and pause state, latest
+seek wins, Stop cancels. Existing automatic format and initial capacity,
+HTTP parallel settings, PCM cap and loader checks remain unchanged. No
+cache reuse in this increment. Distinct fully completed blocks and seek
+count prevent interpreting navigation as uninterrupted playback; elapsed is
+position rather than maximum position. Analyzer flags navigation and remains
+backward compatible. Future resilience, adaptive policy and durable numeric
+telemetry are not implemented yet.
+
+Verification from pinned v0.0.9 source (Node 24.24.0, Python 3.12.16):
+baseline 69/69 JS, 35/35 Python; updated 73/73 JS and 36/36 Python.
+JavaScript syntax and Python compilation checks passed. Playwright
+Chromium launch blocked by missing chromium_headless_shell executable;
+updated browser test not executed here. Physical PC/Nemone tests pending.
+No private audio, logs, IDs or host addresses committed. Draft PR remains
+unmerged. Next: local Codex verifies the browser runner and maintainer
+validates navigation plus uninterrupted full-song regression, then proceed
+with the network resilience lot.

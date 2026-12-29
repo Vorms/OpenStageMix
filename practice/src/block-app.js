@@ -26,9 +26,9 @@ const queue = new ReportQueue({storage});
 const clientId = getClientId(storage);
 const testConfig = parseTestConfig(window.location?.search??'');
 const forcedFormat = testConfig.format;
-let startupTrack = null;
+let startupTrack = null, scrubbing = false;
 const checkpointMillis = 120000;
-let lastReportAt = 0, finalQueued = false, lastElapsed = 0, formats = [];
+let lastReportAt = 0, finalQueued = false, formats = [];
 $('duration-label').hidden = !forcedFormat;
 let playbackManifest = null, trackNames = null, namesPending = false, namesRequest;
 const log = {write(message) {
@@ -39,7 +39,7 @@ $('diagnostics').ontoggle = () => { if ($('diagnostics').open) panelLog.render(p
 $('clear').onclick = () => panelLog.clear();
 function enqueueReport(kind, snapshot) {
   if (!runInfo || !archive.lines.length) return;
-  const finalState = snapshot ? {...snapshot,elapsed:Math.max(lastElapsed,snapshot.elapsed)} : null;
+  const finalState = snapshot ?? null;
   const reportLog = archive.snapshot();
   // Checkpoints are small and bounded; the final report carries the full retained archive.
   if (kind !== 'final') {
@@ -66,13 +66,15 @@ function refresh() {
   $('start').disabled = active || busy || queue.pending || namesPending || !formats.length;
   const starting = namesPending || s?.state==='buffering';
   $('startup-progress').hidden = !starting;
-  $('progress').hidden = starting;
+  const seeking = Boolean(s?.seekCount && s.state==='buffering');
+  $('progress').hidden = starting && !seeking;
+  $('progress').disabled = !active || (starting && !seeking) || Boolean(transport?.pending);
   if (starting) {
     const bar = $('startup-progress');
     if (s?.state==='buffering' && s.initialCapacityKnown) {
       const prepared = s.preparedBlocks;
-      const extra = startupTrack?.index===prepared ? startupTrack.decoded : 0;
-      bar.max = s.capacity*16;
+      const extra = startupTrack?.index===s.startBlock+prepared ? startupTrack.decoded : 0;
+      bar.max = Math.min(s.capacity, s.duration/5-s.startBlock)*16;
       bar.value = Math.min(bar.max,prepared*16+extra);
       $('status').textContent = `Preparing music · ${Math.floor(bar.value/bar.max*100)}%`;
     } else {
@@ -85,7 +87,6 @@ function refresh() {
     if (!namesPending) { if (formats.length) $('status').textContent = 'Ready.'; void deliverReports(); }
     return;
   }
-  lastElapsed = Math.max(lastElapsed,s.elapsed);
   if (!active && !busy && runInfo && !finalQueued) {
     finalQueued = true;
     enqueueReport('final',s);
@@ -108,7 +109,7 @@ function refresh() {
   $('stop').disabled = !active;
   $('duration').disabled = active || busy;
   $('progress').max = s.duration;
-  $('progress').value = s.elapsed;
+  if (!scrubbing) $('progress').value = s.elapsed;
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
   if (!starting) $('status').textContent = `${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
@@ -204,7 +205,7 @@ $('start').onclick = async () => {
     archive.reset();
     panelLog.clear();
     $('report-status').textContent = queue.storageFailed ? 'Local report storage is unavailable.' : '';
-    finalQueued = false; lastElapsed = 0; lastReportAt = Date.now(); startupTrack = null;
+    finalQueued = false; scrubbing = false; lastReportAt = Date.now(); startupTrack = null;
     runInfo = {clientId,runId:randomId(),startedAt: new Date().toISOString(), format,
       durationSeconds: totalBlocks * 5, parallel: testConfig.parallel, testMode: Boolean(forcedFormat),
       userAgent: navigator.userAgent, platform: navigator.platform,
@@ -260,15 +261,30 @@ $('pause').onclick = async () => {
   catch (e) { log.write('Pause/resume failed: '+String(e.message??e)); $('report-status').textContent = 'Pause/resume failed: '+String(e.message??e); }
   finally { refresh(); }
 };
-$('stop').onclick = () => {lastElapsed=Math.max(lastElapsed,engine?.snapshot().elapsed??0); engine?.stop(); log.write('Stop requested.'); refresh();};
+$('progress').oninput = () => { scrubbing = true; };
+$('progress').onpointercancel = () => { scrubbing = false; refresh(); };
+$('progress').onblur = () => { scrubbing = false; refresh(); };
+$('progress').onchange = async () => {
+  const position = Number($('progress').value);
+  scrubbing = false;
+  if ($('progress').disabled || transport?.pending || !engine) return;
+  startupTrack = null;
+  try {
+    const pending = engine.seek(position);
+    refresh();
+    await pending;
+  } catch (e) { log.write('Seek rejected: '+String(e.message??e)); }
+  finally { refresh(); }
+};
+$('stop').onclick = () => {scrubbing=false; engine?.stop(); log.write('Stop requested.'); refresh();};
 setInterval(refresh,250);
 void refreshTrackNames();
 window.addEventListener('online',()=>{queue.nextRetry=0;refresh();});
 window.addEventListener('pagehide',()=>{
   if (runInfo && !finalQueued) {
     log.write('Page closed; report queued for next visit.');
-    if (engine) lastElapsed=Math.max(lastElapsed,engine.snapshot().elapsed);
     engine?.stop(); finalQueued=true; enqueueReport('final',engine?.snapshot());
   }
   namesRequest?.abort(); audioDiagnostics?.dispose(); engine?.dispose(); context?.close().catch(()=>{});
 });
+
