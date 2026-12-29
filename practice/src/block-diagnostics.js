@@ -43,6 +43,7 @@ export class BlockAudioDiagnostics {
     this.probe = new EngineDiagnostics(engine.context, engine.gains, log);
     this.write('Context: ' + JSON.stringify(contextDetails(engine.context)));
     this.gains('initial');
+    if(engine.outputRouter)this.write('Mix probe is pre-routing mono; channel isolation requires stereo output test.');
   }
   write(message) { try { this.log('[audio] ' + message); } catch { /* observation only */ } }
   decoded(index, buffers) {
@@ -70,3 +71,4 @@ export class BlockAudioDiagnostics {
   }
   dispose() { this.probe.dispose(); }
 }
+

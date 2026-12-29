@@ -363,6 +363,9 @@ class RunAnalyzer:
         window_remaining = integer(state.get("recoveryWindowRemaining"), 0, 6)
         if tuple(map(int, data["version"].split("."))) < (0, 0, 11):
             recovery_attempts = recoveries = retries = 0
+        raw_routes = state.get("trackRoutes")
+        routes = raw_routes if (isinstance(raw_routes, list) and 1 <= len(raw_routes) <= 16
+            and all(route in ("left", "centre", "right") for route in raw_routes)) else None
         network_incidents = integer(state.get("networkIncidents"), 0, 10**9)
         network_probes = integer(state.get("networkProbes"), 0, 10**9)
         network_seamless = integer(state.get("networkSeamless"), 0, 10**9)
@@ -420,6 +423,8 @@ class RunAnalyzer:
                 "http_retries": retries, "recovery_rearms": rearms, "recovery_incident_attempts": incident_attempts,
                 "recovery_attempts_remaining": attempts_remaining, "recovery_window_remaining": window_remaining,
                 "connectivity": connectivity_summary(data, receipts), "manual_reconnects": integer(state.get("manualReconnects"), 0, 10**9),
+                "stereo_available": state.get("stereoAvailable") if type(state.get("stereoAvailable")) is bool else None,
+                "track_routes": routes,
                 "prepared_before_play": state.get("preparedBeforePlay") if type(state.get("preparedBeforePlay")) is bool else None,
                 "preparation_ms": finite(state.get("preparationMs")),
                 "network_discovery_timeouts": integer(state.get("networkDiscoveryTimeouts"), 0, 10**9),
@@ -459,6 +464,8 @@ def render_compact(result):
             lines.append(f"  HTTP retries={value(row['http_retries'])}, recoveries={value(row['recoveries'])}/{value(row['recovery_attempts'])}; a recovery run is not uninterrupted.")
         if row["recovery_rearms"] is not None:
             lines.append(f"  Recovery budget: rearms={row['recovery_rearms']}, incident attempts={value(row['recovery_incident_attempts'])}, available={value(row['recovery_attempts_remaining'])}, rolling-window available={value(row['recovery_window_remaining'])}.")
+        if row["track_routes"] is not None:
+            lines.append(f"  Stereo available={value(row['stereo_available'])}; track routes={row['track_routes']}.")
         if row["prepared_before_play"] is not None:
             lines.append(f"  Prepared before Play={row['prepared_before_play']}; preparation ms={value(row['preparation_ms'])}.")
         if row["network_discovery_timeouts"] is not None:

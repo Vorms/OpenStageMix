@@ -1,4 +1,5 @@
 import {ConnectivityTrace} from './server-availability.js';
+import {TRACK_ROUTES} from './track-output-router.js';
 import {BlockEngine} from './block-engine.js';
 import {loadWavBlock} from './block-loader.js';
 import {createM4aLoader} from './m4a-block-loader.js';
@@ -183,6 +184,7 @@ function setDurationOptions() {
 
 function buildControls() {
   $('tracks').replaceChildren();
+  $('routing-status').textContent=engine.outputRouter.stereo?'':'Left/right routing unavailable on this output.';
   for (let i = 0; i < 16; i++) {
     const row = document.createElement('div'); row.className = 'track';
     const track = trackNames?.[i];
@@ -200,6 +202,21 @@ function buildControls() {
       box.type='checkbox'; box.onchange=()=>{engine.setTrack(i,property,box.checked); controlChanged(i,property,box.checked);};
       label.append(box,caption); row.append(label);
     }
+    const route=document.createElement('select');
+    route.className='track-route';
+    route.setAttribute('aria-label', `Output: ${name.textContent}`);
+    for (const value of TRACK_ROUTES) {
+      const option=document.createElement('option');
+      option.value=value;option.textContent=value[0].toUpperCase()+value.slice(1);
+      route.append(option);
+    }
+    route.value=engine.outputRouter.routes[i];
+    route.disabled=!engine.outputRouter.stereo;
+    route.onchange=()=>{
+      engine.setTrack(i,'route',route.value);
+      controlChanged(i,'route',route.value);
+    };
+    row.append(route);
     $('tracks').append(row);
   }
 }

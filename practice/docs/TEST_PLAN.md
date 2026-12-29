@@ -434,3 +434,24 @@ into Git or an agent context. Continue physical playback validation separately.
   block boundaries. Check level, clipping, physical headphones, mono
   output behavior and usability on Nemone. Keep 16 mono buffers and
   the scheduling clock unchanged.
+
+### v0.0.16 output routing acceptance
+
+- Deterministic node mocks: one merger, exact input mapping, centre
+  unity, independent branch coefficients, no gain changes, smoothing,
+  invalid route rejection, direct mono fallback and disposal. Existing
+  engine tests now exercise stereo graph and route retention across seek,
+  pause, automatic recovery and manual reconnect.
+- Browser: OfflineAudioContext renders known elementary constant
+  samples solely for channel verification. Validate two adjacent blocks,
+  centre equality to previous direct path, swapped split, hard left/right,
+  mute, solo and mono fallback. Real-time UI tests check initial centre,
+  selectors and retained assignment. Run in WAV and AAC; offline result
+  is not physical sound acceptance.
+- On PC and low-performance Nemone, use stereo headphones and AAC 3/8.
+  Solo an audible track, switch left/centre/right, change level/mute/solo;
+  check independent tracks in opposite ears, pause/seek and a Wi-Fi
+  reconnect. Listen for clicks after switching and at block boundaries.
+  Confirm version, expected logical PCM reserve, unchanged timeline,
+  no accidental auto-play and retained routing in compact report.
+  Repeat representative endurance and late-network tests separately.

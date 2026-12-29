@@ -926,3 +926,42 @@ the selected track to one speaker/headphone channel. Avoid expanding PCM
 channels or changing the sample grid. Validate channel isolation, centre
 level, mono-device behaviour, gain interaction, and persistence across
 pause, seek and recovery before release. No routing changes in v0.0.15.
+
+### v0.0.16 — Assign each track to Left / Centre / Right
+
+The v0.0.15 physical tests on the low-performance Nemone tablet and
+variable Mexico Wi-Fi reported three successful automatic recoveries in
+AAC: 2/2 with two blocks and sequential acquisition, 1/1 with three blocks
+and eight concurrent requests. Initial preparation was 2.644/3.118 s;
+logical PCM was 29.30/43.95 MiB. The 3/8 setting is the preferred
+engineering reference, not a new default. Short seamless outages, the
+55–60 s late discovery boundary and a ten-minute uninterrupted v0.0.15
+run remain to validate. The user reported a possible initial audio
+silence; the cause has not been verified.
+
+Each track now has a Left / Centre / Right selector in blocks.html.
+Centre (default) reproduces the old mono-to-stereo level: the post-level,
+mute and solo signal is sent at unity to both channels. Left and Right
+send it exclusively to the respective channel. Existing volume and
+normalization stay unchanged. Changes during playback are smoothed with
+a 5 ms time constant; allow a short settling interval before assessing
+channel silence. A declared mono output or unavailable merger retains
+the previous direct path and disables routing controls. Physical stereo
+requires a stereo-capable output/headphones; browser routing does not
+override OS mono audio or physical wiring.
+
+Routing persists across block refill, pause, seek and automatic/manual
+reconstruction within one prepared run. A new preparation starts at
+Centre (as with existing level/mute/solo reset). No settings persistence
+across reload or new song yet. No new multichannel file format, server
+traffic, PCM reservation or buffer policy; the small extra audio graph
+may add CPU work and is not yet measured on the target tablet.
+Diagnostics log route assignments by numbered track only; existing
+optional mono mix probe is pre-routing, not proof of channel isolation.
+
+Browser runner includes an OfflineAudioContext graph check against the
+old direct centre path, exclusive channel output, mute/solo, mono
+fallback, and two adjacent blocks. Run on PC in WAV and AAC. Physical
+test with stereo headphones: solo one audible track, switch Left,
+Centre, Right, check volume and mute, then pause/seek/reconnect and
+verify assignment stays the same. Repeat with diagnostics off.

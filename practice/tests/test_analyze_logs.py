@@ -57,6 +57,15 @@ class AnalyzerTests(unittest.TestCase):
             self.assertNotIn(run,json.dumps(c))
             self.assertIsNone(connectivity_summary(data)["server_received"])
 
+    def test_stereo_routes_are_allowlisted(self):
+        row = analyze("test", version="0.0.16", finalState={"state":"ended",
+            "stereoAvailable":True,"trackRoutes":["left","centre","right"]})
+        self.assertEqual(row["track_routes"],["left","centre","right"])
+        self.assertIs(row["stereo_available"],True)
+        bad = analyze("test", finalState={"trackRoutes":["private-name"]})
+        self.assertIsNone(bad["track_routes"])
+        self.assertIsNone(analyze("legacy")["track_routes"])
+
     def test_preparation_and_timeout_counters(self):
         got = analyze("test", version="0.0.15", finalState={"state":"error",
             "preparedBeforePlay":True, "preparationMs":1800,

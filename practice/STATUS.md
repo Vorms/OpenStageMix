@@ -774,3 +774,26 @@ Local Node 24.24.0: 101/101 JS; Python 3.12.16: 42/42 tests;
 syntax/compile checks pass. Playwright Chromium executable unavailable
 here; updated browser runner and physical PC/Nemone tests pending.
 No private music/logs committed; draft PR remains unmerged.
+
+## 2026-12-29 — v0.0.15 physical results; v0.0.16 track routing
+
+Nemone, variable Mexico Wi-Fi, AAC v0.0.15:
+Test A 2/1: preparation 2.644 s, 29.30 MiB logical PCM, automatic
+recoveries 2/2, offline 10.87/37.44 s, rearm 2, no underrun, manual stop.
+Test B 3/8: preparation 3.118 s, 43.95 MiB logical PCM, network offline
+14.274 s, server detected 320 ms after browser online, reconstruction
+3.007 s, stopped at 80 s and resumed exactly there, recovery/rearm 1/1,
+zero underrun, manual stop. Reported mean renewal 1.624 vs 1.080 s;
+limited observations under variable conditions, not causal comparison.
+3/8 is engineering reference; default policy unchanged. Seamless short
+outage, late 55–60 s discovery, ten-minute uninterrupted v0.0.15
+acceptance pending. User reported potential initial silence, not proven.
+
+Approved v0.0.16: Left/Centre/Right per mono track after existing volume,
+mute, solo; unity centre; persistent output graph through same-run
+transport transitions; disabled controls on detected mono output.
+No modification of network deadlines, loading, PCM or scheduling.
+Node 24.24.0: 103/103 JS; Python 3.12.16: 43/43 tests. JS/Python
+syntax checks pass. Offline Web Audio and physical speaker channel
+verification prepared but not run here (Chromium binary missing).
+No private recordings/logs committed. Draft PR remains unmerged.

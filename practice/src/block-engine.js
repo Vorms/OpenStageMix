@@ -3,6 +3,7 @@ import {TransientHttpError, abortableDelay} from './http-recovery.js';
 import {RecoveryBudget, RECOVERY_STABLE_SECONDS} from './recovery-budget.js';
 import {NetworkWindow, NETWORK_WINDOW_MS, REBUILD_WINDOW_MS, NETWORK_PROBE_INTERVAL_MS} from './server-availability.js';
 import {effectiveGains} from './engine.js';
+import {TrackOutputRouter} from './track-output-router.js';
 
 export const BLOCK_SECONDS = 5;
 export const BLOCK_RATE = 48000;
@@ -51,11 +52,8 @@ export class BlockEngine {
     this.levels = Array(tracks).fill(0.5);
     this.muted = Array(tracks).fill(false);
     this.solo = Array(tracks).fill(false);
-    this.gains = Array.from({length: tracks}, () => {
-      const gain = context.createGain();
-      gain.connect(context.destination);
-      return gain;
-    });
+    this.gains = Array.from({length: tracks}, () => context.createGain());
+    this.outputRouter = new TrackOutputRouter(context,this.gains);
     this.updateGains();
     this.state = 'idle';
     this.run = null;
@@ -78,6 +76,7 @@ export class BlockEngine {
   }
   setTrack(i, property, value) {
     if (!Number.isInteger(i) || i < 0 || i >= this.tracks) throw new RangeError('Invalid track');
+    if (property === 'route') {this.outputRouter.setRoute(i,value);return;}
     if (property === 'level') {
       if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError('Invalid level');
       this.levels[i] = value;
@@ -91,7 +90,7 @@ export class BlockEngine {
     const r = this.run;
     const budget = this.recoveryBudget.remaining();
     const network=this.networkIncident;
-    return {state: this.state, busy: Boolean(this.pending), ...this.stats, preparedBeforePlay:this.preparedBeforePlay, preparationMs:this.preparationMs,
+    return {state: this.state, busy: Boolean(this.pending), ...this.stats, stereoAvailable:this.outputRouter.stereo, trackRoutes:[...this.outputRouter.routes], preparedBeforePlay:this.preparedBeforePlay, preparationMs:this.preparationMs,
       ...this.networkStats,networkWaiting:Boolean(network), networkPhase:network?.phase??null, manualReconnectAvailable:this.manualReconnectAvailable, manualReconnects:this.manualReconnects, networkWaitMs:this.networkStats.networkWaitMs+(network?.elapsed()??0),
       remainingAudio: r?.startTime == null ? 0 : Math.max(0,r.startTime+r.nextScheduled*BLOCK_SECONDS-Math.max(this.context.currentTime,r.startTime+r.position)),
       residentBlocks: r?.blocks.size ?? 0, capacity: this.capacity,
@@ -566,7 +565,7 @@ export class BlockEngine {
   }
   dispose() {
     this.stop();
-    this.gains.forEach(g => g.disconnect());
+    this.outputRouter.dispose();
     this.state = 'disposed';
   }
 }

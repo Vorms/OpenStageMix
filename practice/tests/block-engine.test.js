@@ -5,9 +5,10 @@ import {loadWavBlock} from '../src/block-loader.js';
 
 function fakeContext() {
   const sources = [];
-  const context = {sampleRate: BLOCK_RATE, state:'running', currentTime: 0, destination: {},
+  const context = {sampleRate: BLOCK_RATE, state:'running', currentTime: 0, destination: {channelCount:2},
     resume: async()=>{},
-    createGain:()=>({gain:{value:0,setValueAtTime(v){this.value=v}},connect(){},disconnect(){}}),
+    createGain:()=>({gain:{value:0,setValueAtTime(v){this.value=v},cancelScheduledValues(){},setTargetAtTime(v){this.value=v}},connect(){},disconnect(){}}),
+    createChannelMerger:()=>({connect(){},disconnect(){}}),
     createBufferSource:()=>{
       const s={start(when,offset=0){this.when=when;this.offset=offset},stop(){this.stopped=true},connect(){},disconnect(){this.disconnected=true}};
       sources.push(s); return s;
@@ -180,6 +181,8 @@ test('seek rebuilds the common grid, preserves mix and does not claim skipped bl
     loadBlock:async index=>{requests.push(index);return fakeBlock(2)}});
   await engine.start();
   engine.setTrack(0,'mute',true);
+  engine.setTrack(0,'route','left');engine.setTrack(1,'route','right');
+  const router=engine.outputRouter;
   const old=sources.slice();
   context.currentTime=1;
   await engine.seek(17.25);
@@ -187,6 +190,8 @@ test('seek rebuilds the common grid, preserves mix and does not claim skipped bl
   assert.deepEqual(requests,[0,1,2,3,4,5]);
   assert.equal(engine.snapshot().elapsed,17.25);
   assert.equal(engine.snapshot().seekCount,1);
+  assert.equal(engine.outputRouter,router);
+  assert.deepEqual(engine.snapshot().trackRoutes,['left','right']);
   assert.equal(engine.gains[0].gain.value,0);
   const segment=sources.slice(old.length);
   assert.ok(segment.slice(0,2).every(s=>s.offset===2.25 && Math.abs(s.when-1.15)<1e-9));
@@ -275,7 +280,7 @@ test('recover a late watchdog without skipping unheard audio or overlapping old 
       }
       return fakeBlock(2);
     }});
-  engine.setTrack(1,'mute',true);await engine.start();
+  engine.setTrack(1,'mute',true);engine.setTrack(0,'route','right');await engine.start();
   const origin=sources[0].when;
   context.currentTime=origin+5;endBlock(sources,0,2);await wait;
   context.currentTime=origin+10.25;
@@ -292,6 +297,7 @@ test('recover a late watchdog without skipping unheard audio or overlapping old 
   assert.deepEqual(requests,[0,1,2,2,3]);
   assert.equal(engine.snapshot().elapsed,10);
   assert.equal(engine.gains[1].gain.value,0);
+  assert.deepEqual(engine.snapshot().trackRoutes,['right','centre']);
   assert.ok(sources.slice(4,6).every(s=>s.offset===0 && Math.abs(s.when-(context.currentTime+.15))<1e-8));
   assert.equal(engine.snapshot().peakPcmBytes,2*2*240000*4);
 });
@@ -488,6 +494,7 @@ test('manual reconnect after timeout resumes exact drained position with unchang
     loadBlock:async i=>{if(i>=2&&offline)throw new TransientHttpError('offline');return fakeBlock(1);}});
   await engine.start();
   engine.gains[0].gain.value=.37;
+  engine.setTrack(0,'route','right');
   const origin=sources[0].when;
   context.currentTime=origin+5.2;endBlock(sources,0,1);await waiting;
   context.currentTime=origin+10.2;endBlock(sources,1,1);engine.check();
@@ -503,6 +510,7 @@ test('manual reconnect after timeout resumes exact drained position with unchang
   assert.equal(engine.snapshot().manualReconnects,1);
   assert.equal(engine.snapshot().manualReconnectAvailable,false);
   assert.equal(engine.gains[0].gain.value,.37);
+  assert.deepEqual(engine.snapshot().trackRoutes,['right']);
   engine.stop();
   assert.throws(()=>engine.reconnect());
 });
@@ -520,7 +528,7 @@ test('late server return allows reconstruction across discovery deadline',async(
       if(i>=2)await new Promise(r=>setTimeout(r,125));
       return fakeBlock(1);
     }});
-  await engine.start();
+  await engine.start();engine.setTrack(0,'route','left');
   const origin=sources[0].when;
   context.currentTime=origin+5.2;endBlock(sources,0,1);await waiting;
   context.currentTime=origin+10.2;endBlock(sources,1,1);engine.check();
@@ -529,6 +537,7 @@ test('late server return allows reconstruction across discovery deadline',async(
   assert.equal(engine.state,'playing');
   assert.equal(engine.snapshot().elapsed,10);
   assert.equal(engine.snapshot().recoveries,1);
+  assert.deepEqual(engine.snapshot().trackRoutes,['left']);
   engine.stop();
 });
 

@@ -15,11 +15,12 @@ test('observer preserves gain routing and values, returns same PCM, polls and di
   const analyser={fftSize:0, getFloatTimeDomainData(samples){reads++;samples.fill(.25)},disconnect(){this.closed=true}};
   const context={sampleRate:48000,state:'running',currentTime:0,destination,
     createAnalyser:()=>analyser,
-    createGain:()=>({targets:[], gain:{value:0,setValueAtTime(v){this.value=v}},
+    createChannelMerger:()=>({connect(){},disconnect(){}}),
+    createGain:()=>({targets:[], gain:{value:0,setValueAtTime(v){this.value=v},cancelScheduledValues(){},setTargetAtTime(v){this.value=v}},
       connect(t){this.targets.push(t)},disconnect(t){this.targets=this.targets.filter(x=>x!==t)}})};
   const e=new BlockEngine(context,{tracks:2,totalBlocks:2,loadBlock:async()=>[]});
   const d=new BlockAudioDiagnostics(e,m=>log.push(m),()=>time);
-  assert.deepEqual(e.gains[0].targets,[destination,analyser]);
+  assert.deepEqual(e.gains[0].targets,[e.outputRouter.branches[0].left,e.outputRouter.branches[0].right,analyser]);
   assert.equal(e.gains[0].gain.value,.25);
   const buffers=[{getChannelData:()=>new Float32Array([0,.5,-.5,0])}];
   assert.equal(d.decoded(0,buffers),buffers);
@@ -29,7 +30,7 @@ test('observer preserves gain routing and values, returns same PCM, polls and di
   d.poll(); d.poll(); time=1000; d.poll();
   assert.equal(reads,2);
   d.dispose(); d.dispose();
-  assert.deepEqual(e.gains[0].targets,[destination]);
+  assert.deepEqual(e.gains[0].targets,[e.outputRouter.branches[0].left,e.outputRouter.branches[0].right]);
   assert.equal(e.gains[0].gain.value,0);
   assert.equal(contextDetails(context).baseLatency,'unavailable');
 });
@@ -45,3 +46,4 @@ test('unavailable analyser or failed PCM observation does not throw',()=>{
   assert.ok(log.some(x=>x.includes('Mix probe unavailable')));
   d.dispose();
 });
+

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 test('block UI automatically reports start and stop, retains failed final report', async()=>{
-  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label','startup-progress','reconnect'];
+  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label','startup-progress','reconnect','routing-status'];
   const element=()=>({dataset:{},children:[],textContent:'',
     append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]},setAttribute(){},removeAttribute(key){delete this[key]}});
   const ui=Object.fromEntries(ids.map(id=>[id,element()]));
@@ -41,7 +41,8 @@ test('block UI automatically reports start and stop, retains failed final report
     addEventListener(){}
     resume(){resumes++;this.state='running';return Promise.resolve()}
     suspend(){this.state='suspended';return Promise.resolve()}
-    createGain(){return {gain:{value:0,setValueAtTime(v){this.value=v}},connect(){},disconnect(){}}}
+    createGain(){return {gain:{value:0,setValueAtTime(v){this.value=v},cancelScheduledValues(){},setTargetAtTime(v){this.value=v}},connect(){},disconnect(){}}}
+    createChannelMerger(){return {connect(){},disconnect(){}}}
     createAnalyser(){return {fftSize:0,getFloatTimeDomainData(a){a.fill(.1)},disconnect(){}}}
     createBufferSource(){return {start(){starts++;},stop(){},connect(){},disconnect(){}}}
     decodeAudioData(){return Promise.resolve({sampleRate:48000,numberOfChannels:1,length:240000,
@@ -78,6 +79,9 @@ test('block UI automatically reports start and stop, retains failed final report
     assert.equal(ui.progress.max,15);
     assert.equal(ui.log.textContent,'');
     ui.diagnostics.open=true; ui.diagnostics.ontoggle();
+    const route=ui.tracks.children[0].children.at(-1);
+    assert.equal(route.value,'centre');
+    route.value='left';route.onchange();
     await ui.start.onclick();
     assert.equal(resumes,1);
     assert.equal(starts,32);
@@ -124,6 +128,8 @@ test('block UI automatically reports start and stop, retains failed final report
     assert.equal(posts[1].format,'wav');
     assert.equal(posts[2].finalState.state,'stopped');
     assert.equal(posts[2].finalState.seekCount,1);
+    assert.equal(posts[2].finalState.trackRoutes[0],'left');
+    assert.equal(posts[2].finalState.stereoAvailable,true);
     assert.equal(posts[2].finalState.elapsed,11.5);
   } finally {
     ui.stop.onclick?.();

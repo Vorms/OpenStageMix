@@ -315,3 +315,24 @@ bound and recovery budget as v0.0.14.
 
 Planned stereo routing is a separate output-graph change after acceptance,
 not an alteration to decoded block format or timing.
+
+### Per-track stereo output assignment (v0.0.16)
+
+TrackOutputRouter owns a single stereo ChannelMergerNode and two mono
+branch GainNodes per track, downstream of the existing effective mono
+gain. Both branches connect to explicit merger inputs (0 left, 1 right).
+Centre coefficients [1,1], Left [1,0], Right [0,1]; no equal-power centre
+attenuation or gain boost. The old per-track level/normalization and
+mute/solo law is untouched; default centre preserves nominal channel
+amplitude. Only routing AudioParams change, with 5 ms smoothing when
+the context is running, immediate values when suspended. A device
+declared mono (or lacking a merger) uses the direct gain-to-destination
+path. Physical downstream OS/channel mapping is not controlled.
+
+The router lives as long as the BlockEngine; segment rebuilds only
+replace BufferSourceNodes and do not recreate gains, merger or routes.
+Disposal disconnects the graph. Snapshot captures bounded route enum
+array; analyzer allowlists it. Optional diagnostic mono probe remains
+attached before the routing branches. Mono buffers, single clock,
+scheduling and HTTP/recovery policy are unchanged. Additional audio
+graph CPU and allocations are separate from logical decoded PCM.
