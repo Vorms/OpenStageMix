@@ -455,3 +455,23 @@ into Git or an agent context. Continue physical playback validation separately.
   Confirm version, expected logical PCM reserve, unchanged timeline,
   no accidental auto-play and retained routing in compact report.
   Repeat representative endurance and late-network tests separately.
+
+### v0.0.17 adaptive buffer validation
+
+- Deterministic policy: growth on low lead or slow load, bounded at four;
+  one change per observation, two-block short-song cap; stable duration
+  and sample-count hysteresis; interruption invalidates shrink evidence.
+- Mock timeline: grow 2->4 then shrink 4->2 during 45 consecutive blocks;
+  assert no skipped/duplicate requests, no source stops, no clock shifts,
+  no underrun, max four PCM reservations; natural drain before shrink
+  takes effect. Recovery grows once, retains exact position and route.
+- Analyzer: allowlisted bounded event history, no private strings, initial
+  prebuffer exclusion preserved for variable-capacity timing statistics.
+- Browser: fixed WAV/AAC regressions, offline stereo checks independently
+  of hardware output, adaptive scenario with 18 s server outage and
+  target growth. Device tests on mono PC may skip real-time left/right
+  controls only; do not skip offline stereo verification.
+- Nemone: use explicit buffer=auto&parallel=8 and compare fixed 3/8.
+  Allow several minutes of stable audio to see shrink, then cause network
+  loss and check growth, position, memory and audio. Full ten-minute
+  uninterrupted and 55–60 s late-return trials remain desired.

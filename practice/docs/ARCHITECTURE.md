@@ -336,3 +336,25 @@ array; analyzer allowlists it. Optional diagnostic mono probe remains
 attached before the routing branches. Mono buffers, single clock,
 scheduling and HTTP/recovery policy are unchanged. Additional audio
 graph CPU and allocations are separate from logical decoded PCM.
+
+### Adaptive buffer policy (v0.0.17)
+
+AdaptiveBuffer is a deterministic hysteresis controller using block
+preparation wall duration (HTTP + decoding + processing) and scheduling
+lead measured against the audio clock. Startup uses AutomaticBlockLoader's
+existing first-block target. Raise one step for load >=3000 ms or lead
+<1500 ms, and once per network incident. Lower one step only after >=12
+consecutive fast loads (<=2000 ms, lead >=3000 ms) over >=60 audio seconds.
+Pause, seek, retry and recovery invalidate stability. Max target=min(4,
+song block count). Fixed configurations never adapt. No changes to codec
+selection or HTTP batch size within a run.
+
+Target and effective reservation ceiling are separate: while shrinking,
+ceiling=max(target, currently reserved blocks). Existing scheduled
+sources are never stopped for this decision. Pump waits for natural
+release before allocating below the new target. Growth raises the
+ceiling and permits the same single pump to fill it. New recovery segments
+use the target and the previously approved 60+15 s deadlines. Telemetry
+retains counts and last 32 safe decisions, even after text log truncation.
+No guarantee of recovery if sustained transfer/decoding exceeds media
+duration; background timer behavior and actual CPU/memory remain untested.

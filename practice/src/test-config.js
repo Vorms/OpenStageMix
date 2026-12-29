@@ -9,6 +9,7 @@ export function parseTestConfig(search='') {
   if (!['wav','m4a'].includes(test))
     return {format:null,buffer:null,parallel:1};
   const buffer = one('buffer'), parallel = one('parallel');
-  return {format:test,buffer:['2','3','4'].includes(buffer) ? Number(buffer) : 2,
+  return {format:test,buffer:buffer==='auto' ? null : ['2','3','4'].includes(buffer) ? Number(buffer) : 2,
     parallel:['1','2','4','8'].includes(parallel) ? Number(parallel) : 1};
 }
+

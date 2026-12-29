@@ -129,8 +129,8 @@ function refresh() {
   if (!scrubbing) $('progress').value = s.elapsed;
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
-  if (!starting) $('status').textContent = state==='ready' ? `Ready · ${s.capacity*5} s buffered` : `${s.networkWaiting ? 'Reconnecting · '+s.remainingAudio.toFixed(1)+' s buffered · ' : ''}${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
-  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · attempts available ${s.recoveryAttemptsRemaining} · rearms ${s.recoveryRearms} · network incidents ${s.networkIncidents} · probes ${s.networkProbes} · seamless ${s.networkSeamless} · drains ${s.networkDrains} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
+  if (!starting) $('status').textContent = state==='ready' ? `Ready · ${s.capacity*5} s buffered` : `${s.networkWaiting ? 'Reconnecting · '+s.remainingAudio.toFixed(1)+' s buffered · ' : state==='playing' ? s.remainingAudio.toFixed(1)+' s buffered · ' : ''}${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
+  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity}${s.adaptiveBuffer ? ' (auto target '+s.bufferTarget+')' : ''} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · attempts available ${s.recoveryAttemptsRemaining} · rearms ${s.recoveryRearms} · network incidents ${s.networkIncidents} · probes ${s.networkProbes} · seamless ${s.networkSeamless} · drains ${s.networkDrains} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
 }
 /** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
 async function refreshTrackNames() {
@@ -269,6 +269,7 @@ async function prepareMusic() {
     transport = new PauseTransport(context, message=>log.write(message));
     engine = new BlockEngine(context,{totalBlocks,maxRecoveries:2,probeServer:signal=>connectivity.probe(signal),
       initialTarget:()=>testConfig.buffer ?? selector.target,
+      adaptiveBuffer:testConfig.buffer===null,
       loadBlock: async (index, signal) => {
         const buffers = await loadBlock(index, signal);
         signal.throwIfAborted();

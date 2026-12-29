@@ -618,3 +618,64 @@ test('network reconstruction with paused short tail preserves unplayed position 
   assert.equal(engine.snapshot().recoveries,1);
   engine.stop();
 });
+
+test('adaptive growth and natural shrink preserve one grid and never evict a scheduled source',async()=>{
+  const {context,sources}=fakeContext();let wall=0;const requests=[];
+  const engine=new BlockEngine(context,{tracks:16,totalBlocks:45,adaptiveBuffer:true,
+    loadNow:()=>wall,loadBlock:async i=>{requests.push(i);wall+=i===2||i===3?3400:900;return fakeBlock(16);}});
+  await engine.start();
+  const origin=sources[0].when;
+  assert.equal(engine.snapshot().bufferTarget,2);
+  context.currentTime=origin+5;endBlock(sources,0,16);await settle(engine);
+  assert.equal(engine.snapshot().bufferTarget,4);
+  assert.deepEqual(requests,[0,1,2,3,4]);
+  assert.equal(engine.snapshot().peakPcmBytes,4*16*240000*4);
+  let shrank=false,skippedRefill=false;
+  for(let i=1;i<45;i++){
+    const block=sources.slice(i*16,(i+1)*16);
+    assert.equal(block.length,16);
+    assert.ok(block.every(s=>Math.abs(s.when-(origin+i*5))<1e-8&&!s.stopped));
+    const before=engine.snapshot(), count=requests.length;
+    context.currentTime=origin+(i+1)*5;
+    endBlock(sources,i,16);await settle(engine);
+    const after=engine.snapshot();
+    assert.ok(after.residentBlocks<=after.capacity&&after.capacity<=4);
+    if(after.bufferTarget<before.bufferTarget) {
+      shrank=true;
+      assert.ok(after.residentBlocks>=after.bufferTarget||after.state==='ended');
+      assert.equal(after.bufferShrinks,before.bufferShrinks+1);
+    }
+    if(before.bufferTarget<before.capacity&&after.state==='playing'&&requests.length===count)skippedRefill=true;
+  }
+  assert.equal(shrank,true);assert.equal(skippedRefill,true);
+  assert.equal(engine.state,'ended');
+  assert.equal(engine.snapshot().bufferTarget,2);
+  assert.equal(engine.snapshot().bufferGrows,2);
+  assert.equal(engine.snapshot().bufferShrinks,2);
+  assert.equal(engine.snapshot().underruns,0);
+  assert.deepEqual(requests,Array.from({length:45},(_,i)=>i));
+  assert.ok(sources.every(s=>!s.stopped));
+});
+
+test('adaptive network recovery increases target once and preserves exact position and routing',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();let offline=true,entered;
+  const waiting=new Promise(r=>{entered=r});
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:8,adaptiveBuffer:true,maxRecoveries:2,
+    networkTimeoutMs:1000,probeIntervalMs:1,probeServer:async()=>{entered();return !offline;},
+    loadBlock:async i=>{if(i>=2&&offline)throw new TransientHttpError('offline');return fakeBlock(1);}});
+  await engine.start();engine.setTrack(0,'route','right');
+  const origin=sources[0].when;
+  context.currentTime=origin+5.2;endBlock(sources,0,1);await waiting;
+  assert.equal(engine.snapshot().bufferTarget,3);
+  context.currentTime=origin+10.2;endBlock(sources,1,1);engine.check();
+  offline=false;await settle(engine);
+  assert.equal(engine.state,'playing');
+  assert.equal(engine.snapshot().elapsed,10);
+  assert.equal(engine.snapshot().bufferTarget,3);
+  assert.equal(engine.snapshot().bufferGrows,1);
+  assert.equal(engine.snapshot().bufferChanges[0].reason,'network-incident');
+  assert.deepEqual(engine.snapshot().trackRoutes,['right']);
+  assert.equal(engine.snapshot().peakPcmBytes,3*240000*4);
+  engine.stop();
+});

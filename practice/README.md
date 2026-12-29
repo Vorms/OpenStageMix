@@ -965,3 +965,39 @@ fallback, and two adjacent blocks. Run on PC in WAV and AAC. Physical
 test with stereo headphones: solo one audible track, switch Left,
 Centre, Right, check volume and mute, then pause/seek/reconnect and
 verify assignment stays the same. Repeat with diagnostics off.
+
+### v0.0.17 — Adaptive PCM buffer
+
+Automatic playback now adjusts its target between two and four five-second
+blocks (29.30–58.59 MiB logical decoded PCM for 16 mono tracks at 48 kHz).
+The initial selection uses the existing first decoded block measurement.
+During uninterrupted playback, a block taking >=3000 ms to prepare or
+having <1500 ms remaining scheduling lead raises the target by one, up to
+four. A new network incident also raises it once. To shrink by one, require
+at least 12 consecutive fast preparations (<=2000 ms, lead >=3000 ms)
+spanning at least 60 advancing audio-clock seconds. A retry, pause, seek or
+network incident clears stability. This is an experimental heuristic,
+not a guarantee: sustained preparation slower than five seconds will
+eventually consume even the largest reserve.
+
+Growth allows the existing serial block pump to refill, no new competing
+decoder. Shrink stops new reservations until scheduled sources naturally
+end; the effective reservation ceiling can temporarily exceed the lower
+target, never four blocks. No eviction, rescheduling or clock reset.
+Recovery uses the current target within the existing deadlines. Format,
+parallelism, stereo graph, recovery budgets and source schedule remain
+unchanged. Fixed engineering configurations 2/3/4 remain fixed.
+
+Engineering comparison: `blocks.html?test=m4a&buffer=auto&parallel=8`
+versus the same URL with buffer=3. The normal automatic player uses
+existing format/parallelism policy (parallel=1). The compact analyzer
+reports initial/final target, growth/shrink counts and bounded decisions;
+renewal metrics exclude the initial prebuffer, not the final capacity.
+
+Run the existing fixed WAV/AAC browser suites, including the independent
+offline stereo test; for an explicitly mono device the real-time UI
+routing checks are skipped. Run additionally
+`python tests/run_adaptive_browser.py --url "<local blocks.html?test=m4a&buffer=auto&parallel=8>"`
+to exercise a network interruption on prepared local fixtures.
+On Nemone, compare automatic with fixed 3/8, repeated long playback and
+network incidents. Record actual changes, margins, memory and sound.

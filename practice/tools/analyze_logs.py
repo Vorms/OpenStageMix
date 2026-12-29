@@ -393,7 +393,24 @@ class RunAnalyzer:
         keys = ("headers_ms", "body_ms", "fetch_ms", "http_wall_ms", "decode_ms", "loader_ms",
                 "engine_ms", "pcm_scan_ms", "scheduled_lead_ms")
         metrics = {key: distribution(b.metrics.get(key) for b in accepted) for key in keys}
-        renewal = [b for b in accepted if capacity is not None and b.index > capacity]
+        adaptive = state.get("adaptiveBuffer") if type(state.get("adaptiveBuffer")) is bool else None
+        initial_capacity = (integer(state.get("bufferInitialTarget"), 2, 4)
+                            if adaptive else None) or integer(data.get("initialTarget"), 2, 4) or capacity
+        # Use the initial prebuffer, not a final adaptive target, to exclude startup.
+        renewal = [b for b in accepted if initial_capacity is not None and b.index > initial_capacity]
+        decisions = []
+        raw = state.get("bufferChanges")
+        if isinstance(raw, list):
+            for item in raw[-32:]:
+                if not isinstance(item, dict):
+                    continue
+                old, new = integer(item.get("from"), 2, 4), integer(item.get("to"), 2, 4)
+                reason = item.get("reason")
+                if old is None or new is None or abs(new-old) != 1 or reason not in (
+                    "network-incident", "low-lead", "slow-load", "stable-playback"):
+                    continue
+                decisions.append({"from":old,"to":new,"reason":reason,
+                    "load_ms":finite(item.get("loadMs")),"lead_ms":finite(item.get("leadMs"))})
         renewal_metrics = {key: distribution(b.metrics.get(key) for b in renewal)
                            for key in ("fetch_ms", "http_wall_ms", "decode_ms", "engine_ms")}
         track_fetch = distribution(t["fetch_ms"] for b in accepted for t in b.tracks.values())
@@ -414,6 +431,11 @@ class RunAnalyzer:
         return {"received_utc": self.report.received.isoformat(timespec="seconds"), "version": data["version"],
                 "kind": self.report.kind, "outcome": outcome, "reported_format": data["format"],
                 "selected_format": selected, "capacity_blocks": capacity,
+                "adaptive_buffer": adaptive, "initial_capacity_blocks": initial_capacity,
+                "buffer_target": integer(state.get("bufferTarget"), 2, 4),
+                "buffer_grows": integer(state.get("bufferGrows"), 0, 10**9),
+                "buffer_shrinks": integer(state.get("bufferShrinks"), 0, 10**9),
+                "buffer_changes": decisions, "buffer_changes_dropped": integer(state.get("bufferChangesDropped"), 0, 10**9),
                 "parallel": data.get("parallel") if type(data.get("parallel")) is int and data["parallel"] in (1,2,4,8) else (1 if tuple(map(int,data["version"].split("."))) < (0,0,9) else None),
                 "test_mode": data.get("testMode") if type(data.get("testMode")) is bool else None,
                 "peak_encoded_batch_bytes": max((b.metrics["peak_encoded_bytes"] for b in accepted if "peak_encoded_bytes" in b.metrics),default=None),
@@ -464,6 +486,10 @@ def render_compact(result):
             lines.append(f"  HTTP retries={value(row['http_retries'])}, recoveries={value(row['recoveries'])}/{value(row['recovery_attempts'])}; a recovery run is not uninterrupted.")
         if row["recovery_rearms"] is not None:
             lines.append(f"  Recovery budget: rearms={row['recovery_rearms']}, incident attempts={value(row['recovery_incident_attempts'])}, available={value(row['recovery_attempts_remaining'])}, rolling-window available={value(row['recovery_window_remaining'])}.")
+        if row["adaptive_buffer"] is not None:
+            lines.append(f"  Adaptive={row['adaptive_buffer']}; initial={value(row['initial_capacity_blocks'])}, target={value(row['buffer_target'])}, grows={value(row['buffer_grows'])}, shrinks={value(row['buffer_shrinks'])}, discarded decisions={value(row['buffer_changes_dropped'])}.")
+            for decision in row["buffer_changes"][-6:]:
+                lines.append("  Buffer decision: " + json.dumps(decision,separators=(",",":")))
         if row["track_routes"] is not None:
             lines.append(f"  Stereo available={value(row['stereo_available'])}; track routes={row['track_routes']}.")
         if row["prepared_before_play"] is not None:

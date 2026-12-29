@@ -57,6 +57,20 @@ class AnalyzerTests(unittest.TestCase):
             self.assertNotIn(run,json.dumps(c))
             self.assertIsNone(connectivity_summary(data)["server_received"])
 
+    def test_adaptive_report_uses_initial_capacity_and_allowlists_decisions(self):
+        got = analyze(loaded(3), version="0.0.17", finalState={"state":"playing",
+            "capacity":4,"adaptiveBuffer":True,"bufferInitialTarget":2,"bufferTarget":4,
+            "bufferGrows":2,"bufferShrinks":0,"bufferChanges":[
+                {"from":2,"to":3,"reason":"slow-load","loadMs":3100,"leadMs":1800},
+                {"from":3,"to":4,"reason":"private-string"}]})
+        self.assertEqual(got["initial_capacity_blocks"],2)
+        self.assertEqual(got["capacity_blocks"],4)
+        self.assertEqual(got["renewal_block_ms"]["engine_ms"]["n"],1)
+        self.assertEqual(got["buffer_grows"],2)
+        self.assertEqual(len(got["buffer_changes"]),1)
+        self.assertNotIn("private-string",json.dumps(got))
+        self.assertIsNone(analyze("legacy")["adaptive_buffer"])
+
     def test_stereo_routes_are_allowlisted(self):
         row = analyze("test", version="0.0.16", finalState={"state":"ended",
             "stereoAvailable":True,"trackRoutes":["left","centre","right"]})

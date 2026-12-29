@@ -38,7 +38,8 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
                 expect(page.locator("#start")).to_be_enabled(timeout=60000)
                 page.locator("#start").click() # Prepare again after end/stop
                 wait_ready()
-                page.locator(".track-route").first.select_option("left")
+                if page.locator(".track-route").first.is_enabled():
+                    page.locator(".track-route").first.select_option("left")
                 page.locator("#start").click()
 
             wait_ready()
@@ -51,8 +52,10 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             wait_ready()
             expect(page.locator(".track-route")).to_have_count(16)
             expect(page.locator(".track-route").first).to_have_value("centre")
-            page.locator(".track-route").first.select_option("left")
-            page.locator(".track-route").nth(1).select_option("right")
+            stereo_enabled=page.locator(".track-route").first.is_enabled()
+            if stereo_enabled:
+                page.locator(".track-route").first.select_option("left")
+                page.locator(".track-route").nth(1).select_option("right")
             page.locator("#start").click()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing", timeout=30000)
             expect(page.locator("#log")).to_contain_text(label)
@@ -63,8 +66,9 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             page.locator("#tracks input[type=checkbox]").first.uncheck()
             page.locator("#pause").click()
             expect(page.locator("#start")).to_have_attribute("data-state", "paused")
-            expect(page.locator(".track-route").first).to_have_value("left")
-            expect(page.locator(".track-route").nth(1)).to_have_value("right")
+            if stereo_enabled:
+                expect(page.locator(".track-route").first).to_have_value("left")
+                expect(page.locator(".track-route").nth(1)).to_have_value("right")
             position = page.locator("#progress").evaluate("(el) => el.value")
             page.wait_for_timeout(1200)
             assert page.locator("#progress").evaluate("(el) => el.value") == position
@@ -95,7 +99,8 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
                 el.dispatchEvent(new Event('change'));
             }""", target)
             expect(page.locator("#log")).to_contain_text(f"Seek ready: {target:.3f} s.", timeout=30000)
-            expect(page.locator(".track-route").first).to_have_value("left")
+            if stereo_enabled:
+                expect(page.locator(".track-route").first).to_have_value("left")
             expect(page.locator("#start")).to_have_attribute("data-state", "paused")
             page.wait_for_timeout(600)
             assert float(page.locator("#progress").evaluate("(el) => el.value")) == target
@@ -152,7 +157,8 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             }""")
             expect(page.locator("#log")).to_contain_text("Seek ready: 0.000 s.", timeout=30000)
             expect(page.locator("#diagnostic-status")).to_contain_text("recoveries 2/2", timeout=85000)
-            expect(page.locator(".track-route").first).to_have_value("left")
+            if stereo_enabled:
+                expect(page.locator(".track-route").first).to_have_value("left")
             expect(page.locator("#diagnostic-status")).to_contain_text("drains 2")
             page.locator("#stop").click()
             expect(page.locator("#start")).to_be_enabled()
@@ -171,7 +177,8 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
                 page.locator("#reconnect").click()
                 expect(page.locator("#log")).to_contain_text(f"Recovery ready: {position:.3f} s.", timeout=30000)
                 expect(page.locator("#start")).to_have_attribute("data-state","playing")
-                expect(page.locator(".track-route").first).to_have_value("left")
+                if stereo_enabled:
+                    expect(page.locator(".track-route").first).to_have_value("left")
                 page.locator("#stop").click()
                 expect(page.locator("#start")).to_be_enabled()
                 print("Manual reconnect after discovery deadline passed.")

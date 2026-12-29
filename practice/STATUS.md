@@ -797,3 +797,24 @@ Node 24.24.0: 103/103 JS; Python 3.12.16: 43/43 tests. JS/Python
 syntax checks pass. Offline Web Audio and physical speaker channel
 verification prepared but not run here (Chromium binary missing).
 No private recordings/logs committed. Draft PR remains unmerged.
+
+## 2026-12-29 — v0.0.16 physical reports; v0.0.17 adaptive policy
+
+Nemone, variable Mexico Wi-Fi: v0.0.16 AAC A 2/1, prebuffer 3.378 s,
+29.30 MiB, 5 min 35 s observed, recoveries 2/2 (9.01/46.52 s browser
+offline), no underrun, manual stop. Four track route assignments retained
+after recovery and pause. B 3/8, prebuffer 4.001 s, 43.95 MiB, 2 min 07 s
+observed position, incident 54.64 s, recovery 1/1, no underrun/expiry,
+manual stop; all routes centred. User reports PC has only mono output,
+no headphones. Physical channel isolation not validated. Offline
+stereo test remains independent; no claim that hardware is stereo.
+
+Approved v0.0.17: adaptive 2–4 blocks, one-step growth on slow load/low
+lead or network incident, conservative reduction after >=12 good
+observations and >=60 audio seconds. No scheduled source eviction;
+fixed engineering parameters preserved. Dynamic engineering URL
+buffer=auto&parallel=8, normal mode retains parallel=1.
+Node 24.24.0: 107/107 JS; Python 3.12.16: 44/44 tests. Syntax checks pass.
+Chromium executable unavailable here; browser tests and physical
+validation pending. No private recordings/logs committed; draft PR
+remains unmerged.

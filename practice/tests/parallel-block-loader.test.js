@@ -10,6 +10,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 test('engineering parameters are bounded and ignored outside explicit test mode',()=>{
   assert.deepEqual(parseTestConfig(''),{format:null,buffer:null,parallel:1});
   assert.deepEqual(parseTestConfig('?buffer=4&parallel=8'),{format:null,buffer:null,parallel:1});
+  assert.deepEqual(parseTestConfig('?test=m4a&buffer=auto&parallel=8'),{format:'m4a',buffer:null,parallel:8});
   assert.deepEqual(parseTestConfig('?test=m4a&buffer=3&parallel=4'),{format:'m4a',buffer:3,parallel:4});
   assert.deepEqual(parseTestConfig('?test=wav&buffer=999&parallel=16'),{format:'wav',buffer:2,parallel:1});
   assert.deepEqual(parseTestConfig('?test=m4a&buffer=4&buffer=3&parallel=8&parallel=2'),{format:'m4a',buffer:2,parallel:1});
@@ -80,3 +81,4 @@ test('parallel response stream rejects beyond size bound without decoding',async
     async()=>new Response(new Uint8Array(bytes+1)),{parallel:2}),/Encoded track exceeds size limit/);
   assert.equal(decodes,0);
 });
+
