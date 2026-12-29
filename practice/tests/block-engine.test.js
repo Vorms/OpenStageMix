@@ -262,3 +262,73 @@ test('seek to final partial block or exact end does not allocate excess PCM',asy
   assert.equal(engine.snapshot().completed,0);
   assert.equal(engine.snapshot().residentBlocks,0);
 });
+
+test('recover a late watchdog without skipping unheard audio or overlapping old decode', async()=>{
+  const {context,sources}=fakeContext(),requests=[];
+  let release,entered;
+  const wait=new Promise(r=>{entered=r;});
+  const engine=new BlockEngine(context,{tracks:2,totalBlocks:6,maxRecoveries:2,recoveryDelayMs:0,
+    loadBlock:async(index,signal)=>{
+      requests.push(index);
+      if(index===2 && requests.filter(x=>x===2).length===1){
+        entered();return new Promise(r=>{release=r;});
+      }
+      return fakeBlock(2);
+    }});
+  engine.setTrack(1,'mute',true);await engine.start();
+  const origin=sources[0].when;
+  context.currentTime=origin+5;endBlock(sources,0,2);await wait;
+  context.currentTime=origin+10.25;
+  engine.check();
+  assert.equal(engine.state,'buffering');
+  assert.equal(engine.snapshot().rebuilding,'recovery');
+  assert.equal(engine.snapshot().elapsed,10);
+  assert.equal(engine.snapshot().underruns,1);
+  assert.equal(engine.snapshot().recoveryAttempts,1);
+  assert.deepEqual(requests,[0,1,2]); // old decode still outstanding
+  assert.ok(sources.slice(2).every(s=>s.stopped));
+  release(fakeBlock(2));await settle(engine);
+  assert.equal(engine.state,'playing');assert.equal(engine.snapshot().recoveries,1);
+  assert.deepEqual(requests,[0,1,2,2,3]);
+  assert.equal(engine.snapshot().elapsed,10);
+  assert.equal(engine.gains[1].gain.value,0);
+  assert.ok(sources.slice(4,6).every(s=>s.offset===0 && Math.abs(s.when-(context.currentTime+.15))<1e-8));
+  assert.equal(engine.snapshot().peakPcmBytes,2*2*240000*4);
+});
+
+test('recovery attempts are bounded; invalid format does not recover',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:6,maxRecoveries:2,recoveryDelayMs:0,
+    loadBlock:async i=>{if(i>=2)throw new TransientHttpError('offline');return fakeBlock(1)}});
+  await engine.start();context.currentTime=sources[0].when+5.1;endBlock(sources,0,1);
+  await settle(engine);
+  assert.equal(engine.state,'error');
+  assert.equal(engine.snapshot().recoveryAttempts,2);
+  assert.equal(engine.snapshot().recoveries,0);
+  assert.equal(engine.snapshot().reservedPcmBytes,0);
+  assert.equal(engine.snapshot().error,'offline');
+  const invalid=new BlockEngine(context,{tracks:1,totalBlocks:4,maxRecoveries:2,recoveryDelayMs:0,
+    loadBlock:async i=>i===2?[]:fakeBlock(1)});
+  await invalid.start();context.currentTime=sources.at(-2).when+5; sources.at(-2).onended?.();
+  await settle(invalid);assert.equal(invalid.state,'error');assert.equal(invalid.snapshot().recoveryAttempts,0);
+});
+
+test('Stop during delayed recovery wins; paused recovery never resumes the context',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  const {context,sources}=fakeContext();let calls=0, resumeCalls=0;
+  context.resume=async()=>{resumeCalls++};
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:5,maxRecoveries:2,recoveryDelayMs:0,
+    loadBlock:async i=>{if(i===2 && ++calls===1)throw new TransientHttpError('offline');return fakeBlock(1)}});
+  await engine.start();context.currentTime=sources[0].when+5.25; context.state='suspended';
+  endBlock(sources,0,1);await settle(engine);
+  assert.equal(engine.snapshot().recoveries,1);
+  assert.equal(context.state,'suspended');assert.equal(resumeCalls,1);
+  assert.ok(Math.abs(sources[2].offset-.25)<1/48000);
+  const next=new BlockEngine(context,{tracks:1,totalBlocks:5,maxRecoveries:2,recoveryDelayMs:200,
+    loadBlock:async i=>{if(i===2)throw new TransientHttpError('offline');return fakeBlock(1)}});
+  await next.start();context.currentTime=sources.at(-2).when+5;sources.at(-2).onended?.();
+  await new Promise(setImmediate);
+  assert.equal(next.snapshot().rebuilding,'recovery');
+  next.stop();await settle(next);assert.equal(next.state,'stopped');assert.equal(next.snapshot().recoveries,0);
+});

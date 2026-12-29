@@ -60,7 +60,7 @@ export function createM4aLoader(context, tracks, fetcher = fetch, diagnostics = 
       if (index !== 0) throw new Error('M4A requires an alignment probe before block 1.');
       write('M4A alignment probe: testing decoder before playback.');
       try {
-        const [probe] = await loadFixtureBlock(context, 0, 1, signal, fetcher, {}, {
+        const [probe] = await loadFixtureBlock(context, 0, 1, signal, fetcher, {httpRetry:diagnostics.httpRetry}, {
           ...spec, path: () => './fixtures/blocks-m4a/probe.m4a', normalize: validatePadded
         });
         const offsets = validateM4aProbe(probe);
@@ -74,3 +74,4 @@ export function createM4aLoader(context, tracks, fetcher = fetch, diagnostics = 
     return loadFixtureBlock(context, index, tracks, signal, fetcher, diagnostics, spec);
   };
 }
+

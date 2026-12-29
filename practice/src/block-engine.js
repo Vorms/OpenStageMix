@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {TransientHttpError, abortableDelay} from './http-recovery.js';
 import {effectiveGains} from './engine.js';
 
 export const BLOCK_SECONDS = 5;
@@ -7,6 +8,7 @@ export const MAX_BLOCKS_IN_MEMORY = 2; // default baseline
 export const MAX_ADAPTIVE_BLOCKS = 4;
 const LEAD_SECONDS = 0.15;
 const MIN_LEAD_SECONDS = 0.05;
+const SECOND_RECOVERY_BACKOFF = 10; // default 0.5 s, then 5 s
 
 /**
  * Experimental bounded-buffer player. Fixed 48 kHz mono blocks, one shared
@@ -15,10 +17,14 @@ const MIN_LEAD_SECONDS = 0.05;
  * of all tracks and honor abort between asynchronous operations.
  */
 export class BlockEngine {
-  constructor(context, {tracks = 16, totalBlocks, loadBlock, initialTarget = () => MAX_BLOCKS_IN_MEMORY, log = () => {}}) {
+  constructor(context, {tracks = 16, totalBlocks, loadBlock, initialTarget = () => MAX_BLOCKS_IN_MEMORY, log = () => {}, maxRecoveries = 0, recoveryDelayMs = 500}) {
     if (context.sampleRate !== BLOCK_RATE || !Number.isInteger(tracks) || tracks < 1 || tracks > 16 ||
         !Number.isInteger(totalBlocks) || totalBlocks < 2 || totalBlocks > 120 ||
         typeof loadBlock !== 'function' || typeof initialTarget !== 'function') throw new RangeError('Expected 48 kHz, 1–16 tracks and 2–120 blocks.');
+    if (!Number.isInteger(maxRecoveries) || maxRecoveries < 0 || maxRecoveries > 2 ||
+        !Number.isFinite(recoveryDelayMs) || recoveryDelayMs < 0) throw new RangeError('Invalid recovery policy');
+    this.maxRecoveries = maxRecoveries;
+    this.recoveryDelayMs = recoveryDelayMs;
     this.context = context;
     this.tracks = tracks;
     this.totalBlocks = totalBlocks;
@@ -44,6 +50,9 @@ export class BlockEngine {
     this.position = 0;
     this.completedIndices = new Set();
     this.seekCount = 0;
+    this.recoveryAttempts = 0;
+    this.recoveries = 0;
+    this.lastIncident = '';
   }
   write(message) { try { this.log(message); } catch { /* diagnostics only */ } }
   updateGains() {
@@ -67,7 +76,8 @@ export class BlockEngine {
       residentBlocks: r?.blocks.size ?? 0, capacity: this.capacity,
       preparedBlocks: r ? [...r.blocks.values()].filter(b=>b.buffers!==null).length : 0,
       initialCapacityKnown: Boolean(r?.initialCapacityKnown),
-      seekCount: this.seekCount, startBlock: r?.firstIndex ?? 0,
+      seekCount: this.seekCount, recoveryAttempts: this.recoveryAttempts, recoveries: this.recoveries,
+      lastIncident: this.lastIncident, rebuilding: r?.rebuildKind ?? null, startBlock: r?.firstIndex ?? 0,
       reservedPcmBytes: (r?.blocks.size ?? 0) * this.blockBytes,
       elapsed: r?.startTime == null ? (r?.position ?? this.position) :
         Math.max(r.position, Math.min(this.totalBlocks * BLOCK_SECONDS, this.context.currentTime - r.startTime)),
@@ -78,6 +88,9 @@ export class BlockEngine {
     const r = this.newRun(0);
     this.position = 0;
     this.seekCount = 0;
+    this.recoveryAttempts = 0;
+    this.recoveries = 0;
+    this.lastIncident = '';
     this.completedIndices.clear();
     this.run = r;
     this.stats = {completed: 0, scheduled: 0, peakPcmBytes: 0, underruns: 0};
@@ -124,26 +137,37 @@ export class BlockEngine {
    * must settle before another reservation. Last request (or Stop) wins. */
   seek(seconds) {
     const old = this.run;
-    if (!old?.initialCapacityKnown || !(this.state === 'playing' || (this.state === 'buffering' && this.seekCount)))
+    if (!old?.initialCapacityKnown || !(this.state === 'playing' || (this.state === 'buffering' && old.rebuildKind)))
       throw new Error('Seek requires a selected audio format.');
     if (!Number.isFinite(seconds) || seconds < 0 || seconds > this.totalBlocks*BLOCK_SECONDS)
       throw new RangeError('Invalid seek position.');
     const position = Math.round(seconds*BLOCK_RATE)/BLOCK_RATE;
-    const previous = this.pending;
-    this.stopRun(old, 'buffering');
-    this.position = position;
     this.seekCount++;
     this.write(`Seek requested: ${position.toFixed(3)} s (request ${this.seekCount}).`);
     if (position === this.totalBlocks*BLOCK_SECONDS) {
-      this.state = 'ended';
+      this.stopRun(old, 'ended');
+      this.position = position;
       this.write('Seek reached song end; not an uninterrupted endurance run.');
-      return previous ?? Promise.resolve();
+      return this.pending ?? Promise.resolve();
     }
+    return this.rebuild(old,position,'seek');
+  }
+  /** Shared seek/recovery pipeline; old work must settle before new allocation. */
+  rebuild(old,position,kind) {
+    const previous = this.pending;
+    this.stopRun(old,'buffering');
+    this.position = position;
     const r = this.newRun(position);
+    r.rebuildKind = kind;
     r.initialCapacityKnown = true;
     this.run = r;
     return this.launch(r, async () => {
       if (previous) await previous;
+      if (!this.current(r)) return;
+      if (kind==='recovery') {
+        const delay = this.recoveryDelayMs*(this.recoveryAttempts===1 ? 1 : SECOND_RECOVERY_BACKOFF);
+        await abortableDelay(delay,r.controller.signal);
+      }
       if (!this.current(r)) return;
       const limit = Math.min(this.totalBlocks, r.firstIndex+this.capacity);
       while (r.next < limit) {
@@ -151,7 +175,11 @@ export class BlockEngine {
         if (!this.current(r)) return;
       }
       this.beginPlayback(r);
-      this.write(`Seek ready: ${position.toFixed(3)} s.`);
+      r.rebuildKind = null;
+      if (kind==='recovery') {
+        this.recoveries++;
+        this.write(`Recovery ready: ${position.toFixed(3)} s.`);
+      } else this.write(`Seek ready: ${position.toFixed(3)} s.`);
     });
   }
   current(r) { return this.run === r && !r.controller.signal.aborted; }
@@ -216,7 +244,8 @@ export class BlockEngine {
       this.position = this.totalBlocks * BLOCK_SECONDS;
       this.run = null;
       this.state = 'ended';
-      this.write(this.seekCount ? 'Playback reached end after seek.' : 'Test complete; all blocks ended.');
+      this.write(this.seekCount ? 'Playback reached end after seek.' :
+        this.recoveryAttempts ? 'Playback reached end after recovery.' : 'Test complete; all blocks ended.');
       return;
     }
     this.pump(r);
@@ -241,9 +270,29 @@ export class BlockEngine {
     return this.snapshot();
   }
   fail(r, error) {
+    if (!this.current(r)) return;
     this.error = String(error.message ?? error);
-    if (this.error.startsWith('Underrun')) this.stats.underruns++;
+    const underrun = this.error.startsWith('Underrun');
+    if (underrun) this.stats.underruns++;
     this.write(this.error);
+    const transient = underrun || error instanceof TransientHttpError;
+    // A late watchdog may run after the scheduled grid ran out. Never skip
+    // unplayed audio: cap the restart position at the next unscheduled block.
+    if (transient && r.initialCapacityKnown && (this.state==='playing' || r.rebuildKind) &&
+        this.recoveryAttempts < this.maxRecoveries) {
+      const elapsed = this.snapshot().elapsed;
+      const boundary = r.nextScheduled*BLOCK_SECONDS;
+      const position = Math.floor(Math.min(elapsed,Math.max(boundary,r.position))*BLOCK_RATE)/BLOCK_RATE;
+      if (position < this.totalBlocks*BLOCK_SECONDS) {
+        this.lastIncident = this.error;
+        this.error = '';
+        this.recoveryAttempts++;
+        this.write(`Recovery requested: ${position.toFixed(3)} s (attempt ${this.recoveryAttempts}/${this.maxRecoveries}).`);
+        // Do not await here: rebuild waits for the failed task to settle.
+        this.rebuild(r,position,'recovery');
+        return;
+      }
+    }
     this.stopRun(r, 'error');
   }
   stopRun(r, state) {

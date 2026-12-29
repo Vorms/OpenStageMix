@@ -66,7 +66,8 @@ function refresh() {
   $('start').disabled = active || busy || queue.pending || namesPending || !formats.length;
   const starting = namesPending || s?.state==='buffering';
   $('startup-progress').hidden = !starting;
-  const seeking = Boolean(s?.seekCount && s.state==='buffering');
+  const seeking = Boolean(s?.rebuilding && s.state==='buffering');
+  const recovering = s?.rebuilding==='recovery';
   $('progress').hidden = starting && !seeking;
   $('progress').disabled = !active || (starting && !seeking) || Boolean(transport?.pending);
   if (starting) {
@@ -76,7 +77,7 @@ function refresh() {
       const extra = startupTrack?.index===s.startBlock+prepared ? startupTrack.decoded : 0;
       bar.max = Math.min(s.capacity, s.duration/5-s.startBlock)*16;
       bar.value = Math.min(bar.max,prepared*16+extra);
-      $('status').textContent = `Preparing music · ${Math.floor(bar.value/bar.max*100)}%`;
+      $('status').textContent = `${recovering ? 'Reconnecting · preparing music' : 'Preparing music'} · ${Math.floor(bar.value/bar.max*100)}%`;
     } else {
       bar.removeAttribute('value');
       $('status').textContent = namesPending ? 'Preparing song information…' :
@@ -102,9 +103,9 @@ function refresh() {
     void deliverReports(true);
   const state = s.state === 'playing' && transport?.paused ? 'paused' : s.state;
   $('start').dataset.state = state;
-  $('pause').disabled = s.state !== 'playing' || Boolean(transport?.pending);
+  $('pause').disabled = (s.state !== 'playing' && !recovering) || Boolean(transport?.pending);
   $('pause').textContent = transport?.paused && active ? 'Resume' : 'Pause';
-  $('start').textContent = state === 'paused' ? 'Paused' : state === 'playing' ? 'Playing' : state === 'buffering' ? 'Buffering' : 'Play';
+  $('start').textContent = state === 'paused' ? 'Paused' : state === 'playing' ? 'Playing' : state === 'buffering' ? (recovering ? 'Reconnecting' : 'Buffering') : 'Play';
   $('audio-diagnostics').disabled = active || busy;
   $('stop').disabled = !active;
   $('duration').disabled = active || busy;
@@ -113,7 +114,7 @@ function refresh() {
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
   if (!starting) $('status').textContent = `${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
-  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns}${s.error ? ' · '+s.error : ''}`;
+  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
 }
 /** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
 async function refreshTrackNames() {
@@ -207,7 +208,7 @@ $('start').onclick = async () => {
     $('report-status').textContent = queue.storageFailed ? 'Local report storage is unavailable.' : '';
     finalQueued = false; scrubbing = false; lastReportAt = Date.now(); startupTrack = null;
     runInfo = {clientId,runId:randomId(),startedAt: new Date().toISOString(), format,
-      durationSeconds: totalBlocks * 5, parallel: testConfig.parallel, testMode: Boolean(forcedFormat),
+      durationSeconds: totalBlocks * 5, parallel: testConfig.parallel, httpRetries:0, testMode: Boolean(forcedFormat),
       userAgent: navigator.userAgent, platform: navigator.platform,
       audioDiagnostics: $('audio-diagnostics').checked};
     log.write(`${PRACTICE_VERSION_LABEL}; block playback requested; automatic format candidate=${format.toUpperCase()}.`);
@@ -221,7 +222,8 @@ $('start').onclick = async () => {
     log.write(`Available compatible formats: ${formats.join(', ')}.`);
     log.write(`Track labels: ${trackNames ? 'manifest loaded' : 'numbered fallback'}.`);
     log.write('AudioContext: ' + JSON.stringify(contextDetails(context)));
-    const diagnostics = {log:s=>log.write(s),parallel:testConfig.parallel,progress:info=>{startupTrack=info;}};
+    const diagnostics = {log:s=>log.write(s),parallel:testConfig.parallel,progress:info=>{startupTrack=info;},
+      httpRetry:{onRetry:()=>{runInfo.httpRetries++;}}};
     const selector = new AutomaticBlockLoader({formats, loaders:{
       m4a:createM4aLoader(context,16,fetch,diagnostics),
       wav:(index,signal)=>loadWavBlock(context,index,16,signal,fetch,diagnostics)},
@@ -230,7 +232,7 @@ $('start').onclick = async () => {
     // Engineering overrides are fixed for the run; normal playback remains automatic.
     const loadBlock = (index,signal)=>selector.load(index,signal);
     transport = new PauseTransport(context, message=>log.write(message));
-    engine = new BlockEngine(context,{totalBlocks,
+    engine = new BlockEngine(context,{totalBlocks,maxRecoveries:2,
       initialTarget:()=>testConfig.buffer ?? selector.target,
       loadBlock: async (index, signal) => {
         const buffers = await loadBlock(index, signal);
@@ -254,7 +256,7 @@ $('start').onclick = async () => {
   }
 };
 $('pause').onclick = async () => {
-  if (engine?.state !== 'playing' || transport?.pending) return;
+  if ((engine?.state !== 'playing' && engine?.snapshot().rebuilding!=='recovery') || transport?.pending) return;
   const pending = transport.toggle();
   refresh();
   try { await pending; }

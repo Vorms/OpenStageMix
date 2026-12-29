@@ -318,3 +318,23 @@ into Git or an agent context. Continue physical playback validation separately.
   synchronization and discontinuities beyond the intentional rebuffer.
   Separate untouched full 600-second run confirms original semantics.
 - No browser or device acceptance claim from fake contexts.
+
+### v0.0.11 resilience acceptance
+
+- Node: injected header and body stalls, cancellation, transient status
+  and permanent 404, validation/codec failure, one retry per request,
+  batch bound and sequential decode, retry exhaustion.
+- Engine: delayed watchdog restarts no later than next missing block;
+  no new PCM before old decoder settles; common offsets/gains; bounded
+  failed recovery; non-transient errors remain terminal; paused recovery
+  preserves suspended context; Stop cancels backoff.
+- Browser: existing complete and seek regressions plus injected two 503
+  replies for one renewal track, then successful request and recovered
+  playback; missing-file still fails. Repeat WAV/AAC on supported browser.
+- Physical: repeat baseline uninterrupted 600 s and seek on PC/Nemone
+  at fixed engineering settings. Controlled temporary interruption:
+  observe actual retry/recovery counts and listening synchronization,
+  verify no automatic restart after Stop, and explicit terminal error
+  when outage exceeds budget. Do not demand a recovery if the existing
+  buffer already absorbed the interruption.
+- Analyzer distinguishes recovered completion from uninterrupted playback.

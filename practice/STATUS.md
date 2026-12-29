@@ -661,3 +661,29 @@ No private audio, logs, IDs or host addresses committed. Draft PR remains
 unmerged. Next: local Codex verifies the browser runner and maintainer
 validates navigation plus uninterrupted full-song regression, then proceed
 with the network resilience lot.
+
+## 2026-12-29 — navigation validated by maintainer; resilience lot v0.0.11
+
+Maintainer reports v0.0.10 navigation works perfectly on Windows PC and
+Nemone Android tablet. No raw navigation reports or detailed quantitative
+physical measurements available here; subjective success recorded without
+claiming every edge case/continuous endurance separately verified.
+
+Second approved lot: bounded native Fetch headers/body timeout (3 s),
+one transient HTTP retry (200 ms backoff), two automatic segment recovery
+attempts per session (0.5 s then 5 s); sample-grid safe restart position
+capped at the next unscheduled block. Reuse seek pipeline; retain pause and
+mix, fixed startup format/capacity/parallel policy, memory bounds. Permanent
+HTTP/codec/grid failures are terminal. Stop/seek supersede recovery. Reports
+count retries and successful recovery independent of truncated text.
+Version advanced in both version.js and package.json per AGENTS.md, so
+v0.0.11 is resilience, not score display yet.
+
+Local pinned source: Node 24.24.0, Python 3.12.16. Updated npm test 81/81,
+python -m unittest discover -s tests -p 'test_*.py' 37/37. JavaScript syntax
+and Python compilation passed. Playwright launch blocked by missing
+chromium_headless_shell executable; expanded real-browser runner not
+executed here. PC Codex browser/fault injection and maintainer physical
+validation pending. No private audio, IDs, addresses, or diagnostic
+reports committed. Do not merge draft PR. Next: local validation and
+then adaptive policy/whole-run timing statistics lot.

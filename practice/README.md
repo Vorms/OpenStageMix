@@ -742,3 +742,44 @@ block, near the end, rapid successive moves, Pause then seek then Resume,
 and Stop during preparation. Keep mixer settings and verify that all
 tracks return together and no stale audio is heard. Then perform a separate
 uninterrupted 600-second run. No private source names or audio in reports.
+
+## v0.0.11 — network resilience increment
+
+This is the second approved implementation lot (patch version advanced
+per AGENTS.md; score display remains a later phase). Normal and engineering
+playback both enable bounded HTTP retry and automatic segment recovery.
+Format, initial capacity and concurrency policies are otherwise unchanged.
+
+Each native Fetch attempt has a 3-second deadline covering headers and body
+together; retry at most once after 200 ms for timeout, network failure or
+HTTP 408/500/502/503/504. Permanent HTTP errors (including 404), encoded
+size/codec/grid validation and user cancellation are not retried. Parallel
+siblings remain bounded and settle before release. Successful track timings
+describe the final attempt, HTTP batch wall time includes retries/backoff.
+Start-up format selection still has its existing 15-second overall attempt
+limit, and cannot recover before the first valid format has been established.
+
+If playback cannot continue after a transient retrieval failure or missed
+audio-clock deadline, stop all sources together and rebuild at the last
+playable position, never advance past an unscheduled block. Pause intent,
+gains and codec are retained; an old load must settle first. At most two
+automatic rebuild attempts per session, with 0.5 s then 5 s backoff.
+Rebuilding pauses audible output, and resumes automatically if not paused.
+A persistent outage ends in an explicit error; this is not gapless
+playback through network loss. Stop and seek supersede a recovery. The UI
+shows Reconnecting/progress; pause/resume during recovery preserves intent.
+
+Logs and private reports include HTTP retry requests, recovery attempts
+and successful rebuilds, underruns and last incident. Reaching the end
+after a recovery is not an uninterrupted endurance result. Counts survive
+text truncation; full numeric timing metrics remain a separate planned lot.
+
+For PC automated validation run the existing block browser runner; it
+injects two HTTP 503 failures then permits the same track to load, verifies
+retry and recovery before testing permanent 404. On the tablet first
+repeat uninterrupted AAC full playback and seek/pause/stop. Then under
+supervision temporarily interrupt the connection or use controlled fault
+injection on the PC; reconnect promptly and observe status, audio position
+and synchronization. A long outage can exhaust the bounded recovery
+attempts. Do not interpret a buffer absorbing a brief outage as proof of
+recovery. Analyze reports locally before sharing compact findings.

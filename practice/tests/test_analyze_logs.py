@@ -108,6 +108,15 @@ class AnalyzerTests(unittest.TestCase):
         self.assertFalse(got["uninterrupted_end"])
         self.assertEqual(got["blocks_completed"], 1)
 
+    def test_recovery_end_is_not_uninterrupted_even_without_underrun(self):
+        got = analyze(loaded(120), version="0.0.11", httpRetries=3,
+                      finalState={"state":"ended","completed":120,"elapsed":600,"seekCount":0,
+                                  "underruns":0,"recoveryAttempts":1,"recoveries":1})
+        self.assertEqual(got["http_retries"], 3)
+        self.assertEqual(got["recovery_attempts"], 1)
+        self.assertEqual(got["recoveries"], 1)
+        self.assertFalse(got["uninterrupted_end"])
+
     def test_final_priority_and_privacy_cli(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

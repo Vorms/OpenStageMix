@@ -206,3 +206,28 @@ counts fully played blocks; partial first blocks and skipped blocks do
 not count. A seek counter distinguishes navigation from endurance. The
 analyzer's existing per-index retained timing remains limited for repeated
 seeks. Automatic report collection and engineering overrides are retained.
+
+### Network resilience increment (v0.0.11)
+
+http-recovery.js owns typed transient acquisition errors, an AbortSignal
+attempt deadline and cancellation-aware delay. Both sequential and parallel
+fixture acquisition can opt into the policy; application callers do so.
+Native Fetch cancellation terminates headers/body and retries await
+settlement; no decoded retry or orphan request. AAC probe uses the same
+HTTP policy but remains serial and retains validation. The outer startup
+budget and playback audio-clock watchdog still take precedence.
+Successful track phase measurements omit failed attempts, while elapsed
+batch time includes retry and delay. Counters are independent of text
+retention.
+
+BlockEngine shares the seek/recovery segment-rebuild path. The restart
+position is the sample-grid floor of the current position capped by the
+next unscheduled block boundary (or the partial-segment origin). This
+prevents skipping audio even if main-thread watchdog delivery is late.
+A failed rebuild may retry once more within the two-per-session cap.
+All old sources disconnect; pending decodes must settle before new PCM
+reservation. Backoff is abortable, 0.5 s then 5 s by default. Existing
+transport retains pause state and gains; no AudioContext resume from
+recovery. Stop or user seek supersedes the segment. State is buffering
+with explicit recovery rebuild kind; UI reports progress and permits
+pause/resume and cancellation. Permanent errors remain terminal.
