@@ -358,3 +358,13 @@ use the target and the previously approved 60+15 s deadlines. Telemetry
 retains counts and last 32 safe decisions, even after text log truncation.
 No guarantee of recovery if sustained transfer/decoding exceeds media
 duration; background timer behavior and actual CPU/memory remain untested.
+
+### Musician diagnostics visibility (v0.0.18)
+
+The block application hides its diagnostic DOM panel unless an explicit
+engineering format and a single debug=1 parameter are present. No technical
+panel rendering or optional PCM probes in default mode. ReportLog, ReportQueue,
+connectivity evidence and automatic report delivery remain independent of UI
+visibility; hiding or clearing the display cannot discard archived evidence.
+Debug is a presentation switch, not an authorization boundary. The Phase 0
+local-file diagnostic page remains an engineering-only proof of concept.

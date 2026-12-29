@@ -619,9 +619,9 @@ test('network reconstruction with paused short tail preserves unplayed position 
   engine.stop();
 });
 
-test('adaptive growth and natural shrink preserve one grid and never evict a scheduled source',async()=>{
+test('adaptive growth and natural shrink preserve one grid through 120 blocks and never evict a scheduled source',async()=>{
   const {context,sources}=fakeContext();let wall=0;const requests=[];
-  const engine=new BlockEngine(context,{tracks:16,totalBlocks:45,adaptiveBuffer:true,
+  const engine=new BlockEngine(context,{tracks:16,totalBlocks:120,adaptiveBuffer:true,
     loadNow:()=>wall,loadBlock:async i=>{requests.push(i);wall+=i===2||i===3?3400:900;return fakeBlock(16);}});
   await engine.start();
   const origin=sources[0].when;
@@ -631,7 +631,7 @@ test('adaptive growth and natural shrink preserve one grid and never evict a sch
   assert.deepEqual(requests,[0,1,2,3,4]);
   assert.equal(engine.snapshot().peakPcmBytes,4*16*240000*4);
   let shrank=false,skippedRefill=false;
-  for(let i=1;i<45;i++){
+  for(let i=1;i<120;i++){
     const block=sources.slice(i*16,(i+1)*16);
     assert.equal(block.length,16);
     assert.ok(block.every(s=>Math.abs(s.when-(origin+i*5))<1e-8&&!s.stopped));
@@ -649,11 +649,13 @@ test('adaptive growth and natural shrink preserve one grid and never evict a sch
   }
   assert.equal(shrank,true);assert.equal(skippedRefill,true);
   assert.equal(engine.state,'ended');
+  assert.equal(engine.snapshot().completed,120);
+  assert.equal(engine.snapshot().reservedPcmBytes,0);
   assert.equal(engine.snapshot().bufferTarget,2);
   assert.equal(engine.snapshot().bufferGrows,2);
   assert.equal(engine.snapshot().bufferShrinks,2);
   assert.equal(engine.snapshot().underruns,0);
-  assert.deepEqual(requests,Array.from({length:45},(_,i)=>i));
+  assert.deepEqual(requests,Array.from({length:120},(_,i)=>i));
   assert.ok(sources.every(s=>!s.stopped));
 });
 

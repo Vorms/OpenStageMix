@@ -14,9 +14,12 @@ import {parseTestConfig} from './test-config.js';
 import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
 $('practice-version').textContent = PRACTICE_VERSION_LABEL;
+const testConfig = parseTestConfig(window.location?.search??'');
+const debug = testConfig.debug;
+$('diagnostics').hidden = !debug;
 const archive = new ReportLog();
 const panelLog = new DiagnosticLog(text => {
-  if (!$('diagnostics').open) return;
+  if (!debug || !$('diagnostics').open) return;
   const panel = $('log');
   panel.textContent = text;
   panel.scrollTop = panel.scrollHeight;
@@ -26,7 +29,6 @@ let storage;
 try { storage = window.localStorage; } catch { /* session-only fallback */ }
 const queue = new ReportQueue({storage});
 const clientId = getClientId(storage);
-const testConfig = parseTestConfig(window.location?.search??'');
 const forcedFormat = testConfig.format;
 let startupTrack = null, scrubbing = false;
 const checkpointMillis = 120000;
@@ -37,7 +39,7 @@ const log = {write(message) {
   panelLog.write(message);
   archive.append(panelLog.lines.at(-1));
 }};
-$('diagnostics').ontoggle = () => { if ($('diagnostics').open) panelLog.render(panelLog.lines.join('\n')); };
+$('diagnostics').ontoggle = () => { if (debug && $('diagnostics').open) panelLog.render(panelLog.lines.join('\n')); };
 $('clear').onclick = () => panelLog.clear();
 function enqueueReport(kind, snapshot) {
   if (!runInfo || !archive.lines.length) return;
@@ -122,7 +124,7 @@ function refresh() {
   $('pause').disabled = (s.state !== 'playing' && !recovering) || Boolean(transport?.pending);
   $('pause').textContent = transport?.paused && active ? 'Resume' : 'Pause';
   $('start').textContent = s.networkWaiting ? 'Reconnecting…' : state === 'paused' ? 'Paused' : state === 'playing' ? 'Playing' : state === 'ready' ? 'Play' : state === 'buffering' ? (recovering ? 'Reconnecting' : 'Preparing…') : 'Prepare again';
-  $('audio-diagnostics').disabled = (active && state!=='ready') || busy;
+  $('audio-diagnostics').disabled = !debug || (active && state!=='ready') || busy;
   $('stop').disabled = !active;
   $('duration').disabled = (active && state!=='ready') || busy;
   $('progress').max = s.duration;
@@ -130,7 +132,7 @@ function refresh() {
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
   if (!starting) $('status').textContent = state==='ready' ? `Ready · ${s.capacity*5} s buffered` : `${s.networkWaiting ? 'Reconnecting · '+s.remainingAudio.toFixed(1)+' s buffered · ' : state==='playing' ? s.remainingAudio.toFixed(1)+' s buffered · ' : ''}${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
-  $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity}${s.adaptiveBuffer ? ' (auto target '+s.bufferTarget+')' : ''} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · attempts available ${s.recoveryAttemptsRemaining} · rearms ${s.recoveryRearms} · network incidents ${s.networkIncidents} · probes ${s.networkProbes} · seamless ${s.networkSeamless} · drains ${s.networkDrains} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
+  if (debug) $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity}${s.adaptiveBuffer ? ' (auto target '+s.bufferTarget+')' : ''} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · attempts available ${s.recoveryAttemptsRemaining} · rearms ${s.recoveryRearms} · network incidents ${s.networkIncidents} · probes ${s.networkProbes} · seamless ${s.networkSeamless} · drains ${s.networkDrains} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
 }
 /** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
 async function refreshTrackNames() {
@@ -243,7 +245,7 @@ async function prepareMusic() {
     runInfo = {clientId,runId:randomId(),startedAt: new Date().toISOString(), format,
       durationSeconds: totalBlocks * 5, parallel: testConfig.parallel, httpRetries:0, testMode: Boolean(forcedFormat),
       userAgent: navigator.userAgent, platform: navigator.platform,
-      audioDiagnostics: $('audio-diagnostics').checked};
+      audioDiagnostics: debug && $('audio-diagnostics').checked};
     connectivity=new ConnectivityTrace(runInfo.runId,{log:s=>log.write(s)});
     connectivity.event('initial');
     log.write(`${PRACTICE_VERSION_LABEL}; block playback requested; automatic format candidate=${format.toUpperCase()}.`);
@@ -317,7 +319,7 @@ function reprepare() {
   refresh();
 }
 $('duration').onchange=reprepare;
-$('audio-diagnostics').onchange=reprepare;
+$('audio-diagnostics').onchange=()=>{if (debug) reprepare();};
 $('pause').onclick = async () => {
   if ((engine?.state !== 'playing' && !['recovery','network'].includes(engine?.snapshot().rebuilding)) || transport?.pending) return;
   const pending = transport.toggle();

@@ -1001,3 +1001,21 @@ routing checks are skipped. Run additionally
 to exercise a network interruption on prepared local fixtures.
 On Nemone, compare automatic with fixed 3/8, repeated long playback and
 network incidents. Record actual changes, margins, memory and sound.
+
+### v0.0.18 — Consolidation and musician interface
+
+The block player no longer displays the diagnostic panel by default, including
+ordinary engineering comparison URLs. Automatic start, checkpoint and final
+reports, their retained logs, and retransmission of pending reports remain
+enabled independently of the panel. Optional PCM probes are off in this mode.
+For local engineering investigation only, append `&debug=1` to an explicit
+`test=m4a` or `test=wav` URL; the collapsed Diagnostics panel is then available.
+This flag controls presentation, not authentication or access to server logs.
+The older local-file Phase 0 page is a separate engineering proof of concept
+and retains its local diagnostic log.
+
+No change to the adaptive policy, format selection, routing, or recovery
+deadlines. Repeat the physical 600-second adaptive and fixed 3/8 comparisons,
+including a 4->3->2 shrink and a short outage fully absorbed by the buffer.
+A full 120-block mock-clock regression verifies bounded reservations, source
+alignment and request order; it cannot establish real-device sound quality.

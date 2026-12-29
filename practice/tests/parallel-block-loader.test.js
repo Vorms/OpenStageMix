@@ -8,12 +8,12 @@ const decoded=id=>({id,length:240000,sampleRate:48000,numberOfChannels:1});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 test('engineering parameters are bounded and ignored outside explicit test mode',()=>{
-  assert.deepEqual(parseTestConfig(''),{format:null,buffer:null,parallel:1});
-  assert.deepEqual(parseTestConfig('?buffer=4&parallel=8'),{format:null,buffer:null,parallel:1});
-  assert.deepEqual(parseTestConfig('?test=m4a&buffer=auto&parallel=8'),{format:'m4a',buffer:null,parallel:8});
-  assert.deepEqual(parseTestConfig('?test=m4a&buffer=3&parallel=4'),{format:'m4a',buffer:3,parallel:4});
-  assert.deepEqual(parseTestConfig('?test=wav&buffer=999&parallel=16'),{format:'wav',buffer:2,parallel:1});
-  assert.deepEqual(parseTestConfig('?test=m4a&buffer=4&buffer=3&parallel=8&parallel=2'),{format:'m4a',buffer:2,parallel:1});
+  assert.deepEqual(parseTestConfig(''),{format:null,buffer:null,parallel:1,debug:false});
+  assert.deepEqual(parseTestConfig('?buffer=4&parallel=8'),{format:null,buffer:null,parallel:1,debug:false});
+  assert.deepEqual(parseTestConfig('?test=m4a&buffer=auto&parallel=8'),{format:'m4a',buffer:null,parallel:8,debug:false});
+  assert.deepEqual(parseTestConfig('?test=m4a&buffer=3&parallel=4'),{format:'m4a',buffer:3,parallel:4,debug:false});
+  assert.deepEqual(parseTestConfig('?test=wav&buffer=999&parallel=16'),{format:'wav',buffer:2,parallel:1,debug:false});
+  assert.deepEqual(parseTestConfig('?test=m4a&buffer=4&buffer=3&parallel=8&parallel=2'),{format:'m4a',buffer:2,parallel:1,debug:false});
 });
 
 for(const parallel of [1,2,4,8]) {
@@ -82,3 +82,8 @@ test('parallel response stream rejects beyond size bound without decoding',async
   assert.equal(decodes,0);
 });
 
+
+test('diagnostics require an explicit test format and one debug=1 parameter',()=>{
+  for(const search of ['', '?debug=1','?test=m4a','?test=wav&debug=0','?test=wav&debug=1&debug=1','?test=wav&test=m4a&debug=1']) assert.equal(parseTestConfig(search).debug,false);
+  assert.equal(parseTestConfig('?test=m4a&buffer=auto&parallel=8&debug=1').debug,true);
+});

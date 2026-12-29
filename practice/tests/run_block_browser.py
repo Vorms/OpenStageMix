@@ -17,9 +17,13 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             page = browser.new_page()
             parts = urlsplit(url)
             query = [(key,value) for key,value in parse_qsl(parts.query)
-                     if key not in ("test","buffer","parallel")]
+                     if key not in ("test","buffer","parallel","debug")]
             query.extend((("test",fixture_format),("buffer",str(buffer)),("parallel",str(parallel))))
             page.goto(urlunsplit(parts._replace(query=urlencode(query))))
+            expect(page.locator("#diagnostics")).to_be_hidden()
+            query.append(("debug","1"))
+            page.goto(urlunsplit(parts._replace(query=urlencode(query))))
+            expect(page.locator("#diagnostics")).to_be_visible()
             version = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text())["version"]
             label = f"Practice v{version}"
             expect(page.locator("#practice-version")).to_have_text(label)

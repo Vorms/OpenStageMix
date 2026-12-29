@@ -475,3 +475,20 @@ into Git or an agent context. Continue physical playback validation separately.
   Allow several minutes of stable audio to see shrink, then cause network
   loss and check growth, position, memory and audio. Full ten-minute
   uninterrupted and 55–60 s late-return trials remain desired.
+
+### v0.0.18 consolidation
+
+- Default and forced-format player URLs: diagnostics hidden; explicit
+  debug=1 with test=m4a/wav: collapsed diagnostics available. Invalid or
+  duplicate debug/format flags never expose the panel.
+- Run start/final report and failed-upload retry UI tests with diagnostics
+  both hidden and enabled. Confirm archive is identical on retry and that
+  clearing the display does not clear the archive; PCM probes opt-in only.
+- Complete 120-block simulated adaptive timeline: growth, shrink, no
+  duplicate or missing blocks, no scheduled source eviction, zero underruns,
+  zero reserved PCM at end. Fixed-format and routing regressions unchanged.
+- On the physical Nemone tablet, verify the clean player and run the full
+  600 s automatic test, the fixed 3/8 comparison and the 4->3->2 reduction
+  after repeated outages and stable playback. Verify automatic final reports
+  using tools/analyze_logs.py; record actual interruptions as distinct from
+  underruns. Independently check physical stereo when headphones are available.

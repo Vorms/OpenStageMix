@@ -2,6 +2,9 @@
 import argparse
 import re
 import time
+import json
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from playwright.sync_api import sync_playwright, expect
 
 def run(url):
@@ -9,9 +12,15 @@ def run(url):
         browser=playwright.chromium.launch()
         try:
             page=browser.new_page()
-            page.goto(url)
+            parts=urlsplit(url)
+            query=[(key,value) for key,value in parse_qsl(parts.query) if key!="debug"]
+            page.goto(urlunsplit(parts._replace(query=urlencode(query))))
+            expect(page.locator("#diagnostics")).to_be_hidden()
+            query.append(("debug","1"))
+            page.goto(urlunsplit(parts._replace(query=urlencode(query))))
             expect(page.locator("#start")).to_have_attribute("data-state","ready",timeout=60000)
-            expect(page.locator("#practice-version")).to_have_text("Practice v0.0.17")
+            version=json.loads((Path(__file__).resolve().parents[1]/"package.json").read_text())["version"]
+            expect(page.locator("#practice-version")).to_have_text(f"Practice v{version}")
             page.locator("#diagnostics summary").click()
             initial=int(re.search(r"buffer=(\d)",page.locator("#diagnostic-status").inner_text())[1])
             assert 2<=initial<=4

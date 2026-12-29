@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('block UI automatically reports start and stop, retains failed final report', async()=>{
+for (const debug of [false,true]) test(`block UI reports automatically and retries final report (debug=${debug})`, async()=>{
   const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label','startup-progress','reconnect','routing-status'];
   const element=()=>({dataset:{},children:[],textContent:'',
     append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]},setAttribute(){},removeAttribute(key){delete this[key]}});
@@ -35,7 +35,7 @@ test('block UI automatically reports start and stop, retains failed final report
     return new Response(new Uint8Array(480044));
   };
   globalThis.setInterval=fn=>{tick=fn;return 0;};
-  globalThis.window={addEventListener(type,fn){events[type]=fn;}};
+  globalThis.window={location:{search:debug?'?test=wav&debug=1':''},addEventListener(type,fn){events[type]=fn;}};
   globalThis.AudioContext=class {
     constructor(){this.sampleRate=48000;this.state='suspended';this.currentTime=0;this.destination={channelCount:2};}
     addEventListener(){}
@@ -49,7 +49,8 @@ test('block UI automatically reports start and stop, retains failed final report
       getChannelData:()=>new Float32Array(240000).fill(.25)})}
   };
   try {
-    await import('../src/block-app.js');
+    await import('../src/block-app.js?debug='+debug);
+    assert.equal(ui.diagnostics.hidden,!debug);
     for(let i=0;i<10 && ui.start.disabled;i++) await new Promise(r=>setTimeout(r,0));
     assert.match(ui['metadata-status'].textContent,/Source track names loaded/);
     assert.equal(ui.duration.value,'full');
@@ -106,13 +107,16 @@ test('block UI automatically reports start and stop, retains failed final report
     fail=true;
     const slider=ui.tracks.children[0].children[1];
     slider.value='0';slider.oninput();slider.onchange();
-    assert.match(ui.log.textContent,/Control: track 1 level=0/);
+    if (debug) assert.match(ui.log.textContent,/Control: track 1 level=0/);
+    else assert.equal(ui.log.textContent,'');
     ui.stop.onclick();
     ui.clear.onclick();
     assert.equal(ui.log.textContent,'');
     await new Promise(r=>setTimeout(r,0));
     assert.match(ui['report-status'].textContent,/Report retained/);
-    assert.match(posts[1].log,/decoded PCM/);
+    assert.equal(posts[1].audioDiagnostics,debug);
+    if (debug) assert.match(posts[1].log,/decoded PCM/);
+    else assert.doesNotMatch(posts[1].log,/decoded PCM/);
     assert.match(posts[1].log,/Control: track 1 level=0/);
     assert.match(posts[1].log,/Stop requested/);
     assert.match(posts[1].log,/Paused at audio clock/);

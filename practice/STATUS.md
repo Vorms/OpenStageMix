@@ -818,3 +818,28 @@ Node 24.24.0: 107/107 JS; Python 3.12.16: 44/44 tests. Syntax checks pass.
 Chromium executable unavailable here; browser tests and physical
 validation pending. No private recordings/logs committed; draft PR
 remains unmerged.
+
+## 2026-12-29 — v0.0.17 physical evidence; v0.0.18 consolidation
+
+Source revision adb687c: low-performance Nemone tablet, variable Mexico Wi-Fi,
+AAC, 16 tracks, 48 kHz, adaptive 2–4, parallel=8, PCM probes disabled.
+Two manual-stop sessions reached 294.234 and 213.951 s. Preload 2.578 and
+2.775 s; mean renewal 1.256 and 1.028 s. Observed adaptation 2->3->2
+and 2->3->4; maximum logical PCM 43.95/58.59 MiB. Three of three network
+incidents recovered and rearmed automatically, no reported underruns or
+expiry; all three exhausted audio reserve before recovery, so uninterrupted
+sound is not established. Second session offline 44.675/42.493 s; resume
+positions 175/210 s match exhaustion; reserve increased 4.777->9.785 s.
+Route assignments retained; physical channel isolation not yet verified.
+Actual browser memory remains unmeasured. Physical 4->3 shrink, complete
+adaptive 600 s run, fixed 3/8 comparison, late and seamless recovery pending.
+
+Approved v0.0.18: hide diagnostics on the musician block page, keep automatic
+report collection, queue/retry and explicit engineering debug=1 access.
+Legacy Phase 0 local-file diagnostic page unchanged. No audio policy or
+musical-file changes. Extend adaptive mock-clock regression to 120 blocks
+and check final release; UI report delivery/retry tested with panel hidden
+and shown. Node 24.24.0: 109/109 tests; Python 3.12.16: 44/44 tests;
+JS/Python syntax checks passed. Chromium binary unavailable in this local
+execution environment; Windows Chromium and physical validation pending.
+No private recordings/logs/host data committed. Draft PR stays unmerged.
