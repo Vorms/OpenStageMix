@@ -24,6 +24,7 @@ def run(url):
             page.locator("#diagnostics summary").click()
             initial=int(re.search(r"buffer=(\d)",page.locator("#diagnostic-status").inner_text())[1])
             assert 2<=initial<=4
+            page.locator("#tab-mixer").click()
             stereo=page.locator(".track-route").first.is_enabled()
             if stereo:
                 page.locator(".track-route").first.select_option("left")

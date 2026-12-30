@@ -9,18 +9,18 @@ function fixture() {
     replaceChildren(child){this.child=child;},
     classList:{toggle(name,value){this[name]=value;}}
   });
-  const ui = Object.fromEntries(['toggle','panel','layout','previous','next','zoomOut',
+  const ui = Object.fromEntries(['panel','previous','next','zoomOut',
     'zoomIn','page','zoom','retry','status','viewport','sheet','imageSlot','highlight','follow','followLabel','description'].map(key=>[key,element()]));
   ui.panel.hidden=true;
   const images=[];
   const viewer = new ScoreViewer(ui,()=>{const img=element();images.push(img);return img;});
   return {ui,images,viewer};
 }
-test('score is opt-in; navigation is bounded, loading only selected page',()=>{
-  const {ui,images}=fixture();
+test('viewer loads when selected; navigation is bounded, loading only selected page',()=>{
+  const {ui,images,viewer}=fixture();
   assert.equal(images.length,0);
-  assert.equal(ui.toggle['aria-expanded'],'false');
-  ui.toggle.onclick();
+  assert.equal(viewer.visible,false);
+  viewer.setVisible(true);
   assert.equal(ui.panel.hidden,false);
   assert.equal(images.length,1);
   assert.match(images[0].src,/page-1.png$/);
@@ -33,15 +33,15 @@ test('score is opt-in; navigation is bounded, loading only selected page',()=>{
   assert.equal(ui.next.disabled,true);
   ui.next.onclick();
   assert.equal(images.length,2);
-  ui.toggle.onclick();
+  viewer.setVisible(false);
   ui.previous.onclick(); // inaccessible while hidden
-  ui.toggle.onclick();
+  viewer.setVisible(true);
   assert.equal(images.length,2);
   assert.equal(ui.page.textContent,'Page 2 / 2');
 });
 test('score zoom is bounded and does not reload the page',()=>{
-  const {ui,images}=fixture();
-  ui.toggle.onclick();
+  const {ui,images,viewer}=fixture();
+  viewer.setVisible(true);
   images[0].onload();
   for(let i=0;i<10;i++)ui.zoomIn.onclick();
   assert.equal(ui.zoom.textContent,'200%');
@@ -52,8 +52,8 @@ test('score zoom is bounded and does not reload the page',()=>{
   assert.equal(images.length,1);
 });
 test('stale loads cannot overwrite newer page state; retry after failure',()=>{
-  const {ui,images}=fixture();
-  ui.toggle.onclick();
+  const {ui,images,viewer}=fixture();
+  viewer.setVisible(true);
   ui.next.onclick();
   images[0].onload();
   assert.match(ui.status.textContent,/Loading/);
@@ -84,7 +84,7 @@ test('follow uses read-only playback position, pauses, seeks and padding',()=>{
   const {ui,images,viewer}=fixture();
   viewer.associate(true);viewer.update(0);
   assert.equal(images.length,0);
-  ui.toggle.onclick();images[0].onload();
+  viewer.setVisible(true);images[0].onload();
   assert.equal(ui.highlight.hidden,false);
   const first=ui.highlight.style.left;
   viewer.update(2.1);
@@ -105,4 +105,18 @@ test('follow uses read-only playback position, pauses, seeks and padding',()=>{
   assert.equal(ui.page.textContent,'Page 2 / 2');
   viewer.update(0);
   assert.equal(ui.page.textContent,'Page 2 / 2');
+});
+
+test('hidden viewer catches up to current cue when returning from mixer without loading intermediate pages',()=>{
+  const {ui,images,viewer}=fixture();
+  viewer.associate(true);viewer.setVisible(true);images[0].onload();
+  viewer.zoom(1);
+  viewer.setVisible(false);viewer.update(25);viewer.update(27);
+  assert.equal(images.length,1);
+  viewer.setVisible(true);assert.equal(images.length,2);images[1].onload();
+  assert.equal(ui.page.textContent,'Page 2 / 2');
+  assert.equal(ui.zoom.textContent,'125%');
+  assert.equal(ui.highlight.hidden,false);
+  viewer.setVisible(false);viewer.setVisible(true);
+  assert.equal(images.length,2);
 });

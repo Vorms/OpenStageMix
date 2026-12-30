@@ -531,3 +531,19 @@ into Git or an agent context. Continue physical playback validation separately.
   score counts and audio results via analyzer; note subjective lag.
 - Repeat 600 s regular AAC endurance with independent score actions,
   to check regressions. Do not infer precise timing from mock tests.
+
+### v0.0.21 score-first tabs
+
+- Unit: score selected initially, accessible selected state/keyboard
+  navigation, repeated selection idempotent, no mutation of mixer
+  controls; native fullscreen, exit/escape and expanded fallback;
+  hidden score catches up on return without intermediate page loads.
+- Browser: score visible at startup, mixer hidden; shared transport
+  visible, toggle fullscreen and exit; adjust mute/route while playing,
+  switch tabs repeatedly and verify settings remain, pause/seek from
+  either view, stay in mixer across the page boundary then reopen score
+  (correct page and retained zoom).
+- Physical Nemone portrait and landscape, check readability and touch
+  controls, full-screen fallback, audio stability and automatic reports.
+  Repeat original 600 s AAC endurance and the short synchronized demo.
+  Real-browser validation is distinct from deterministic tests.

@@ -21,9 +21,6 @@ const debug = testConfig.debug;
 const demo = scoreDemoRequested(window.location?.search??'');
 const audioFetch = demo ? scoreDemoFetcher((...args)=>fetch(...args)) : (...args)=>fetch(...args);
 const scoreActivity = new ScoreActivity();
-const score = mountScoreViewer((action,page,zoom)=>{
-  if(runInfo && !finalQueued) scoreActivity.record(action,page,zoom,engine?.snapshot().elapsed??0);
-});
 $('diagnostics').hidden = !debug;
 const archive = new ReportLog();
 const panelLog = new DiagnosticLog(text => {
@@ -47,6 +44,9 @@ const log = {write(message) {
   panelLog.write(message);
   archive.append(panelLog.lines.at(-1));
 }};
+const score = mountScoreViewer((action,page,zoom)=>{
+  if(runInfo && !finalQueued) scoreActivity.record(action,page,zoom,engine?.snapshot().elapsed??0);
+});
 $('diagnostics').ontoggle = () => { if (debug && $('diagnostics').open) panelLog.render(panelLog.lines.join('\n')); };
 $('clear').onclick = () => panelLog.clear();
 function enqueueReport(kind, snapshot) {
@@ -258,6 +258,7 @@ async function prepareMusic() {
       durationSeconds: totalBlocks * 5, parallel: testConfig.parallel, httpRetries:0, testMode: Boolean(forcedFormat),
       userAgent: navigator.userAgent, platform: navigator.platform,
       audioDiagnostics: debug && $('audio-diagnostics').checked};
+    if(score?.visible) score.emit('open');
     connectivity=new ConnectivityTrace(runInfo.runId,{log:s=>log.write(s)});
     connectivity.event('initial');
     log.write(`${PRACTICE_VERSION_LABEL}; block playback requested; automatic format candidate=${format.toUpperCase()}.`);

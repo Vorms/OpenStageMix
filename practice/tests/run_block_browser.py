@@ -42,6 +42,7 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
                 expect(page.locator("#start")).to_be_enabled(timeout=60000)
                 page.locator("#start").click() # Prepare again after end/stop
                 wait_ready()
+                page.locator("#tab-mixer").click()
                 if page.locator(".track-route").first.is_enabled():
                     page.locator(".track-route").first.select_option("left")
                 page.locator("#start").click()
@@ -54,6 +55,9 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             wait_ready()
             page.locator("#duration").select_option(str(blocks))
             wait_ready()
+            expect(page.locator("#score-panel")).to_be_visible()
+            expect(page.locator("#mixer-panel")).to_be_hidden()
+            page.locator("#tab-mixer").click()
             expect(page.locator(".track-route")).to_have_count(16)
             expect(page.locator(".track-route").first).to_have_value("centre")
             stereo_enabled=page.locator(".track-route").first.is_enabled()
@@ -68,8 +72,7 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             expect(page.locator("#tracks .track")).to_have_count(16)
             # Score navigation is an independent UI action during playback.
             expect(page.locator("#score-panel")).to_be_hidden()
-            assert page.locator("#score-viewport img").count() == 0
-            page.locator("#score-toggle").click()
+            page.locator("#tab-score").click()
             expect(page.locator("#score-panel")).to_be_visible()
             expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
             expect(page.locator("#score-page")).to_have_text("Page 1 / 2")
@@ -80,7 +83,7 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             expect(page.locator("#score-zoom")).to_have_text("125%")
             page.locator("#score-previous").click()
             expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
-            page.locator("#score-toggle").click()
+            page.locator("#tab-mixer").click()
             expect(page.locator("#score-panel")).to_be_hidden()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing")
             page.locator("#tracks input[type=checkbox]").first.check()

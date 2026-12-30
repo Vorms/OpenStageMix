@@ -4,13 +4,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OpenStageMix Practice · block playback test</title>
 <style>
-body{font:16px system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#18283a;background:#f6f8fa}
-main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px}button,input,select{font:inherit}button{padding:.45rem .8rem}.track span{overflow-wrap:anywhere;min-width:0}.track{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto auto;gap:.5rem;align-items:center;border-bottom:1px solid #e8edf2;padding:.65rem 0}@media(max-width:600px){.track{grid-template-columns:1fr 1fr 1fr}.track span{grid-column:1 / -1}.track input[type=range]{grid-column:1 / -1;width:100%}.track-route{min-width:0;max-width:100%}}
+body{font:16px system-ui,sans-serif;max-width:1200px;margin:1rem auto;padding:0 1rem;color:#18283a;background:#f6f8fa}
+main{background:white;border:1px solid #dce2e9;padding:1rem;border-radius:12px}button,input,select{font:inherit}button{padding:.45rem .8rem}.track span{overflow-wrap:anywhere;min-width:0}.track{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto auto;gap:.5rem;align-items:center;border-bottom:1px solid #e8edf2;padding:.65rem 0}@media(max-width:600px){.track{grid-template-columns:1fr 1fr 1fr}.track span{grid-column:1 / -1}.track input[type=range]{grid-column:1 / -1;width:100%}.track-route{min-width:0;max-width:100%}}
 #start[data-state=ready]{background:#176b38;color:white}#start[data-state=playing]{background:#1558a0;color:white}#start[data-state=paused],#start[data-state=reconnecting]{background:#855900;color:white}#start[data-state=buffering]{background:#a04d09;color:white}#start[data-state=connecting]{background:#596470;color:white}#start[data-state=error]{background:#a32228;color:white}
 #log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto;background:#17212d;color:#edf3fa;padding:.75rem;font:12px/1.5 ui-monospace,monospace}progress,#progress{width:100%}
 [hidden]{display:none!important}
-body:has(.score-open){max-width:1250px}
-.score-open{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:1.25rem}
+body:has(main.expanded){max-width:none;margin:0;padding:0}
+main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-radius:0;overflow:auto;background:white}
+.practice-header{position:sticky;top:0;z-index:2;background:white;padding-bottom:.55rem;border-bottom:1px solid #dce2e9;margin-bottom:.75rem}
+.title-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.title-row h1{font-size:1.15rem;margin:.25rem 0}
+.transport{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.practice-header p{margin:.4rem 0}
+.tabs{display:flex;gap:.25rem;padding-top:.35rem}
+.tabs button{flex:1;border:1px solid #c8d4df;border-radius:6px;background:#f6f8fa;color:#18283a;font-weight:600;min-height:40px}
+.tabs button[aria-selected=true]{background:#1558a0;color:white;border-color:#1558a0}
+.tabs button:focus-visible{outline:2px solid #ae7400;outline-offset:2px}
+#score-panel,#mixer-panel{min-width:0}
+#tracks{max-width:850px;margin:auto}
+@media(max-width:600px){body{margin:0;padding:0}main{border:0;padding:.6rem;border-radius:0}.practice-header{padding-top:.25rem}}
+@media(max-height:380px){.practice-header{position:static}}
 #score-panel{min-width:0;border:1px solid #dce2e9;border-radius:8px;padding:.75rem;background:#f6f8fa}
 #score-panel h2{font-size:1.1rem;margin:.15rem 0 .4rem}
 #score-panel p{margin:.5rem 0}
@@ -19,24 +32,27 @@ body:has(.score-open){max-width:1250px}
 #score-viewport img{display:block;width:100%;height:auto}
 #score-sheet{position:relative;width:100%}
 #score-highlight{position:absolute;box-sizing:border-box;background:#ffd75c55;border:2px solid #ae7400;border-radius:4px;pointer-events:none}
-@media(min-width:901px){.score-open .track{grid-template-columns:1fr 1fr 1fr}.score-open .track span,.score-open .track input[type=range]{grid-column:1 / -1}.score-open .track input[type=range]{width:100%}}
-@media(max-width:900px){.score-open{display:block}#score-panel{margin-bottom:1rem}}
 </style>
-<main>
-<h1>Practice mixer</h1>
-<p><small id="practice-version">Version unavailable</small></p>
-<p>Start at low listening volume.</p>
+<main id="practice-main">
+<header class="practice-header">
+<div class="title-row"><h1>OpenStageMix Practice</h1><small id="practice-version">Version unavailable</small></div>
+<p><small>Start at low listening volume.</small></p>
+<div class="transport">
 <label id="duration-label">Duration <select id="duration"><option id="duration-full" value="full" disabled>Full song (manifest required)</option><option id="duration-6" value="6" selected>30 seconds</option><option id="duration-60" value="60">5 minutes</option><option id="duration-120" value="120">10 minutes (if generated)</option></select></label>
 <button id="start" type="button" disabled data-state="connecting">Connecting…</button> <button id="pause" type="button" disabled>Pause</button> <button id="stop" type="button" disabled>Stop</button>
 <button id="reconnect" type="button" hidden>Reconnect and resume</button>
+<button id="expand-view" type="button" aria-pressed="false">Full screen</button>
+</div>
 <p id="status" role="status">Ready.</p>
 <progress id="startup-progress" hidden aria-label="Music preparation progress"></progress>
 <input id="progress" type="range" min="0" max="30" step="0.1" value="0" disabled aria-label="Playback position (seconds)">
 <p id="metadata-status" role="status"></p>
-<p id="routing-status" role="status"></p>
-<button id="score-toggle" type="button" aria-expanded="false" aria-controls="score-panel">Show score</button>
-<div id="score-layout">
-<section id="score-panel" aria-label="Demonstration sheet music" hidden>
+<div class="tabs" role="tablist" aria-label="Practice views">
+<button id="tab-score" type="button" role="tab" aria-selected="true" aria-controls="score-panel">Partition</button>
+<button id="tab-mixer" type="button" role="tab" aria-selected="false" aria-controls="mixer-panel" tabindex="-1">Mixeur</button>
+</div>
+</header>
+<section id="score-panel" role="tabpanel" aria-labelledby="tab-score">
 <h2>Old 100th · Demonstration score</h2>
 <p><small id="score-description">Display test only — not synchronized with the selected audio.</small></p>
 <label id="score-followLabel" hidden><input id="score-follow" type="checkbox"> Follow playback</label>
@@ -53,8 +69,10 @@ body:has(.score-open){max-width:1250px}
 <div id="score-viewport" tabindex="0" aria-label="Sheet music page"><div id="score-sheet"><div id="score-imageSlot"></div><div id="score-highlight" aria-hidden="true" hidden></div></div></div>
 <p><a href="./examples/score/old-100th.pdf" target="_blank" rel="noopener">Open PDF</a></p>
 </section>
+<section id="mixer-panel" role="tabpanel" aria-labelledby="tab-mixer" hidden>
+<p id="routing-status" role="status"></p>
 <section id="tracks" aria-label="Track controls"></section>
-</div>
+</section>
 <p><small>Technical reports are saved automatically on the local server.</small></p>
 <details id="diagnostics" hidden><summary>Diagnostics</summary>
 <p id="diagnostic-status"></p>

@@ -403,3 +403,14 @@ No change to engine, codec, fixture loading algorithms or recovery policy.
 Normal song fixtures are not redirected. No automatic score inference.
 ScoreActivity retains at most 64 allowlisted events with musical seconds
 and cumulative counts; no extra upload, no personal names or asset paths.
+
+### Presentation tabs (v0.0.21)
+
+PracticeTabs owns selected panel and presentation-only fullscreen
+state. It delegates visibility to ScoreViewer and toggles the mixer
+panel's hidden attribute; does not replace track elements or access
+transport or engine. The score starts visible, with one page image
+loaded at initial mount. When hidden it updates only the cue reference;
+page loading and highlight rendering resume on selection. The common
+header remains outside both panels. Native fullscreen is feature-
+detected with expanded-layout fallback on rejection.

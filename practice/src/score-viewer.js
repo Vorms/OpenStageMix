@@ -19,7 +19,6 @@ export class ScoreViewer {
     this.following=false;
     this.cue=null;
     this.seconds=0;
-    ui.toggle.onclick = () => this.toggle();
     ui.previous.onclick = () => this.go(-1);
     ui.next.onclick = () => this.go(1);
     ui.zoomOut.onclick = () => this.zoom(-1);
@@ -35,6 +34,8 @@ export class ScoreViewer {
     };
     this.render();
   }
+
+  get visible(){return !this.ui.panel.hidden;}
 
   emit(action){this.onEvent(action,this.page+1,ZOOM_LEVELS[this.zoomIndex]);}
 
@@ -62,12 +63,11 @@ export class ScoreViewer {
     }
   }
 
-  toggle() {
-    const {panel, layout} = this.ui;
-    panel.hidden = !panel.hidden;
-    layout.classList.toggle('score-open', !panel.hidden);
-    this.emit(panel.hidden?'close':'open');
-    if (!panel.hidden) {
+  setVisible(visible) {
+    const changed=this.ui.panel.hidden===visible;
+    this.ui.panel.hidden=!visible;
+    if(changed)this.emit(visible?'open':'close');
+    if (visible) {
       this.update(this.seconds);
       if (this.state === 'idle') this.load();
     }
@@ -130,9 +130,6 @@ export class ScoreViewer {
 
   render() {
     const {ui} = this;
-    const visible = !ui.panel.hidden;
-    ui.toggle.textContent = visible ? 'Hide score' : 'Show score';
-    ui.toggle.setAttribute('aria-expanded', String(visible));
     ui.followLabel.hidden=!this.associated;
     ui.description.textContent=this.associated?'Old 100th · follows the matching demonstration audio.':'Display test only — not synchronized with the selected audio.';
     ui.previous.disabled = this.following || this.page === 0;

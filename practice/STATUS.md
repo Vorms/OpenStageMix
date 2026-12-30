@@ -917,3 +917,23 @@ Generated audio files are NOT published. Node 24.24.0: 117/117 tests.
 Python 3.12.16: 46/46 tests. Syntax checks passed. Playwright Chromium
 binary unavailable here; actual browser follow/alignment and physical
 audio validation pending. No private musical files touched.
+
+## v0.0.21 — Score-first tabbed interface
+
+Maintainer reports v0.0.20 works very well (qualitative feedback; no
+detailed device timing report supplied). Approved score-first tabs:
+Partition default, Mixeur separate, shared transport/progress/status
+header above both. No rebuild of controls or audio graph on tab changes.
+Score calculates current cue while hidden, requests the selected page on
+return to score, retains zoom and manual/follow settings. Initial score
+page now loads on opening the player; one small raster HTTP resource
+may overlap startup. Score display remains explicitly unassociated
+with regular imported audio. Native fullscreen requested only on user
+gesture; fallback expanded layout on browsers that refuse it. Sticky
+header except very short (<381 px) landscape viewport to avoid hiding
+the entire content. Scope: UI only, no audio scheduler or recovery changes.
+
+Node 24.24.0: 121/121 tests. Python 3.12.16: 46/46 tests.
+Both bundled Playwright Chromium and system Chromium executable absent
+(system launcher present but underlying binary missing); browser and
+physical tablet validation pending. No private content published.

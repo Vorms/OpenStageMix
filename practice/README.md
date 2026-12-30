@@ -1076,3 +1076,27 @@ Chromium validation (with the local diagnostic server running):
 python tests/run_score_browser.py --url http://localhost:8080/blocks.html --format m4a
 python tests/run_score_browser.py --url http://localhost:8080/blocks.html --format wav
 ```
+
+### v0.0.21 — Score-first musician views
+
+On opening blocks.html, Partition is selected and the first score page
+loads automatically, including in regular (unassociated) display mode.
+Mixeur reveals the existing track controls without recreating them or
+altering the underlying transport. The common Play/Pause/Stop, reconnect,
+progress, status and version are above both tabs. The header stays visible
+while scrolling except on very short landscape viewports. Tabs support
+keyboard arrows/Home/End and selected-state accessibility.
+
+The score observes the latest engine position even when its panel is
+hidden. Reopening it follows the current page if follow is enabled;
+zoom/manual settings and mixer controls remain unchanged. No page
+requests for hidden intermediate cues. The Full screen button attempts
+native fullscreen on a user gesture; if unsupported/refused, the
+application expands to available browser width instead. Both views
+and shared transport remain available. Fullscreen does not affect audio.
+
+Use the same v0.0.20 isolated demo fixture bundle; no regeneration is
+necessary if already prepared and valid. The default unrelated score is
+still clearly marked as a display test. Browser checks now include
+switching tabs and preserving a mute/routing setting, returning to the
+score after a page boundary and testing fullscreen/expanded presentation.
