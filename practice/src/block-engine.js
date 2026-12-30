@@ -95,7 +95,7 @@ export class BlockEngine {
     const network=this.networkIncident;
     return {state: this.state, busy: Boolean(this.pending), ...this.stats, adaptiveBuffer:Boolean(this.adaptive), ...(this.adaptive?.snapshot()??{bufferTarget:this.capacity}), stereoAvailable:this.outputRouter.stereo, trackRoutes:[...this.outputRouter.routes], preparedBeforePlay:this.preparedBeforePlay, preparationMs:this.preparationMs,
       ...this.networkStats,networkWaiting:Boolean(network), networkPhase:network?.phase??null, manualReconnectAvailable:this.manualReconnectAvailable, manualReconnects:this.manualReconnects, networkWaitMs:this.networkStats.networkWaitMs+(network?.elapsed()??0),
-      remainingAudio: r?.startTime == null ? 0 : Math.max(0,r.startTime+r.nextScheduled*BLOCK_SECONDS-Math.max(this.context.currentTime,r.startTime+r.position)),
+      remainingAudio: r?.startTime == null ? 0 : Math.max(0,r.startTime+r.nextScheduled*r.blockTime-Math.max(this.context.currentTime,r.startTime+r.firstTime)),
       residentBlocks: r?.blocks.size ?? 0, capacity: this.capacity,
       preparedBlocks: r ? [...r.blocks.values()].filter(b=>b.buffers!==null).length : 0,
       initialCapacityKnown: Boolean(r?.initialCapacityKnown),
@@ -105,7 +105,7 @@ export class BlockEngine {
       lastIncident: this.lastIncident, rebuilding: r?.rebuildKind ?? null, startBlock: r?.firstIndex ?? 0,
       reservedPcmBytes: (r?.blocks.size ?? 0) * this.blockBytes,
       elapsed: r?.startTime == null ? (r?.position ?? this.position) :
-        Math.max(r.position, Math.min(r.nextScheduled * BLOCK_SECONDS, this.totalBlocks * BLOCK_SECONDS, this.context.currentTime - r.startTime)),
+        Math.max(r.position, Math.min(r.nextScheduled * BLOCK_SECONDS, this.totalBlocks * BLOCK_SECONDS, (this.context.currentTime - r.startTime - (this.bus?.latency??0))*r.rate)),
       duration: this.totalBlocks * BLOCK_SECONDS, contextState: this.context.state, error: this.error};
   }
   start() {return this.prepareRun(true);}
@@ -114,6 +114,7 @@ export class BlockEngine {
   prepare() {return this.prepareRun(false);}
   prepareRun(playImmediately) {
     if (this.run || this.pending || this.state === 'disposed') throw new Error('Stop or wait for previous run.');
+    this.bus=null;
     const r = this.newRun(0);
     this.position = 0;
     this.seekCount = 0;
@@ -165,7 +166,7 @@ export class BlockEngine {
     });
   }
   /** Resume directly from Play's user gesture, then schedule prepared data. */
-  playPrepared() {
+  playPrepared(tempo=100,semitones=0) {
     const r=this.run;
     if (!r || this.state!=='ready' || this.pending) throw new Error('Music not prepared.');
     let resumed;
@@ -175,6 +176,16 @@ export class BlockEngine {
       await resumed;
       if (!this.current(r)) return;
       if (this.context.state!=='running') throw new Error('AudioContext did not resume.');
+      this.bus=null;
+      // No DSP import, worklet registration or graph rewiring at unity.
+      if(tempo!==100 || semitones!==0) {
+        const {prepareBus}=await import('./practice-bus.js');
+        if(!this.current(r)) return;
+        const bus=await prepareBus(this.context,this.outputRouter,tempo,semitones);
+        if(!this.current(r)) return;
+        this.bus=bus;
+        this.write('Rehearsal: '+tempo+'%, '+semitones+' st, delay '+bus.latency+' s.');
+      }
       this.beginPlayback(r);
     });
   }
@@ -185,11 +196,19 @@ export class BlockEngine {
       nextScheduled: firstIndex, firstIndex, position, startTime: null};
   }
   beginPlayback(r) {
-    r.startTime = this.context.currentTime + LEAD_SECONDS - r.position;
+    // Position and seek offsets are musical seconds. Deadlines, buffer
+    // lead and network budgets always use the unscaled audio clock.
+    r.rate=this.bus?.rate??1;
+    r.blockTime=BLOCK_SECONDS/r.rate;
+    r.firstTime=r.position/r.rate;
+    if(this.bus) r.release=this.bus.connect(()=>{
+      if(this.current(r)) this.fail(r,new Error('Stereo processing failed. Reset to normal playback.'));
+    });
+    r.startTime = this.context.currentTime + LEAD_SECONDS - r.firstTime;
     for (const entry of r.blocks.values()) this.schedule(r, entry);
     this.state = 'playing';
-    this.recoveryBudget.playbackStarted(r.startTime+r.position);
-    this.write(`Playback started at audio clock ${(r.startTime+r.position).toFixed(3)} s.`);
+    this.recoveryBudget.playbackStarted(r.startTime+r.firstTime);
+    this.write(`Playback started at audio clock ${(r.startTime+r.firstTime).toFixed(3)} s.`);
   }
   /** Seek while playing or rebuilding. Keep the externally suspended clock
    * suspended; only the original Play gesture resumes it. Old decoder work
@@ -280,11 +299,12 @@ export class BlockEngine {
   }
   schedule(r, entry) {
     const offset = Math.max(0, r.position-entry.index*BLOCK_SECONDS);
-    const when = r.startTime + entry.index * BLOCK_SECONDS + offset;
+    const when = r.startTime + (entry.index * BLOCK_SECONDS + offset)/r.rate;
     // Every source is created before calling start; do not log in the start loop.
     for (let i = 0; i < this.tracks; i++) {
       const source = this.context.createBufferSource();
       source.buffer = entry.buffers[i];
+      if(r.rate!==1) source.playbackRate.value=r.rate;
       entry.sources.add(source);
       source.connect(this.gains[i]);
       source.onended = () => this.sourceEnded(r, entry, source);
@@ -310,14 +330,27 @@ export class BlockEngine {
     this.stats.completed = this.completedIndices.size;
     this.write(`Block ${entry.index + 1} ended; ${this.stats.completed}/${this.totalBlocks} complete.`);
     if (r.nextScheduled === this.totalBlocks && r.blocks.size === 0) {
+      if(r.release) {
+        // Keep the last overlap alive until the audio clock drains it.
+        const end=r.startTime+this.totalBlocks*r.blockTime+this.bus.latency+0.05;
+        const drain=()=>{
+          if(!this.current(r)) return;
+          if(this.context.currentTime<end) {setTimeout(drain,20);return;}
+          r.release();
+          this.finishPlayback();
+        };
+        drain();
+      } else this.finishPlayback();
+      return;
+    }
+    this.pump(r);
+  }
+  finishPlayback() {
       this.position = this.totalBlocks * BLOCK_SECONDS;
       this.run = null;
       this.state = 'ended';
       this.write(this.seekCount ? 'Playback reached end after seek.' :
         this.recoveryAttempts ? 'Playback reached end after recovery.' : 'Test complete; all blocks ended.');
-      return;
-    }
-    this.pump(r);
   }
   pump(r) {
     if (!this.current(r) || this.pending || r.network || r.next >= this.totalBlocks || r.blocks.size >= this.capacity) return;
@@ -327,7 +360,7 @@ export class BlockEngine {
       if (this.current(r)) {
         this.schedule(r, entry);
         if (this.adaptive && this.context.state==='running' && !r.network && !r.rebuildKind) {
-          const leadMs=(r.startTime+entry.index*BLOCK_SECONDS-this.context.currentTime)*1000;
+          const leadMs=(r.startTime+entry.index*r.blockTime-this.context.currentTime)*1000;
           this.applyBufferDecision(r,this.adaptive.observe({loadMs:entry.loadMs,leadMs,
             audioTime:this.context.currentTime}));
         } else this.adaptive?.interrupt();
@@ -349,7 +382,7 @@ export class BlockEngine {
   observeRecoveryStability(r) {
     if (this.state!=='playing' || !r || r.network || r.startTime === null ||
         this.context.state!=='running') return;
-    if (this.recoveryBudget.observe(this.context.currentTime,r.startTime+r.nextScheduled*BLOCK_SECONDS))
+    if (this.recoveryBudget.observe(this.context.currentTime,r.startTime+r.nextScheduled*r.blockTime))
       this.write(`Recovery budget rearmed after ${RECOVERY_STABLE_SECONDS} s of stable playback.`);
   }
   /** HTTP retry notifications are diagnostic-only for the audio graph.
@@ -359,7 +392,7 @@ export class BlockEngine {
     const r = this.run;
     this.observeRecoveryStability(r);
     if (this.state==='playing' && r && r.startTime!==null)
-      this.recoveryBudget.httpRetry(Math.max(this.context.currentTime,r.startTime+r.position));
+      this.recoveryBudget.httpRetry(Math.max(this.context.currentTime,r.startTime+r.firstTime));
   }
   /** Called by a UI timer as a watchdog; scheduling itself uses audio time. */
   check() {
@@ -368,7 +401,7 @@ export class BlockEngine {
     this.observeRecoveryStability(r);
     if (r?.network && this.current(r)) this.updateDrainState(r);
     if (this.state === 'playing' && r && !r.network && r.nextScheduled < this.totalBlocks) {
-      const when = r.startTime + r.nextScheduled * BLOCK_SECONDS;
+      const when = r.startTime + r.nextScheduled * r.blockTime;
       const clock = this.context.currentTime;
       if (clock >= when - (this.probeServer ? 0 : MIN_LEAD_SECONDS))
         this.fail(r, new Error(`Underrun: next block ${r.nextScheduled + 1} was not ready. Lead=${((when-clock)*1000).toFixed(1)} ms; minimum=${MIN_LEAD_SECONDS * 1000} ms.`));
@@ -398,7 +431,7 @@ export class BlockEngine {
   }
   updateDrainState(r) {
     if (r.startTime===null || this.state!=='playing') return;
-    if (this.context.currentTime >= r.startTime+r.nextScheduled*BLOCK_SECONDS) {
+    if (this.context.currentTime >= r.startTime+r.nextScheduled*r.blockTime) {
       this.state='buffering';
       r.rebuildKind='network';
       this.networkStats.networkDrains++;
@@ -460,7 +493,7 @@ export class BlockEngine {
       const signal=network.combined(r.controller.signal);
       this.write('Network probe: server reachable.');
       this.write('Network reconstruction window: '+this.networkRebuildMs/1000+' s maximum from first reachable probe.');
-      const boundary=r.startTime===null ? null : r.startTime+r.nextScheduled*BLOCK_SECONDS;
+      const boundary=r.startTime===null ? null : r.startTime+r.nextScheduled*r.blockTime;
       // If enough of the original timeline remains, retry only the missing
       // block, not the already scheduled audio. Check lead again after load.
       if (boundary!==null && this.state==='playing' &&
@@ -553,6 +586,7 @@ export class BlockEngine {
     this.stopRun(r, 'error');
   }
   stopRun(r, state, preserveNetwork=false) {
+    r.release?.();
     if (!preserveNetwork) this.finishNetwork(false);
     this.recoveryBudget.interrupted();
     this.position = this.snapshot().elapsed;
