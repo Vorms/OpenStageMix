@@ -98,8 +98,7 @@ function refresh() {
     return;
   }
   $('reconnect').hidden=!s?.manualReconnectAvailable;
-  $('reconnect').disabled=busy || queue.pending;
-  $('start').disabled = (active && s.state!=='ready') || busy || queue.pending || namesPending || !formats.length;
+  if (!s) $('start').disabled = true;
   rehearsal?.lock(busy || (active && s.state!=='ready') || Boolean(s?.manualReconnectAvailable));
   const starting = namesPending || s?.state==='buffering';
   $('startup-progress').hidden = !starting;
@@ -143,6 +142,9 @@ function refresh() {
   else if (!busy && s.state==='playing' && !transport?.paused &&
       s.residentBlocks===s.capacity && s.elapsed%5 < 1)
     void deliverReports(true);
+  // flushOne sets pending synchronously. Reflect it in this same UI turn.
+  $('reconnect').disabled=busy || queue.pending;
+  $('start').disabled = (active && s.state!=='ready') || busy || queue.pending || namesPending || !formats.length;
   const state = s.state === 'playing' && transport?.paused ? 'paused' : s.state;
   $('start').dataset.state = s.networkWaiting ? 'reconnecting' : state;
   $('pause').disabled = (s.state !== 'playing' && !recovering) || Boolean(transport?.pending);

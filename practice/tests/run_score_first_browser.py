@@ -44,6 +44,33 @@ def check_layout(page, url):
     el('#stop').tap()
 
 
+def check_pending_report(page, url):
+    page.goto(url+'?demo=old-100th&test=m4a&parallel=8&buffer=auto')
+    start = page.locator('#start')
+    expect(start).to_have_attribute('data-state', 'ready', timeout=60000)
+    start.click()
+    expect(start).to_have_attribute('data-state', 'playing')
+    page.wait_for_timeout(1800)
+    held = []
+    page.route('**/api/diagnostics', lambda route: held.append(route))
+    # Observe the same event turn, before the next 250 ms UI refresh.
+    with page.expect_request('**/api/diagnostics'):
+        disabled = page.evaluate("""() => {
+          document.querySelector('#stop').click();
+          return document.querySelector('#start').disabled;
+        }""")
+    try:
+        assert disabled, 'Prepare again must be disabled immediately after Stop during upload'
+        expect(start).to_be_disabled()
+    finally:
+        for request in held:
+            request.continue_()
+        page.unroute('**/api/diagnostics')
+    expect(start).to_be_enabled(timeout=15000)
+    start.click()
+    expect(start).to_have_attribute('data-state', 'ready', timeout=60000)
+
+
 def check_clients(browser, url):
     # Default automatic format policy. Isolated sessions share no local storage.
     pages = [browser.new_page() for _ in range(5)]
@@ -82,7 +109,9 @@ if __name__ == '__main__':
         page = browser.new_page(has_touch=True)
         check_layout(page, base)
         page.close()
+        page = browser.new_page()
+        check_pending_report(page, base)
+        page.close()
         check_clients(browser, base)
         browser.close()
         print('Compact layout, panel and five independent contexts passed.')
-
