@@ -1038,3 +1038,41 @@ the current audio selection**. No new runtime libraries, server changes or
 audio engine changes. Import of arbitrary PDFs and score timing maps is a
 later phase. Use the engineering AAC adaptive 2–4 / parallel 8 URL for
 physical comparisons with v0.0.18.
+
+### v0.0.20 — Synchronized score demonstration (Old 100th)
+
+From practice, prepare the public-domain demo once (FFmpeg and ffprobe on PATH):
+
+```powershell
+python tools/prepare_score_demo.py
+```
+
+This creates only `fixtures/score-demo/`, a generated local bundle, with
+48 seconds of music (melody, octave, click; 13 silent slots) padded to a
+50-second grid. It refuses an existing output. It does not replace
+`fixtures/blocks` or `fixtures/blocks-m4a`. Generated audio stays out of Git.
+Use `blocks.html?demo=old-100th&test=m4a&buffer=auto&parallel=8` (or test=wav).
+No fetching the selected private song in this mode; missing/unexpected demo
+manifest fails closed. Without the demo flag, the original player and
+unassociated score display remain unchanged.
+
+Open **Show score**. In demo mode **Follow playback** starts checked.
+The current note is highlighted and page 2 is selected automatically at
+24 seconds. The engraving is unbarred, hence note-level mapping instead
+of invented measures. Uncheck Follow playback for manual navigation;
+recheck to return to the current playback position. At 48 seconds the
+highlight disappears during the final two seconds of silence. Pause,
+seek, and reconnect use the existing audio position; no second clock.
+Page requests remain on demand; a failed image is locally retryable.
+
+Run `python tools/generate_score_map.py` after changing demo notes or
+the engraving layout (keep geometry in sync). The map has 32 contiguous
+half-open sample intervals. Score actions have bounded retained events
+and cumulative counts, included in normal reports and the compact analyzer.
+This is a controlled demonstration, not automatic score/audio alignment.
+
+Chromium validation (with the local diagnostic server running):
+```powershell
+python tests/run_score_browser.py --url http://localhost:8080/blocks.html --format m4a
+python tests/run_score_browser.py --url http://localhost:8080/blocks.html --format wav
+```

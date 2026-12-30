@@ -104,6 +104,26 @@ def read_probe_receipts(directory):
     return keys if available else None
 
 
+def score_summary(data):
+    """Only allowlisted score interactions, no URLs or filenames."""
+    raw = data.get("scoreActivity")
+    if not isinstance(raw, dict):
+        return None
+    actions = ("open", "close", "page", "automaticPage", "zoom", "retry", "loaded", "error", "follow")
+    counts = raw.get("counts")
+    counts = {a: integer(counts.get(a), 0, 10**9) for a in actions} if isinstance(counts, dict) else {}
+    events = []
+    if isinstance(raw.get("events"), list):
+        for item in raw["events"][-64:]:
+            if not isinstance(item, dict) or item.get("action") not in actions:
+                continue
+            page, zoom, seconds = item.get("page"), item.get("zoom"), finite(item.get("seconds"))
+            if integer(page, 1, 2) is not None and integer(zoom,100,200) in (100,125,150,200) and seconds is not None and 0 <= seconds <= 600:
+                events.append({"action":item["action"], "page":page, "zoom":zoom, "seconds":seconds})
+    return {"demo": data.get("scoreDemo") is True, "counts":counts,
+            "events":events, "dropped":integer(raw.get("dropped"),0,10**9)}
+
+
 def connectivity_summary(data, receipts=None):
     trace = data.get("connectivity")
     if not isinstance(trace, dict):
@@ -444,7 +464,7 @@ class RunAnalyzer:
                 "seek_count": seeks, "recovery_attempts": recovery_attempts, "recoveries": recoveries,
                 "http_retries": retries, "recovery_rearms": rearms, "recovery_incident_attempts": incident_attempts,
                 "recovery_attempts_remaining": attempts_remaining, "recovery_window_remaining": window_remaining,
-                "connectivity": connectivity_summary(data, receipts), "manual_reconnects": integer(state.get("manualReconnects"), 0, 10**9),
+                "score": score_summary(data), "connectivity": connectivity_summary(data, receipts), "manual_reconnects": integer(state.get("manualReconnects"), 0, 10**9),
                 "stereo_available": state.get("stereoAvailable") if type(state.get("stereoAvailable")) is bool else None,
                 "track_routes": routes,
                 "prepared_before_play": state.get("preparedBeforePlay") if type(state.get("preparedBeforePlay")) is bool else None,
@@ -490,6 +510,11 @@ def render_compact(result):
             lines.append(f"  Adaptive={row['adaptive_buffer']}; initial={value(row['initial_capacity_blocks'])}, target={value(row['buffer_target'])}, grows={value(row['buffer_grows'])}, shrinks={value(row['buffer_shrinks'])}, discarded decisions={value(row['buffer_changes_dropped'])}.")
             for decision in row["buffer_changes"][-6:]:
                 lines.append("  Buffer decision: " + json.dumps(decision,separators=(",",":")))
+        if row["score"] is not None:
+            score = row["score"]
+            lines.append(f"  Score demo={score['demo']}; actions={score['counts']}; discarded={value(score['dropped'])}.")
+            for event in score["events"][-4:]:
+                lines.append("  Score event: "+json.dumps(event,separators=(",",":"),allow_nan=False))
         if row["track_routes"] is not None:
             lines.append(f"  Stereo available={value(row['stereo_available'])}; track routes={row['track_routes']}.")
         if row["prepared_before_play"] is not None:

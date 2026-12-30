@@ -383,3 +383,23 @@ are ignored; a page error is local and explicitly retryable. The audio
 engine, format policy, recovery behavior and diagnostic schema are frozen.
 The public-domain score is only a display fixture, not the selected song's
 sheet music or a timing map.
+
+### Score timing and isolated fixture selection (v0.0.20)
+
+The existing UI reads BlockEngine.check().elapsed; the viewer receives only
+this read-only number in seconds through the existing 250 ms refresh.
+No animation clock or extra polling, no calls into the engine by ScoreViewer.
+The generated map uses integer source samples at 48000 Hz, half-open note
+intervals and normalized top-left page rectangles. Binary search selects
+the cue; DOM changes only when it changes. Page and zoom are bounded.
+At normal zoom the highlight overlays the correct image geometry; at larger
+zoom horizontal scrolling keeps it in view. After the 48 s music ends no
+cue exists. The physical timing precision remains to be measured; display
+updates are not sample-accurate and can lag due to UI scheduling/image loads.
+
+The demo selection redirects only known fixture requests to its own local
+directory; validate manifest duration and source slots before association.
+No change to engine, codec, fixture loading algorithms or recovery policy.
+Normal song fixtures are not redirected. No automatic score inference.
+ScoreActivity retains at most 64 allowlisted events with musical seconds
+and cumulative counts; no extra upload, no personal names or asset paths.

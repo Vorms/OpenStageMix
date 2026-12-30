@@ -885,3 +885,35 @@ Node 24.24.0: 113/113 JS; Python 3.12.16: 44/44 tests; JS/Python syntax
 checks passed. Chromium executable unavailable here. Browser runner now
 checks score navigation while playing; Windows and physical Nemone
 validation pending. Draft PR remains unmerged.
+
+## 2026-12-29 — v0.0.19 physical score display evidence
+
+Revision 7eccf86: low-performance Nemone over variable Wi-Fi in Mexico;
+AAC adaptive 2/8, 600/600 s, 120/120 blocks, zero underruns/network
+incidents. 1.744 s preload, 29.30 MiB logical PCM throughout.
+HTTP mean/P95 418/537 ms; renewal mean/P95/max 996/1070/1850 ms.
+No observed audio regression relative to v0.0.18; network differences
+preclude causal claims. 81 retained renewal observations, 807 dropped
+text entries. User reports seeing the score; individual score actions
+and physical visual/audio timing were not instrumented in v0.0.19.
+Total browser memory and CPU still unmeasured.
+
+## v0.0.20 — synchronized public-domain demonstration
+
+Approved: isolated Old 100th demo, note-level timing (the score is
+unbarred), two-page highlighting, automatic page turn and manually
+disable follow. Score map generated from existing note durations at
+48 kHz and engraving coordinates. Observe the engine's existing elapsed
+snapshot only, via its existing UI refresh cadence (250 ms); no separate
+clock, no engine/loaders/recovery/policy changes. Separate local fixture
+directory, validates duration/labels before associating; no fallback to
+private fixture paths. Bounded structured score interaction evidence in
+existing reports; analyzer allowlists fields and retains cumulative counts.
+
+Local fixture preparation succeeded: 48 s source, 50 s grid, three
+source tracks and 13 silent slots, ten blocks, 160 WAV and 160 M4A
+files plus AAC probe. Both manifests validated; all WAV grids checked.
+Generated audio files are NOT published. Node 24.24.0: 117/117 tests.
+Python 3.12.16: 46/46 tests. Syntax checks passed. Playwright Chromium
+binary unavailable here; actual browser follow/alignment and physical
+audio validation pending. No private musical files touched.

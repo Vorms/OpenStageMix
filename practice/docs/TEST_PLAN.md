@@ -511,3 +511,23 @@ into Git or an agent context. Continue physical playback validation separately.
 - The score has no timing map and does not represent the selected private
   audio. No synchronization acceptance claim; do not infer physical audio
   quality or total browser memory from mock or browser counters alone.
+
+### v0.0.20 synced score
+
+- Deterministic generated map matches source note sequence and geometry.
+  Every sample boundary, page turn at 24 s, no marker after 48 s;
+  page/zoom clamps, stale events, manual follow toggle, backwards seek.
+- Isolation: demo mode maps only fixture requests; a missing/unexpected
+  manifest cannot activate follow; regular private playback unchanged.
+- Run score browser suite in WAV and M4A after preparing separate demo.
+  Full 50 s playback with page turn and zoom; separate paused seeks
+  26 s then 5 s; highlight stable during pause, no underruns. Also run
+  existing fixed/adaptive playback regressions against regular fixtures.
+- Physical Nemone: listen to melody and visually compare highlighted
+  notes, verify automatic page turn around 24 s, pause and resume,
+  seek both directions, zoom and hide/reopen. Test a Wi-Fi interruption
+  with follow enabled; compare the recovered position and score cue.
+  On page load failure retry when connectivity returns. Check auto report
+  score counts and audio results via analyzer; note subjective lag.
+- Repeat 600 s regular AAC endurance with independent score actions,
+  to check regressions. Do not infer precise timing from mock tests.

@@ -1,0 +1,77 @@
+"""Verify synchronized score on the isolated Old 100th demo in real Chromium."""
+import argparse
+from pathlib import Path
+import json
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
+from playwright.sync_api import sync_playwright, expect
+
+
+def run(url, fixture_format, channel=None):
+    parts = urlsplit(url)
+    query = [(k,v) for k,v in parse_qsl(parts.query) if k not in ("demo","test","buffer","parallel","debug")]
+    query.extend((("demo","old-100th"),("test",fixture_format),("buffer","auto"),("parallel","8"),("debug","1")))
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel=channel)
+        try:
+            page = browser.new_page()
+            paths=[]
+            page.on("request",lambda request: paths.append(request.url))
+            page.goto(urlunsplit(parts._replace(query=urlencode(query))))
+            version=json.loads((Path(__file__).resolve().parents[1]/"package.json").read_text())["version"]
+            expect(page.locator("#practice-version")).to_have_text(f"Practice v{version}")
+            expect(page.locator("#start")).to_have_attribute("data-state","ready",timeout=60000)
+            expect(page.locator("#metadata-status")).to_contain_text("Old 100th demonstration")
+            expect(page.locator("#score-panel")).to_be_hidden()
+            page.locator("#score-toggle").click()
+            expect(page.locator("#score-follow")).to_be_checked()
+            expect(page.locator("#score-highlight")).to_be_visible(timeout=10000)
+            expect(page.locator("#score-page")).to_have_text("Page 1 / 2")
+            page.locator("#diagnostics summary").click()
+            page.locator("#start").click()
+            expect(page.locator("#start")).to_have_attribute("data-state","playing")
+            # Full playback with natural page turn (24 s) and a zoom change.
+            page.locator("#score-zoomIn").click()
+            expect(page.locator("#score-page")).to_have_text("Page 2 / 2",timeout=35000)
+            expect(page.locator("#score-highlight")).to_be_visible(timeout=10000)
+            expect(page.locator("#status")).to_contain_text("ended",timeout=40000)
+            expect(page.locator("#diagnostic-status")).to_contain_text("10 blocks complete")
+            expect(page.locator("#diagnostic-status")).to_contain_text("underruns 0")
+            expect(page.locator("#score-highlight")).to_be_hidden()
+            assert any("/fixtures/score-demo/" in path for path in paths)
+            assert not any("/fixtures/blocks" in path for path in paths)
+
+            page.locator("#start").click() # Prepare again
+            expect(page.locator("#start")).to_have_attribute("data-state","ready",timeout=60000)
+            page.locator("#start").click()
+            expect(page.locator("#start")).to_have_attribute("data-state","playing")
+            page.locator("#pause").click()
+            expect(page.locator("#start")).to_have_attribute("data-state","paused")
+            def seek(seconds, expected):
+                page.locator("#progress").evaluate("""(el, t) => {
+                    el.value=t; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change'));
+                }""",seconds)
+                expect(page.locator("#log")).to_contain_text(f"Seek ready: {seconds:.3f} s.",timeout=30000)
+                expect(page.locator("#score-page")).to_have_text(expected)
+                expect(page.locator("#score-highlight")).to_be_visible(timeout=10000)
+                expect(page.locator("#start")).to_have_attribute("data-state","paused")
+            seek(26,"Page 2 / 2")
+            style=page.locator("#score-highlight").get_attribute("style")
+            page.wait_for_timeout(1500)
+            assert page.locator("#score-highlight").get_attribute("style")==style
+            seek(5,"Page 1 / 2")
+            page.locator("#pause").click()
+            expect(page.locator("#start")).to_have_attribute("data-state","playing")
+            page.locator("#stop").click()
+            print(f"Chromium {browser.version}: {fixture_format} full playback, page turn, zoom, pause and bidirectional seek passed.")
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--url",required=True,help="Local blocks.html URL with score demo prepared")
+    parser.add_argument("--format",choices=("wav","m4a"),default="m4a")
+    parser.add_argument("--channel",default=None)
+    args=parser.parse_args()
+    run(args.url,args.format,args.channel)

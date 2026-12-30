@@ -10,7 +10,7 @@ function fixture() {
     classList:{toggle(name,value){this[name]=value;}}
   });
   const ui = Object.fromEntries(['toggle','panel','layout','previous','next','zoomOut',
-    'zoomIn','page','zoom','retry','status','viewport'].map(key=>[key,element()]));
+    'zoomIn','page','zoom','retry','status','viewport','sheet','imageSlot','highlight','follow','followLabel','description'].map(key=>[key,element()]));
   ui.panel.hidden=true;
   const images=[];
   const viewer = new ScoreViewer(ui,()=>{const img=element();images.push(img);return img;});
@@ -45,7 +45,7 @@ test('score zoom is bounded and does not reload the page',()=>{
   images[0].onload();
   for(let i=0;i<10;i++)ui.zoomIn.onclick();
   assert.equal(ui.zoom.textContent,'200%');
-  assert.equal(images[0].style.width,'200%');
+  assert.equal(ui.sheet.style.width,'200%');
   assert.equal(ui.zoomIn.disabled,true);
   for(let i=0;i<10;i++)ui.zoomOut.onclick();
   assert.equal(ui.zoom.textContent,'100%');
@@ -78,4 +78,31 @@ test('bundled PDF and raster assets are local, bounded, matching two pages',asyn
     assert.equal(png.readUInt32BE(20),840);
     assert.ok(png.length<100*1024);
   }
+});
+
+test('follow uses read-only playback position, pauses, seeks and padding',()=>{
+  const {ui,images,viewer}=fixture();
+  viewer.associate(true);viewer.update(0);
+  assert.equal(images.length,0);
+  ui.toggle.onclick();images[0].onload();
+  assert.equal(ui.highlight.hidden,false);
+  const first=ui.highlight.style.left;
+  viewer.update(2.1);
+  assert.notEqual(ui.highlight.style.left,first);
+  const held=ui.highlight.style.left;
+  viewer.update(2.1);
+  assert.equal(ui.highlight.style.left,held);
+  viewer.update(24);
+  assert.match(images[1].src,/page-2.png$/);
+  images[1].onload();
+  assert.equal(ui.highlight.hidden,false);
+  viewer.update(5);
+  assert.match(images[2].src,/page-1.png$/);
+  images[2].onload();
+  viewer.update(48);
+  assert.equal(ui.highlight.hidden,true);
+  ui.follow.checked=false;ui.follow.onchange();ui.next.onclick();
+  assert.equal(ui.page.textContent,'Page 2 / 2');
+  viewer.update(0);
+  assert.equal(ui.page.textContent,'Page 2 / 2');
 });

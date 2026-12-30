@@ -11,11 +11,19 @@ import {AutomaticBlockLoader, availableFormats} from './automatic-block-loader.j
 import {ReportQueue, getClientId, randomId} from './report-queue.js';
 import {PauseTransport} from './pause-transport.js';
 import {parseTestConfig} from './test-config.js';
+import {mountScoreViewer} from './score-app.js';
+import {scoreDemoRequested,scoreDemoFetcher,matchesScoreDemo,ScoreActivity} from './score-timing.js';
 import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
 $('practice-version').textContent = PRACTICE_VERSION_LABEL;
 const testConfig = parseTestConfig(window.location?.search??'');
 const debug = testConfig.debug;
+const demo = scoreDemoRequested(window.location?.search??'');
+const audioFetch = demo ? scoreDemoFetcher((...args)=>fetch(...args)) : (...args)=>fetch(...args);
+const scoreActivity = new ScoreActivity();
+const score = mountScoreViewer((action,page,zoom)=>{
+  if(runInfo && !finalQueued) scoreActivity.record(action,page,zoom,engine?.snapshot().elapsed??0);
+});
 $('diagnostics').hidden = !debug;
 const archive = new ReportLog();
 const panelLog = new DiagnosticLog(text => {
@@ -52,7 +60,7 @@ function enqueueReport(kind, snapshot) {
     reportLog.log = tail.join('\n').slice(-6000);
     reportLog.droppedLines += archive.lines.length-tail.length;
   }
-  queue.enqueue({...runInfo, ...reportLog, connectivity:connectivity?.snapshot(), reportKind:kind,
+  queue.enqueue({...runInfo, ...reportLog, scoreDemo:demo, scoreActivity:scoreActivity.snapshot(), connectivity:connectivity?.snapshot(), reportKind:kind,
     sentAt:new Date().toISOString(), finalContext:context ? contextDetails(context) : null, finalState});
   lastReportAt = Date.now();
 }
@@ -65,6 +73,7 @@ async function deliverReports(active = false) {
 }
 function refresh() {
   const s = engine?.check();
+  score?.update(s?.elapsed??0);
   const active = Boolean(s && ['playing','buffering','ready'].includes(s.state));
   const busy = Boolean(s?.busy || transport?.pending);
   // A metadata completion may coincide with a pending report upload. Wait
@@ -150,16 +159,18 @@ async function refreshTrackNames() {
   refresh();
   const timer = setTimeout(()=>request.abort(), 3000);
   try {
-    const get = format => loadTrackManifest(format,fetch,request.signal).catch(()=>null);
+    const get = format => loadTrackManifest(format,audioFetch,request.signal).catch(()=>null);
     const [wav,m4a] = await Promise.all([get('wav'),get('m4a')]);
     if (namesRequest !== request) return;
     formats = forcedFormat ? [forcedFormat] : availableFormats(wav,m4a);
-    playbackManifest = formats[0]==='wav' ? wav : m4a;
+    if (demo) formats = formats.filter(f=>matchesScoreDemo(f==='wav'?wav:m4a));
+    playbackManifest = formats[0] ? (formats[0]==='wav' ? wav : m4a) : null;
+    score?.associate(demo && matchesScoreDemo(playbackManifest));
     const names = trackNames = playbackManifest?.tracks ?? null;
     setDurationOptions();
     $('metadata-status').textContent = names ?
-      `Source track names loaded (${names.filter(t=>!t.silent).length} source tracks) · ${playbackManifest.playedSeconds.toFixed(1)} s audio.` :
-      forcedFormat ? 'Technical fixture: numbered controls.' : 'No valid prepared song. Reload after server setup.';
+      `${demo?'Old 100th demonstration · ':''}Source track names loaded (${names.filter(t=>!t.silent).length} source tracks) · ${playbackManifest.playedSeconds.toFixed(1)} s audio.` :
+      demo ? 'Score demo unavailable. Prepare the isolated demo bundle.' : forcedFormat ? 'Technical fixture: numbered controls.' : 'No valid prepared song. Reload after server setup.';
   } catch {
     if (namesRequest !== request) return;
     $('metadata-status').textContent = 'No valid prepared song. Reload after server setup.';
@@ -239,6 +250,7 @@ async function prepareMusic() {
     engine = undefined;
     $('tracks').replaceChildren();
     archive.reset();
+    scoreActivity.reset();
     panelLog.clear();
     $('report-status').textContent = queue.storageFailed ? 'Local report storage is unavailable.' : '';
     finalQueued = false; scrubbing = false; lastReportAt = Date.now(); startupTrack = null;
@@ -262,8 +274,8 @@ async function prepareMusic() {
     const diagnostics = {log:s=>log.write(s),parallel:testConfig.parallel,progress:info=>{startupTrack=info;},
       httpRetry:{onRetry:()=>{runInfo.httpRetries++;engine?.noteHttpRetry();}}};
     const selector = new AutomaticBlockLoader({formats, loaders:{
-      m4a:createM4aLoader(context,16,fetch,diagnostics),
-      wav:(index,signal)=>loadWavBlock(context,index,16,signal,fetch,diagnostics)},
+      m4a:createM4aLoader(context,16,audioFetch,diagnostics),
+      wav:(index,signal)=>loadWavBlock(context,index,16,signal,audioFetch,diagnostics)},
       log:message=>log.write(message),
       selected:(chosen,target)=>{runInfo.format=chosen; runInfo.initialTarget=Math.min(testConfig.buffer ?? target,totalBlocks);}});
     // Engineering overrides are fixed for the run; normal playback remains automatic.

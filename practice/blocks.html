@@ -16,7 +16,9 @@ body:has(.score-open){max-width:1250px}
 #score-panel p{margin:.5rem 0}
 .score-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
 #score-viewport{overflow:auto;min-width:0;background:white}
-#score-viewport img{display:block;height:auto;max-width:none}
+#score-viewport img{display:block;width:100%;height:auto}
+#score-sheet{position:relative;width:100%}
+#score-highlight{position:absolute;box-sizing:border-box;background:#ffd75c55;border:2px solid #ae7400;border-radius:4px;pointer-events:none}
 @media(min-width:901px){.score-open .track{grid-template-columns:1fr 1fr 1fr}.score-open .track span,.score-open .track input[type=range]{grid-column:1 / -1}.score-open .track input[type=range]{width:100%}}
 @media(max-width:900px){.score-open{display:block}#score-panel{margin-bottom:1rem}}
 </style>
@@ -36,7 +38,8 @@ body:has(.score-open){max-width:1250px}
 <div id="score-layout">
 <section id="score-panel" aria-label="Demonstration sheet music" hidden>
 <h2>Old 100th · Demonstration score</h2>
-<p><small>Display test only — not synchronized with the selected audio.</small></p>
+<p><small id="score-description">Display test only — not synchronized with the selected audio.</small></p>
+<label id="score-followLabel" hidden><input id="score-follow" type="checkbox"> Follow playback</label>
 <div class="score-controls">
 <button id="score-previous" type="button" disabled>Previous</button>
 <span id="score-page" aria-live="polite">Page 1 / 2</span>
@@ -47,7 +50,7 @@ body:has(.score-open){max-width:1250px}
 </div>
 <p id="score-status" role="status"></p>
 <button id="score-retry" type="button" hidden>Retry score page</button>
-<div id="score-viewport" tabindex="0" aria-label="Sheet music page"></div>
+<div id="score-viewport" tabindex="0" aria-label="Sheet music page"><div id="score-sheet"><div id="score-imageSlot"></div><div id="score-highlight" aria-hidden="true" hidden></div></div></div>
 <p><a href="./examples/score/old-100th.pdf" target="_blank" rel="noopener">Open PDF</a></p>
 </section>
 <section id="tracks" aria-label="Track controls"></section>
@@ -62,6 +65,5 @@ body:has(.score-open){max-width:1250px}
 </details>
 </main>
 <script type="module" src="./src/block-app.js"></script>
-<script type="module" src="./src/score-app.js"></script>
 </html>
 
