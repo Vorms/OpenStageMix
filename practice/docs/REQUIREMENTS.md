@@ -134,3 +134,12 @@ effective known BPM, linked stereo, score alignment, reset and no DSP
 graph or DSP imports at 100% / 0. Preserve all original playback,
 connectivity and memory requirements. Test on Windows and low-end Android
 against the v0.0.23 tag before promotion. See [validation](TEMPO_PITCH_PREVIEW.md).
+
+### v0.0.25 · score-first acceptance
+
+Keep a whole 100% staff above the fold at 640×360 and 360×640 with
+the rehearsal panel collapsed, no horizontal page overflow, a full-width
+responsive score, visible settings, separate mixer and accessible playback
+controls. At 960×600 fit at least three demo systems at 100%. Preserve
+the bypass, audio scheduling, buffering, recovery, codec and stereo paths.
+No live tuning, added buses, external controller or synchronization code.

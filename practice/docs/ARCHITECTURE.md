@@ -449,3 +449,13 @@ offsets in source time and recovery deadlines in AudioContext time. One
 optional linked stereo processor follows the persistent routing merger.
 The neutral path connects directly without loading the DSP module. No
 per-track time stretcher or full-song PCM allocation is introduced.
+
+### v0.0.25 · presentation boundaries
+
+The [consolidation review](CONSOLIDATION_025.md) traces the six baseline
+commits and distinguishes existing components from proposed interfaces.
+The composition root reads the mixer snapshot and locks the settings
+panel. The panel owns the settings, and the score owns its BPM rendering.
+After starting an eligible report upload, refresh reads the current
+pending flag before enabling Prepare again or Reconnect. There is no
+change to network eligibility, retries, scheduling or the processing graph.

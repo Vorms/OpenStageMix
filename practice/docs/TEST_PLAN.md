@@ -583,3 +583,15 @@ Follow the [regression matrix](TEMPO_PITCH_PREVIEW.md). Record the
 direct-path graph before and after active processing, offline pitch and
 boundary error, playback duration and peak PCM separately from browser RSS.
 Physical acceptance requires listening and output timing measurements.
+
+### v0.0.25 · compact header
+
+Repeat the [rehearsal suite](TEMPO_PITCH_PREVIEW.md), including late return.
+Run `python tests/run_score_first_browser.py --url URL` on a fresh diagnostic
+server. Assert nine viewport sizes, keyboard disclosure, touch, lock
+during playback, unchanged settings after tab changes, immediate disabling
+of Prepare again during a delayed final POST, re-preparation on the first
+enabled click, and independent mix and zoom in five browser contexts.
+Use distinct report folders for repeated campaigns to stay under the
+100-report server limit. See [measurements](VALIDATION_025.md) for
+sampling windows, command arguments, platform differences and open gates.
