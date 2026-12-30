@@ -565,3 +565,14 @@ into Git or an agent context. Continue physical playback validation separately.
   zoom persistence after reopening, touch notes during play and pause,
   use manual page selection before seeking backwards. Unrelated private
   song's display-only score must not move playback.
+
+### v0.0.23 responsive notation
+- Unit: at widths 320, 720, 1100, zoom changes notes per staff
+  monotonically while preserving full width; each cue is hit-tested
+  accurately at each zoom/layout; resize preserves cue; tempo appears
+  only for a matching demo.
+- Chromium: score demo runner in AAC and WAV; check measured width,
+  increased notes per staff at 75%, reload, paused note seeks in both
+  directions, mixer tab catch-up and playback.
+- Nemone: compare 100%, 75%, 50% in portrait and landscape; check
+  legibility, full-width staffs, tempo, continuous audio and touch seek.

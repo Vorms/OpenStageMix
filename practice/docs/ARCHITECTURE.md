@@ -427,3 +427,17 @@ handler to invoke BlockEngine.seek; transport eligibility is checked
 against the current engine snapshot, and follow/pause remain independent.
 The engine, scheduler and network code are unchanged. The diagnostic
 allowlist now includes seek events and compact zoom values.
+
+### Responsive notation (v0.0.23)
+
+The offline generator exports pitch steps and durations from the existing
+public-domain fixture, plus the known tempo and a small clef crop from
+the CC0 engraving. The browser calculates note columns from measured
+usable width and scaled glyph spacing, and visible rows from available
+height. A single local vector image is generated on layout changes;
+no external font, score library or additional audio requests are needed.
+Resize events are coalesced; each resize or zoom preserves the active
+cue when following. Hit testing and highlighting share the same geometry
+and independent sample-based timing map. Legacy score diagnostic page
+values refer to the source PDF page of the first displayed note (seek
+records the selected cue's page). The source PDF is unchanged.

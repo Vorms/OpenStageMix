@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import {cueAt,cueAtPoint,SCORE_ZOOM_LEVELS} from './score-timing.js';
+import {cueAt,SCORE_ZOOM_LEVELS} from './score-timing.js';
 import {SCORE_MAP} from './score-map.js';
+import {TEMPO_BPM} from './score-notation.js';
 /** Audio-independent presentation. Receives only a read-only playback position. */
-const PAGES = Object.freeze([
-  './examples/score/page-1.png', './examples/score/page-2.png'
-]);
+import {cueIndex,layoutForNote,groupContains,groupAsset,groupRect,cueAtGroupPoint} from './score-layout.js';
 const ZOOM_LEVELS = SCORE_ZOOM_LEVELS;
 export const SCORE_ZOOM_KEY = 'openstagemix.practice.score.zoom';
 
@@ -18,15 +17,16 @@ function savedZoom(storage){
 }
 
 export class ScoreViewer {
-  constructor(ui, makeImage = () => document.createElement('img'), onEvent=()=>{}, {storage,onSeek=()=>false}={}) {
+  constructor(ui, makeImage = () => document.createElement('img'), onEvent=()=>{}, {storage,onSeek=()=>false,measure=()=>({width:720,height:300})}={}) {
     this.ui = ui;
     this.makeImage = makeImage;
     this.onEvent=onEvent;
-    this.page = 0;
     this.storage=storage;
     this.onSeek=onSeek;
     this.seekEnabled=false;
     this.zoomIndex = savedZoom(storage);
+    this.measure=measure;
+    this.group=this.layout(0);
     this.image = null;
     this.state = 'idle';
     this.associated=false;
@@ -51,7 +51,23 @@ export class ScoreViewer {
 
   get visible(){return !this.ui.panel.hidden;}
 
-  emit(action){this.onEvent(action,this.page+1,ZOOM_LEVELS[this.zoomIndex]);}
+  emit(action){this.onEvent(action,SCORE_MAP.cues[this.group.start*this.group.columns].page+1,ZOOM_LEVELS[this.zoomIndex]);}
+
+  layout(note){
+    const {width,height}=this.measure();
+    return layoutForNote(note,ZOOM_LEVELS[this.zoomIndex],width||720,height||300);
+  }
+
+  /** Reflow on resize/orientation change without touching playback. */
+  resize(){
+    if(!this.visible)return;
+    const anchor=this.following&&this.cue?cueIndex(this.cue):this.group.start*this.group.columns;
+    const next=this.layout(anchor);
+    const changed=next.width!==this.group.width||next.count!==this.group.count||
+      next.columns!==this.group.columns||next.scale!==this.group.scale;
+    if(changed){this.group=next;this.load();}
+    else this.render();
+  }
 
   setSeekEnabled(value) {
     if(this.seekEnabled===value)return;
@@ -70,12 +86,11 @@ export class ScoreViewer {
        this.state!=='ready'||image!==this.image)return;
     const bounds=image.getBoundingClientRect();
     if(!(bounds.width>0&&bounds.height>0))return;
-    const page=this.page;
-    const cue=cueAtPoint(page,(event.clientX-bounds.left)/bounds.width,
+    const cue=cueAtGroupPoint(this.group,(event.clientX-bounds.left)/bounds.width,
       (event.clientY-bounds.top)/bounds.height);
     if(!cue)return;
     const seconds=cue.start/SCORE_MAP.sampleRate;
-    if(this.onSeek(seconds))this.onEvent('seek',page+1,ZOOM_LEVELS[this.zoomIndex],seconds);
+    if(this.onSeek(seconds))this.onEvent('seek',cue.page+1,ZOOM_LEVELS[this.zoomIndex],seconds);
   }
 
   associate(value) {
@@ -91,9 +106,9 @@ export class ScoreViewer {
     this.seconds=seconds;
     const cue=this.associated && this.following ? cueAt(seconds) : null;
     if (this.ui.panel.hidden) {this.cue=cue;return;}
-    if (cue && cue.page!==this.page) {
+    if (cue && !groupContains(this.group,cue)) {
       this.cue=cue;
-      this.page=cue.page;
+      this.group=this.layout(cueIndex(cue));
       this.emit('automaticPage');
       this.load();
     } else if (cue!==this.cue) {
@@ -108,6 +123,7 @@ export class ScoreViewer {
     if(changed)this.emit(visible?'open':'close');
     if (visible) {
       this.update(this.seconds);
+      this.resize();
       if (this.state === 'idle') this.load();
     }
     this.render();
@@ -115,9 +131,11 @@ export class ScoreViewer {
 
   go(direction) {
     if (this.ui.panel.hidden || this.following) return;
-    const next = this.page + direction;
-    if (!Number.isInteger(next) || next < 0 || next >= PAGES.length || next === this.page) return;
-    this.page = next;
+    if(direction!==-1&&direction!==1)return;
+    const {start,count,total}=this.group;
+    const next=direction<0?Math.max(0,start-count):Math.min(total-count,start+count);
+    if(next===start)return;
+    this.group={...this.group,start:next};
     this.emit('page');
     this.load();
   }
@@ -128,14 +146,14 @@ export class ScoreViewer {
     this.zoomIndex = next;
     try{this.storage?.setItem(SCORE_ZOOM_KEY,String(ZOOM_LEVELS[next]));}catch{/* Session-only zoom. */}
     this.emit('zoom');
-    this.render();
+    this.resize();
   }
 
   load() {
     const image = this.makeImage();
     this.image = image;
     this.state = 'loading';
-    image.alt = `Old 100th, page ${this.page + 1} of ${PAGES.length}`;
+    image.alt = `Old 100th, lines ${this.group.start+1}–${this.group.start+this.group.count} of ${this.group.total}`;
     image.decoding = 'async';
     image.onclick=event=>this.selectNote(image,event);
     image.onload = () => {
@@ -152,19 +170,21 @@ export class ScoreViewer {
     };
     this.ui.imageSlot.replaceChildren(image);
     this.ui.viewport.scrollLeft = 0;
+    this.ui.viewport.scrollTop = 0;
     this.render();
-    image.src = PAGES[this.page];
+    image.src = groupAsset(this.group);
   }
 
   renderHighlight() {
     const {ui,cue}=this;
-    const show=Boolean(cue && cue.page===this.page && this.state==='ready' && !ui.panel.hidden && this.following);
+    const rect=cue&&groupRect(this.group,cue);
+    const show=Boolean(rect && this.state==='ready' && !ui.panel.hidden && this.following);
     ui.highlight.hidden=!show;
     if(!show)return;
-    const [x,y,w,h]=cue.rect.map(v=>v*100);
+    const [x,y,w,h]=rect.map(v=>v*100);
     Object.assign(ui.highlight.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});
     // At large zoom, keep the current note in horizontal view.
-    const left=cue.rect[0]*ui.sheet.offsetWidth, right=(cue.rect[0]+cue.rect[2])*ui.sheet.offsetWidth;
+    const left=rect[0]*ui.sheet.offsetWidth, right=(rect[0]+rect[2])*ui.sheet.offsetWidth;
     if(left<ui.viewport.scrollLeft || right>ui.viewport.scrollLeft+ui.viewport.clientWidth)
       ui.viewport.scrollLeft=Math.max(0,left-ui.viewport.clientWidth/3);
   }
@@ -172,17 +192,22 @@ export class ScoreViewer {
   render() {
     const {ui} = this;
     ui.followLabel.hidden=!this.associated;
+    if(ui.tempo){ui.tempo.hidden=!this.associated;ui.tempo.textContent=`♩ = ${TEMPO_BPM} BPM`;}
     ui.description.textContent=this.associated?'Old 100th · Touch a note while playing or paused to seek.':'Display test only — not synchronized with the selected audio.';
-    ui.previous.disabled = this.following || this.page === 0;
-    ui.next.disabled = this.following || this.page === PAGES.length - 1;
+    ui.previous.disabled = this.following || this.group.start===0;
+    ui.next.disabled = this.following || this.group.start+this.group.count===this.group.total;
     ui.zoomOut.disabled = this.zoomIndex === 0;
     ui.zoomIn.disabled = this.zoomIndex === ZOOM_LEVELS.length - 1;
-    ui.page.textContent = `Page ${this.page+1} / ${PAGES.length}`;
+    ui.page.textContent = `Lines ${this.group.start+1}–${this.group.start+this.group.count} / ${this.group.total}`;
+    ui.sheet.setAttribute("data-start-system",this.group.start);
+    ui.sheet.setAttribute("data-system-count",this.group.count);
     ui.zoom.textContent = `${ZOOM_LEVELS[this.zoomIndex]}%`;
     ui.retry.hidden = this.state !== 'error';
     ui.status.textContent = this.state === 'loading' ? 'Loading score…' :
-      this.state === 'error' ? 'Score page unavailable. Try again.' : '';
-    ui.sheet.style.width=`${ZOOM_LEVELS[this.zoomIndex]}%`;
+      this.state === 'error' ? 'Score lines unavailable. Try again.' : '';
+    ui.sheet.style.width="100%";
+    ui.sheet.setAttribute("data-notes-per-line",this.group.columns);
+    ui.sheet.setAttribute("data-layout-width",this.group.width);
     if (this.image) this.image.hidden = this.state !== 'ready';
     this.renderSeekHint();
     this.renderHighlight();

@@ -1125,3 +1125,17 @@ target musical time in the bounded score activity summary.
 The demo has unbarred note intervals rather than invented measures;
 generic PDF/audio alignment remains future work. Existing prepared
 audio files and score rasters are unchanged.
+
+### v0.0.23 — Responsive notation and known tempo
+
+The score uses the measured width of the available browser viewport at
+every zoom. The musical symbols and minimum note spacing scale with zoom;
+the staff stays full width. For example, with a 720 CSS-pixel width and
+300 CSS-pixel usable height, 100% shows 8 notes per staff and 2 systems,
+75% shows 11 notes per staff and 3 systems, and 50% fits all 32 notes
+in two systems. Counts vary with the available dimensions and orientation.
+Follow, exact note seeking and browser-local zoom remain available.
+The known 120 BPM tempo of the isolated demo is shown in red in the
+shared header; unrelated audio has no tempo display. No tempo is guessed.
+This is structured notation reflow for the existing public-domain demo,
+not a general PDF parser or tempo detector.

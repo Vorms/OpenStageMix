@@ -23,3 +23,8 @@ From v0.0.20, `tools/prepare_score_demo.py` produces matching isolated
 local audio fixtures and `tools/generate_score_map.py` reproduces the
 read-only timing/geometry map. Only explicit demo mode follows that map.
 The same PDF remains unassociated when displaying it alongside other songs.
+
+For v0.0.23 the browser generates responsive notation from the existing
+CC0 demonstration fixture. Regenerate its notation data offline with
+`python tools/generate_score_notation.py` (Pillow required); the original
+PDF and two page images are preserved. No private audio is included.

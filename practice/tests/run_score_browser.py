@@ -26,7 +26,10 @@ def run(url, fixture_format, channel=None):
             expect(page.locator("#mixer-panel")).to_be_hidden()
             expect(page.locator("#score-follow")).to_be_checked()
             expect(page.locator("#score-highlight")).to_be_visible(timeout=10000)
-            expect(page.locator("#score-page")).to_have_text("Page 1 / 2")
+            expect(page.locator("#score-sheet")).to_have_attribute("data-start-system","0")
+            expect(page.locator("#score-tempo")).to_have_text("♩ = 120 BPM")
+            base_columns=int(page.locator("#score-sheet").get_attribute("data-notes-per-line"))
+            base_width=int(page.locator("#score-sheet").get_attribute("data-layout-width"))
             page.locator("#expand-view").click()
             expect(page.locator("#expand-view")).to_have_attribute("aria-pressed","true")
             expect(page.locator("#start")).to_be_visible()
@@ -57,7 +60,7 @@ def run(url, fixture_format, channel=None):
             # Stay in the mixer across the natural page boundary.
             page.wait_for_function("Number(document.getElementById('progress').value) >= 25",timeout=35000)
             page.locator("#tab-score").click()
-            expect(page.locator("#score-page")).to_have_text("Page 2 / 2",timeout=35000)
+            expect(page.locator("#score-highlight")).to_be_visible(timeout=10000)
             expect(page.locator("#score-highlight")).to_be_visible(timeout=10000)
             expect(page.locator("#status")).to_contain_text("ended",timeout=40000)
             expect(page.locator("#diagnostic-status")).to_contain_text("10 blocks complete")
@@ -70,49 +73,61 @@ def run(url, fixture_format, channel=None):
             for _ in range(3):
                 page.locator("#score-zoomOut").click()
             expect(page.locator("#score-zoom")).to_have_text("75%")
+            assert int(page.locator("#score-sheet").get_attribute("data-notes-per-line"))>base_columns
+            assert int(page.locator("#score-sheet").get_attribute("data-layout-width"))==base_width
             page.reload()
             expect(page.locator("#start")).to_have_attribute("data-state","ready",timeout=60000)
             expect(page.locator("#score-zoom")).to_have_text("75%")
+            assert int(page.locator("#score-sheet").get_attribute("data-notes-per-line"))>base_columns
+            assert int(page.locator("#score-sheet").get_attribute("data-layout-width"))==base_width
             page.locator("#diagnostics summary").click()
             page.locator("#start").click()
             expect(page.locator("#start")).to_have_attribute("data-state","playing")
             page.locator("#pause").click()
             expect(page.locator("#start")).to_have_attribute("data-state","paused")
-            def seek(seconds, expected):
+            def seek(seconds):
                 page.locator("#progress").evaluate("""(el, t) => {
                     el.value=t; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change'));
                 }""",seconds)
                 expect(page.locator("#log")).to_contain_text(f"Seek ready: {seconds:.3f} s.",timeout=30000)
-                expect(page.locator("#score-page")).to_have_text(expected)
                 expect(page.locator("#score-highlight")).to_be_visible(timeout=10000)
                 expect(page.locator("#start")).to_have_attribute("data-state","paused")
-            seek(26,"Page 2 / 2")
+            seek(38)
             style=page.locator("#score-highlight").get_attribute("style")
             page.wait_for_timeout(1500)
             assert page.locator("#score-highlight").get_attribute("style")==style
             # Tap a mapped note at the displayed zoom; use real pointer
             # coordinates and verify that the existing seek kept audio paused.
-            def tap_note(seconds, expected_page):
+            def tap_note(seconds):
                 cue = page.evaluate("""async (seconds) => {
                     const {SCORE_MAP}=await import('./src/score-map.js');
-                    return SCORE_MAP.cues.find(c=>c.start===seconds*SCORE_MAP.sampleRate);
+                    const {groupRect,layoutForNote}=await import('./src/score-layout.js');
+                    const cue=SCORE_MAP.cues.find(c=>c.start===seconds*SCORE_MAP.sampleRate);
+                    const sheet=document.getElementById('score-sheet');
+                    const zoom=parseInt(document.getElementById('score-zoom').textContent);
+                    const count=Number(sheet.dataset.systemCount);
+                    const group=layoutForNote(0,zoom,Number(sheet.dataset.layoutWidth),count*130*zoom/100+1);
+                    return groupRect({...group,start:Number(sheet.dataset.startSystem),count},cue);
                 }""", seconds)
-                expect(page.locator("#score-page")).to_have_text(expected_page)
                 img=page.locator("#score-viewport img")
                 expect(img).to_be_visible(timeout=10000)
                 bounds=img.bounding_box()
-                x,y,w,h=cue["rect"]
+                x,y,w,h=cue
                 img.click(position={"x":(x+w/2)*bounds["width"],"y":(y+h/2)*bounds["height"]})
                 expect(page.locator("#log")).to_contain_text(f"Seek ready: {seconds:.3f} s.",timeout=30000)
                 expect(page.locator("#start")).to_have_attribute("data-state","paused")
                 assert float(page.locator("#progress").evaluate("(el) => el.value"))==seconds
-            tap_note(27,"Page 2 / 2")
+            tap_note(39)
+            for _ in range(3):
+                page.locator("#score-zoomIn").click()
+            expect(page.locator("#score-zoom")).to_have_text("125%")
             page.locator("#score-follow").uncheck()
-            page.locator("#score-previous").click()
-            tap_note(2,"Page 1 / 2")
+            while page.locator("#score-previous").is_enabled():
+                page.locator("#score-previous").click()
+            tap_note(2)
             page.locator("#score-follow").check()
             expect(page.locator("#score-highlight")).to_be_visible(timeout=10000)
-            seek(5,"Page 1 / 2")
+            seek(5)
             page.locator("#pause").click()
             expect(page.locator("#start")).to_have_attribute("data-state","playing")
             page.locator("#stop").click()

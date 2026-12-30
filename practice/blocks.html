@@ -25,6 +25,7 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 @media(max-width:600px){body{margin:0;padding:0}main{border:0;padding:.6rem;border-radius:0}.practice-header{padding-top:.25rem}}
 @media(max-height:380px){.practice-header{position:static}}
 #score-panel{min-width:0;border:1px solid #dce2e9;border-radius:8px;padding:.75rem;background:#f6f8fa}
+#score-tempo{color:#b42318;font-weight:700;margin-left:.5rem}
 #score-panel h2{font-size:1.1rem;margin:.15rem 0 .4rem}
 #score-panel p{margin:.5rem 0}
 .score-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
@@ -36,7 +37,7 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 </style>
 <main id="practice-main">
 <header class="practice-header">
-<div class="title-row"><h1>OpenStageMix Practice</h1><small id="practice-version">Version unavailable</small></div>
+<div class="title-row"><h1>OpenStageMix Practice <span id="score-tempo" hidden></span></h1><small id="practice-version">Version unavailable</small></div>
 <p><small>Start at low listening volume.</small></p>
 <div class="transport">
 <label id="duration-label">Duration <select id="duration"><option id="duration-full" value="full" disabled>Full song (manifest required)</option><option id="duration-6" value="6" selected>30 seconds</option><option id="duration-60" value="60">5 minutes</option><option id="duration-120" value="120">10 minutes (if generated)</option></select></label>
@@ -59,15 +60,15 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 <label id="score-followLabel" hidden><input id="score-follow" type="checkbox"> Follow playback</label>
 <div class="score-controls">
 <button id="score-previous" type="button" disabled>Previous</button>
-<span id="score-page" aria-live="polite">Page 1 / 2</span>
+<span id="score-page" aria-live="polite">Lines</span>
 <button id="score-next" type="button">Next</button>
 <button id="score-zoomOut" type="button" aria-label="Zoom out" disabled>−</button>
 <span id="score-zoom">100%</span>
 <button id="score-zoomIn" type="button" aria-label="Zoom in">+</button>
 </div>
 <p id="score-status" role="status"></p>
-<button id="score-retry" type="button" hidden>Retry score page</button>
-<div id="score-viewport" tabindex="0" aria-label="Sheet music page"><div id="score-sheet"><div id="score-imageSlot"></div><div id="score-highlight" aria-hidden="true" hidden></div></div></div>
+<button id="score-retry" type="button" hidden>Retry score</button>
+<div id="score-viewport" tabindex="0" aria-label="Sheet music lines"><div id="score-sheet"><div id="score-imageSlot"></div><div id="score-highlight" aria-hidden="true" hidden></div></div></div>
 <p><a href="./examples/score/old-100th.pdf" target="_blank" rel="noopener">Open PDF</a></p>
 </section>
 <section id="mixer-panel" role="tabpanel" aria-labelledby="tab-mixer" hidden>

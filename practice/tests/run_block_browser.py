@@ -75,13 +75,15 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             page.locator("#tab-score").click()
             expect(page.locator("#score-panel")).to_be_visible()
             expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
-            expect(page.locator("#score-page")).to_have_text("Page 1 / 2")
-            page.locator("#score-next").click()
-            expect(page.locator("#score-page")).to_have_text("Page 2 / 2")
+            expect(page.locator("#score-sheet")).to_have_attribute("data-start-system","0")
+            if page.locator("#score-next").is_enabled():
+                page.locator("#score-next").click()
+                assert int(page.locator("#score-sheet").get_attribute("data-start-system"))>0
             expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
             page.locator("#score-zoomIn").click()
             expect(page.locator("#score-zoom")).to_have_text("125%")
-            page.locator("#score-previous").click()
+            if page.locator("#score-previous").is_enabled():
+                page.locator("#score-previous").click()
             expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
             page.locator("#tab-mixer").click()
             expect(page.locator("#score-panel")).to_be_hidden()

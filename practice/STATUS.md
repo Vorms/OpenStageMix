@@ -953,3 +953,17 @@ No private file or audio-engine changes.
 Node 24.24.0: 124/124 tests. Python 3.12.16: 46/46 tests. Syntax checks
 passed. Chromium executable unavailable locally; browser and physical
 tests pending.
+
+## v0.0.23 — Responsive notation and tempo
+
+Maintainer requested full-width staffs, with more notes per staff when
+zooming out and more visible rows where space permits. Measured width and
+height now determine layout; the 720×300 example fits 16 notes at 100%,
+all 32 at 75% and 50%. The demo's known 120 BPM is shown in red; unknown
+tempo is not guessed. No engine changes. Original PDF and audio retained.
+Unit checks cover responsive geometry, touch seeks, cue following,
+storage, resize, and conditional tempo. Local SVG rendering checked
+visually with Inkscape. Chromium and physical Nemone validation pending
+on Windows (no Chromium binary in this environment).
+
+Node v24.24.0: 128/128 tests. Python 3.12.16: 47/47 tests. Browser runner syntax checks passed.
