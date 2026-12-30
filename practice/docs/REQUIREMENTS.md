@@ -126,3 +126,11 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
 See [field validation and acceptance per increment](V009_VALIDATION_V010_PLAN.md).
 Seek/rebuild, bounded recovery and adaptive buffer/concurrency are now approved;
 fixed five-second grid, existing gain/codec checks and four-block ceiling remain.
+
+### Rehearsal preview acceptance
+
+Require 50–125% tempo with pitch preserved, independent -6 to +6 semitones,
+effective known BPM, linked stereo, score alignment, reset and no DSP
+graph or DSP imports at 100% / 0. Preserve all original playback,
+connectivity and memory requirements. Test on Windows and low-end Android
+against the v0.0.23 tag before promotion. See [validation](TEMPO_PITCH_PREVIEW.md).

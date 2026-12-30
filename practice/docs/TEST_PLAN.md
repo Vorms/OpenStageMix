@@ -576,3 +576,10 @@ into Git or an agent context. Continue physical playback validation separately.
   directions, mixer tab catch-up and playback.
 - Nemone: compare 100%, 75%, 50% in portrait and landscape; check
   legibility, full-width staffs, tempo, continuous audio and touch seek.
+
+### v0.0.24 · experimental tempo and transposition
+
+Follow the [regression matrix](TEMPO_PITCH_PREVIEW.md). Record the
+direct-path graph before and after active processing, offline pitch and
+boundary error, playback duration and peak PCM separately from browser RSS.
+Physical acceptance requires listening and output timing measurements.

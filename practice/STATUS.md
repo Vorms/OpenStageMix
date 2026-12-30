@@ -967,3 +967,71 @@ visually with Inkscape. Chromium and physical Nemone validation pending
 on Windows (no Chromium binary in this environment).
 
 Node v24.24.0: 128/128 tests. Python 3.12.16: 47/47 tests. Browser runner syntax checks passed.
+
+## 2026-12-30 · v0.0.24 rehearsal preview (local, no promotion)
+
+Baseline practice-baseline-v0.0.23 = fba274e606896b05505579cfc6362d6fbaaeb5fb.
+Direct graph guard 97fb1bb, isolated kernel a8644d2, clock/bus 4025e6b,
+opt-in UI 3d15296, Windows sampling 4e7e9de. Commands and scope in
+[tempo experiment](docs/TEMPO_PITCH_PREVIEW.md). Existing media unchanged.
+
+Windows Node 24.24.0, Python 3.11.9, Chromium 159.0.8154.113.
+135/135 JS and 47/47 Python. A temporary archive rooted directly
+under TEMP tripped the preprocessor output guard. Re-running with a
+separate TMPDIR passed. A Windows HTTP rejection test intermittently
+returned 10053 instead of the expected status, then passed on full
+rerun. No relaxation of checks. Browser WAV and AAC 16-track markers
+max 0.023 ms at 44100 and 0 ms at 48000, nine stereo cases per format.
+Score runners passed including 75% zoom restoration and note seeks.
+Both formats passed 18 s and late 57 s outages twice, manual reconnect
+and missing file. Adaptive AAC recovery grew 2 to 3. Active 125%/+3
+recovered at 10 s after 18 s interruption and rearmed in both formats.
+Pause, seek to 43 s, drain and reset passed at 50%/+6 and 125%/-6.
+Offline Chromium 16-source synthetic stereo, 440 Hz input, six settings
+across a five-second boundary: 439.5–440 Hz at 50/125%, 311 Hz at
+-6 and 622–622.5 Hz at +6, zero L/R mismatch, minimum 10 ms RMS
+above 0.34, nominal delay 2560 frames (first nonzero sample 2561).
+No acoustic latency claim. Node 60 s synthetic 1/2/16 stereo buses:
+62/94/781 ms CPU and 68/136/1088 KiB typed arrays, single trial.
+
+Windows real-time 600 source seconds, 16 tracks, auto buffer, parallel 8.
+CPU is one logical core percent summed over browser processes, RSS is
+sampled aggregate MiB including shared pages. First Windows series ran
+concurrently with other tests. Second neutral series used a single
+test browser, with the PC also serving Android. Timings include polling.
+
+| Windows configuration | AAC wall s / CPU / RSS | WAV wall s / CPU / RSS |
+|---|---|---|
+| .23 first | 601.22 / 9.40 / 680 | 601.14 / 8.66 / 834 |
+| .24 neutral first | 601.23 / 10.24 / 638 | 602.00 / 7.99 / 837 |
+| .24 125% +3 first | 481.08 / 12.32 / 670 | 481.91 / 9.61 / 825 |
+| .23 sequential | 602.38 / 9.00 / 674 | 602.12 / 8.95 / 830 |
+| .24 neutral sequential | 602.69 / 9.47 / 676 | 602.98 / 8.95 / 835 |
+
+Android 12 Mpad14 Chrome 159.0.8154.112, physical device via USB
+reverse forwarding to loopback diagnostic servers. Playwright over CDP,
+visible dedicated tab with screen wake lock, low volume. Same query and
+duration as Windows. Sampled adb shell ps -A -o PID,NAME,RSS,TIME about
+every 5 s, summing positive CPU time deltas of continuing Chrome PIDs
+and all Chrome RSS. Other tabs and shared pages included. Data is coarse,
+not private process memory or an isolated audio thread measurement.
+
+| Android configuration | AAC wall s / CPU / RSS | WAV wall s / CPU / RSS |
+|---|---|---|
+| .23 | 605.59 / 72.82 / 2101 | 604.02 / 71.52 / 2255 |
+| .24 neutral | 603.20 / 73.44 / 2152 | 602.44 / 72.87 / 2287 |
+| .24 125% +3 | 480.70 / 86.33 / 2178 | 482.47 / 86.02 / 2274 |
+
+analyze_logs.py --latest 20 --details 0 for each isolated report directory:
+all 16 endurance runs final/ended, actual codec as requested, 120/120
+blocks, zero underruns, 29.3 MiB peak reserved PCM. Unrelated short
+checks, stopped preparations and partial checkpoints excluded. On physical
+Android the same six offline synthetic renders matched Windows. A separate
+75%/+2 demo displayed 90 BPM, and six sampled highlights matched the
+musical position. A CDP touch on the device while paused sought to 2 s.
+
+No claim of identical CPU, absolute output alignment or verified musical
+quality. Active CPU includes increased decode throughput. Full tablet
+runs used USB and screen wake lock. Remaining gates: real Wi-Fi with
+trusted HTTPS, low-volume critical listening, recorded speaker/output
+timing and percussion handling. Keep the LAN reference on v0.0.23.

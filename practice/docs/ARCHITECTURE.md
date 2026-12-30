@@ -441,3 +441,11 @@ cue when following. Hit testing and highlighting share the same geometry
 and independent sample-based timing map. Legacy score diagnostic page
 values refer to the source PDF page of the first displayed note (seek
 records the selected cue's page). The source PDF is unchanged.
+
+### Optional rehearsal path
+
+The [tempo and pitch experiment](TEMPO_PITCH_PREVIEW.md) keeps sample-grid
+offsets in source time and recovery deadlines in AudioContext time. One
+optional linked stereo processor follows the persistent routing merger.
+The neutral path connects directly without loading the DSP module. No
+per-track time stretcher or full-song PCM allocation is introduced.

@@ -1139,3 +1139,12 @@ The known 120 BPM tempo of the isolated demo is shown in red in the
 shared header; unrelated audio has no tempo display. No tempo is guessed.
 This is structured notation reflow for the existing public-domain demo,
 not a general PDF parser or tempo detector.
+
+### v0.0.24 · isolated tempo and pitch preview
+
+The standard player retains the direct path. On loopback or trusted HTTPS,
+append `&dsp=1` to an existing blocks.html query to try the shared header
+controls before Play. Stop before changing settings. Reset selects 100%
+and zero semitones. All tracks, including percussion and click, are shifted.
+The preview is pending listening and device acceptance. See the
+[experiment and regression instructions](docs/TEMPO_PITCH_PREVIEW.md).
