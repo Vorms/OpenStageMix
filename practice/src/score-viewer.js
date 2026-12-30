@@ -189,6 +189,12 @@ export class ScoreViewer {
       ui.viewport.scrollLeft=Math.max(0,left-ui.viewport.clientWidth/3);
   }
 
+  /** Presentation only. Source cue timing remains in musical seconds. */
+  setTempoPercent(percent) {
+    this.tempoPercent=percent;
+    this.render();
+  }
+
   render() {
     const {ui} = this;
     ui.followLabel.hidden=!this.associated;
