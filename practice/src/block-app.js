@@ -52,6 +52,25 @@ const score = mountScoreViewer((action,page,zoom,seconds)=>{
   void seekTo(seconds);
   return true;
 }});
+const preview=new URLSearchParams(window.location?.search??'').get('dsp')==='1';
+let tempo=100, pitch=0;
+if(preview) {
+  const controls=$('rehearsal'), speed=$('tempo-percent'), key=$('pitch-steps');
+  controls.hidden=false;
+  for(let n=50;n<=125;n+=5) speed.add(new Option(n+'%',n,false,n===100));
+  for(let n=-6;n<=6;n++) key.add(new Option((n>0?'+':'')+n+' st',n,false,n===0));
+  controls.onchange=()=>{
+    tempo=Number(speed.value);
+    pitch=Number(key.value);
+    if(score) {score.tempoPercent=tempo;score.render();}
+    $('rehearsal-info').textContent=tempo===100&&pitch===0?'Original audio':'All tracks, including click';
+  };
+  $('normal-speed').onclick=()=>{speed.value='100';key.value='0';controls.onchange();};
+  if(!window.AudioWorkletNode || !window.isSecureContext) {
+    controls.disabled=true;
+    $('rehearsal-info').textContent='Preview requires HTTPS or localhost.';
+  }
+}
 $('diagnostics').ontoggle = () => { if (debug && $('diagnostics').open) panelLog.render(panelLog.lines.join('\n')); };
 $('clear').onclick = () => panelLog.clear();
 function enqueueReport(kind, snapshot) {
@@ -95,6 +114,8 @@ function refresh() {
   $('reconnect').hidden=!s?.manualReconnectAvailable;
   $('reconnect').disabled=busy || queue.pending;
   $('start').disabled = (active && s.state!=='ready') || busy || queue.pending || namesPending || !formats.length;
+  if(preview && window.AudioWorkletNode && window.isSecureContext)
+    $('rehearsal').disabled=busy || (active && s.state!=='ready') || Boolean(s?.manualReconnectAvailable);
   const starting = namesPending || s?.state==='buffering';
   $('startup-progress').hidden = !starting;
   const seeking = Boolean(s?.rebuilding && s.state==='buffering');
@@ -318,7 +339,8 @@ $('start').onclick = async () => {
   if (namesPending || queue.pending || engine?.snapshot().busy || transport?.pending) return;
   if (engine?.state==='ready') {
     try {
-      const pending=engine.playPrepared();
+      if(preview) Object.assign(runInfo,{tempoPercent:tempo,pitchSemitones:pitch});
+      const pending=engine.playPrepared(tempo,pitch);
       refresh();
       await pending;
       if (engine?.state==='playing' && !finalQueued) enqueueReport('start',engine.snapshot());

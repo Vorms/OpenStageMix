@@ -192,7 +192,7 @@ export class ScoreViewer {
   render() {
     const {ui} = this;
     ui.followLabel.hidden=!this.associated;
-    if(ui.tempo){ui.tempo.hidden=!this.associated;ui.tempo.textContent=`♩ = ${TEMPO_BPM} BPM`;}
+    if(ui.tempo){ui.tempo.hidden=!this.associated;ui.tempo.textContent=`♩ = ${Math.round(TEMPO_BPM*(this.tempoPercent??100)/100)} BPM`;}
     ui.description.textContent=this.associated?'Old 100th · Touch a note while playing or paused to seek.':'Display test only — not synchronized with the selected audio.';
     ui.previous.disabled = this.following || this.group.start===0;
     ui.next.disabled = this.following || this.group.start+this.group.count===this.group.total;
