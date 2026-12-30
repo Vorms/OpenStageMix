@@ -1,3 +1,4 @@
+import {mountRehearsal} from './rehearsal-panel.js';
 import {ConnectivityTrace} from './server-availability.js';
 import {TRACK_ROUTES} from './track-output-router.js';
 import {BlockEngine} from './block-engine.js';
@@ -52,25 +53,10 @@ const score = mountScoreViewer((action,page,zoom,seconds)=>{
   void seekTo(seconds);
   return true;
 }});
-const preview=new URLSearchParams(window.location?.search??'').get('dsp')==='1';
-let tempo=100, pitch=0;
-if(preview) {
-  const controls=$('rehearsal'), speed=$('tempo-percent'), key=$('pitch-steps');
-  controls.hidden=false;
-  for(let n=50;n<=125;n+=5) speed.add(new Option(n+'%',n,false,n===100));
-  for(let n=-6;n<=6;n++) key.add(new Option((n>0?'+':'')+n+' st',n,false,n===0));
-  controls.onchange=()=>{
-    tempo=Number(speed.value);
-    pitch=Number(key.value);
-    if(score) {score.tempoPercent=tempo;score.render();}
-    $('rehearsal-info').textContent=tempo===100&&pitch===0?'Original audio':'All tracks, including click';
-  };
-  $('normal-speed').onclick=()=>{speed.value='100';key.value='0';controls.onchange();};
-  if(!window.AudioWorkletNode || !window.isSecureContext) {
-    controls.disabled=true;
-    $('rehearsal-info').textContent='Preview requires HTTPS or localhost.';
-  }
-}
+const rehearsal = new URLSearchParams(window.location?.search??'').get('dsp')==='1'
+  ? mountRehearsal($('rehearsal-panel'), percent=>score?.setTempoPercent(percent),
+      Boolean(window.AudioWorkletNode && window.isSecureContext))
+  : null;
 $('diagnostics').ontoggle = () => { if (debug && $('diagnostics').open) panelLog.render(panelLog.lines.join('\n')); };
 $('clear').onclick = () => panelLog.clear();
 function enqueueReport(kind, snapshot) {
@@ -114,8 +100,7 @@ function refresh() {
   $('reconnect').hidden=!s?.manualReconnectAvailable;
   $('reconnect').disabled=busy || queue.pending;
   $('start').disabled = (active && s.state!=='ready') || busy || queue.pending || namesPending || !formats.length;
-  if(preview && window.AudioWorkletNode && window.isSecureContext)
-    $('rehearsal').disabled=busy || (active && s.state!=='ready') || Boolean(s?.manualReconnectAvailable);
+  rehearsal?.lock(busy || (active && s.state!=='ready') || Boolean(s?.manualReconnectAvailable));
   const starting = namesPending || s?.state==='buffering';
   $('startup-progress').hidden = !starting;
   const seeking = Boolean(s?.rebuilding && s.state==='buffering');
@@ -217,17 +202,21 @@ async function refreshTrackNames() {
 function setDurationOptions() {
   const full = $('duration-full');
   full.disabled = !playbackManifest;
-  full.textContent = playbackManifest ?
+  full.textContent = playbackManifest && playbackManifest.playedSeconds < playbackManifest.sourceSeconds
+    ? 'Excerpt' : 'Full song';
+  full.title = playbackManifest ?
     `${playbackManifest.playedSeconds < playbackManifest.sourceSeconds ? 'Prepared excerpt' : 'Full song'} (${playbackManifest.playedSeconds.toFixed(1)} s audio; ${playbackManifest.blockCount*5} s playback)` :
     'Full song (manifest required)';
+  $('duration').title=full.title;
   for (const n of [6,60,120])
     $('duration-'+n).disabled = Boolean(playbackManifest && n > playbackManifest.blockCount);
   $('duration').value = playbackManifest ? 'full' : '6';
 }
 
 function buildControls() {
+  const {stereoAvailable,trackRoutes}=engine.snapshot();
   $('tracks').replaceChildren();
-  $('routing-status').textContent=engine.outputRouter.stereo?'':'Left/right routing unavailable on this output.';
+  $('routing-status').textContent=stereoAvailable?'':'Left/right routing unavailable on this output.';
   for (let i = 0; i < 16; i++) {
     const row = document.createElement('div'); row.className = 'track';
     const track = trackNames?.[i];
@@ -253,8 +242,8 @@ function buildControls() {
       option.value=value;option.textContent=value[0].toUpperCase()+value.slice(1);
       route.append(option);
     }
-    route.value=engine.outputRouter.routes[i];
-    route.disabled=!engine.outputRouter.stereo;
+    route.value=trackRoutes[i];
+    route.disabled=!stereoAvailable;
     route.onchange=()=>{
       engine.setTrack(i,'route',route.value);
       controlChanged(i,'route',route.value);
@@ -339,7 +328,8 @@ $('start').onclick = async () => {
   if (namesPending || queue.pending || engine?.snapshot().busy || transport?.pending) return;
   if (engine?.state==='ready') {
     try {
-      if(preview) Object.assign(runInfo,{tempoPercent:tempo,pitchSemitones:pitch});
+      const {tempo,pitch}=rehearsal?.read()??{tempo:100,pitch:0};
+      if(rehearsal) Object.assign(runInfo,{tempoPercent:tempo,pitchSemitones:pitch});
       const pending=engine.playPrepared(tempo,pitch);
       refresh();
       await pending;

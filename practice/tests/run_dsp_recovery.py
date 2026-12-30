@@ -14,6 +14,7 @@ def interrupt(page, url, fmt):
     expect(el('#start')).to_have_attribute('data-state', 'ready', timeout=60000)
     el('#diagnostics summary').click()
     initial = int(re.search(r'buffer=(\d)', el('#diagnostic-status').inner_text())[1])
+    el('#rehearsal-panel summary').click()
     el('#tempo-percent').select_option('125')
     el('#pitch-steps').select_option('3')
     el('#tab-mixer').click()

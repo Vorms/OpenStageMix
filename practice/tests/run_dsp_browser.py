@@ -62,6 +62,7 @@ def run(url):
             start=el('#start')
             expect(start).to_have_attribute('data-state','ready',timeout=60000)
             el('#diagnostics summary').click()
+            el('#rehearsal-panel summary').click()
             el('#tempo-percent').select_option(str(tempo))
             el('#pitch-steps').select_option(str(steps))
             expect(el('#score-tempo')).to_contain_text(str(120*tempo//100)+' BPM')

@@ -30,17 +30,23 @@ def run(browser, args, fmt):
     page.locator('#duration').select_option('120')
     expect(start).to_have_attribute('data-state', 'ready', timeout=60000)
     if args.tempo != 100 or args.pitch:
+        page.locator('#rehearsal-panel summary').click()
         page.locator('#tempo-percent').select_option(str(args.tempo))
         page.locator('#pitch-steps').select_option(str(args.pitch))
+        page.locator('#rehearsal-panel summary').click()
     expect(page.locator('#progress')).to_have_attribute('max', '600')
     session = browser.new_browser_cdp_session()
     initial_cpu, peak = measure(session)
     origin = time.monotonic()
+    last_time, last_cpu, cpu_peak = origin, initial_cpu, 0
     start.click()
     expect(start).to_have_attribute('data-state', 'playing', timeout=30000)
     for index in range(int(60000 / args.tempo) + 60):
         page.wait_for_timeout(1000)
         cpu, rss = measure(session)
+        now = time.monotonic()
+        cpu_peak = max(cpu_peak, 100 * (cpu - last_cpu) / (now - last_time))
+        last_cpu, last_time = cpu, now
         peak = max(peak, rss)
         status = page.locator('#status').inner_text()
         if index % 60 == 0:
@@ -51,7 +57,7 @@ def run(browser, args, fmt):
     diagnostic = page.locator('#diagnostic-status')
     print(browser.version, fmt, args.tempo, args.pitch,
           f'{elapsed:.2f} s, CPU {100*(cpu-initial_cpu)/elapsed:.2f}%, '
-          f'sampled peak {peak:.1f} MiB', diagnostic.text_content())
+          f'peak CPU ~1 s {cpu_peak:.2f}%, sampled peak {peak:.1f} MiB', diagnostic.text_content())
     expect(start).to_have_attribute('data-state', 'ended')
     expect(diagnostic).to_contain_text('120 blocks complete')
     expect(diagnostic).to_contain_text('underruns 0')
