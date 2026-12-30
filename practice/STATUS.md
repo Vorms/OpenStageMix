@@ -1049,3 +1049,15 @@ Neutral reset and touch checks passed on the tablet. The presentation
 fix disables Prepare again immediately when a report upload starts.
 Next: measure long UI tasks, validate secure Wi-Fi including uploads,
 test a physical phone, listen and capture output timing before promotion.
+
+## 2026-12-30 - 0.0.26 local validation (#9)
+
+Windows 11 10.0.26300, i7-12700H, Node 24.24.0, Python 3.11.9,
+Chrome 159.0.8154.113, Playwright 1.66.1. Local test revision
+8458f98e21fe51dc25035c34088e123da28c8f42, browser/profiler 8cbed29.
+137 JS, 50 Python and 3 capture checks passed. Four matched muted
+samples found only pre-Start long tasks, no reported underruns.
+See [validation](docs/VALIDATION_026.md) for the regression matrix,
+baseline retry and limits. The [origin experiment](docs/AUDIT_026.md)
+is isolated. Trusted TLS and physical device checks remain pending.
+No change to the .23 Wi-Fi reference or .25 playback behavior.

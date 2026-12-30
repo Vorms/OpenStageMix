@@ -143,3 +143,10 @@ responsive score, visible settings, separate mixer and accessible playback
 controls. At 960×600 fit at least three demo systems at 100%. Preserve
 the bypass, audio scheduling, buffering, recovery, codec and stereo paths.
 No live tuning, added buses, external controller or synchronization code.
+
+## Validation scope for #9
+
+Preserve the direct neutral graph, playback and HTTP defaults. Compare
+muted, matched Windows samples. Reject ambiguous header sets in the isolated
+HTTPS proof. Require authenticated trusted-device checks before any
+deployment. See [acceptance evidence](VALIDATION_026.md).

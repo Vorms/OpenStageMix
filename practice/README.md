@@ -1161,3 +1161,9 @@ override. A forced AAC test can fail if the browser cannot decode AAC.
 
 See [review and proposed integration boundaries](docs/CONSOLIDATION_025.md)
 and [validation evidence](docs/VALIDATION_025.md).
+
+## Experimental 0.0.26 - local validation only
+
+See [Windows evidence and safe replay](docs/VALIDATION_026.md) and
+[DSP audit and private HTTPS proposal](docs/AUDIT_026.md).
+The origin proof is isolated from the HTTP service. No Wi-Fi upgrade.

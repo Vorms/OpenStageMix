@@ -459,3 +459,9 @@ panel. The panel owns the settings, and the score owns its BPM rendering.
 After starting an eligible report upload, refresh reads the current
 pending flag before enabling Prepare again or Reconnect. There is no
 change to network eligibility, retries, scheduling or the processing graph.
+
+## 0.0.26 boundary
+
+[Signal path, clock and deployment design](AUDIT_026.md) documents the
+unchanged engine. Only the synthetic test imports the standalone HTTPS
+policy. This avoids enabling a proxy trust path without a TLS boundary.

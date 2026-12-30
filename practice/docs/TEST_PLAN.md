@@ -595,3 +595,10 @@ enabled click, and independent mix and zoom in five browser contexts.
 Use distinct report folders for repeated campaigns to stay under the
 100-report server limit. See [measurements](VALIDATION_025.md) for
 sampling windows, command arguments, platform differences and open gates.
+
+## 0.0.26 regression procedure
+
+Use [isolated Windows commands](VALIDATION_026.md) and the
+[origin matrix and deferred physical checks](AUDIT_026.md).
+Analyze each report directory separately and keep intentional error
+injection and partial checkpoints distinct from completed playback.
