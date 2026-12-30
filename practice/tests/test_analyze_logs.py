@@ -40,14 +40,16 @@ def loaded(block, count=16, fetch=2400, decode=560, engine=3.0):
 class AnalyzerTests(unittest.TestCase):
     def test_score_summary_allowlist(self):
         row = analyze("test", version="0.0.20", scoreDemo=True, scoreActivity={
-            "counts":{"open":3,"automaticPage":1,"private":99},
+            "counts":{"open":3,"automaticPage":1,"private":99,"seek":1},
             "events":[{"action":"automaticPage","page":2,"zoom":125,"seconds":24},
+                      {"action":"seek","page":2,"zoom":75,"seconds":26},
                       {"action":"private","page":2,"zoom":100,"seconds":3}],
             "dropped":0})
         score = row["score"]
         self.assertTrue(score["demo"])
         self.assertEqual(score["counts"]["open"],3)
-        self.assertEqual(len(score["events"]),1)
+        self.assertEqual(len(score["events"]),2)
+        self.assertEqual(score["events"][1],{"action":"seek","page":2,"zoom":75,"seconds":26})
         self.assertNotIn("private",json.dumps(score))
         self.assertIsNone(analyze("legacy")["score"])
 

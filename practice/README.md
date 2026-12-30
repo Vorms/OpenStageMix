@@ -1100,3 +1100,28 @@ necessary if already prepared and valid. The default unrelated score is
 still clearly marked as a display test. Browser checks now include
 switching tabs and preserving a mute/routing setting, returning to the
 score after a page boundary and testing fullscreen/expanded presentation.
+
+### v0.0.22 — Compact zoom, local preference and note navigation
+
+The score zoom steps are 50/75/90/100/125/150/200%. Zooming out makes
+more of the current page visible vertically; smaller pages are centered.
+Both original score pages retain their existing notes and layout. The
+last selected percentage is stored independently on each browser/origin
+using the allowlisted `openstagemix.practice.score.zoom` key. Invalid
+values or unavailable storage fall back to 100% on reload; zoom still
+works for the session. No account, server write, or external storage.
+
+When the score matches the isolated demo and the engine is playing or
+paused, tap a note to seek to its exact starting frame. The point is
+normalized using the rendered image bounds, so scrolling and zooming
+do not change the mapping. Blank space, loading/stale images, unmatched
+scores, stopped/ready state and recovery/rebuild are not seekable.
+Uncheck Follow playback to browse to another page and tap a note there;
+the follow setting remains as chosen. Resume is explicit after a paused
+seek. The existing progress-slider seek pipeline is shared, with no
+change to the audio engine. Accepted note seeks are reported with the
+target musical time in the bounded score activity summary.
+
+The demo has unbarred note intervals rather than invented measures;
+generic PDF/audio alignment remains future work. Existing prepared
+audio files and score rasters are unchanged.

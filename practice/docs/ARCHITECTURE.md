@@ -414,3 +414,16 @@ loaded at initial mount. When hidden it updates only the cue reference;
 page loading and highlight rendering resume on selection. The common
 header remains outside both panels. Native fullscreen is feature-
 detected with expanded-layout fallback on rejection.
+
+### Score hit testing and local zoom (v0.0.22)
+
+ScoreViewer owns the session zoom and persists only an allowlisted
+integer percentage. The viewport-relative pointer is normalized via
+the current image's bounding client rectangle; only a hit in a mapped
+note rectangle on that page yields a cue. The target is cue.start divided
+by the map sample rate, never a position inferred from a raw pixel ratio
+of playback length. A callback asks the existing application-level seek
+handler to invoke BlockEngine.seek; transport eligibility is checked
+against the current engine snapshot, and follow/pause remain independent.
+The engine, scheduler and network code are unchanged. The diagnostic
+allowlist now includes seek events and compact zoom values.

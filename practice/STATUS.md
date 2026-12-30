@@ -937,3 +937,19 @@ Node 24.24.0: 121/121 tests. Python 3.12.16: 46/46 tests.
 Both bundled Playwright Chromium and system Chromium executable absent
 (system launcher present but underlying binary missing); browser and
 physical tablet validation pending. No private content published.
+
+## v0.0.22 — Zoom preference and note-level navigation
+
+Maintainer reports v0.0.21 works very well (qualitative). Added compact
+zoom 50/75/90% with existing 100–200% range and persistent browser-local
+preference. Existing engraving unchanged; zoom out fits more of the
+current page, not a denser engraving or simultaneous two-page view.
+Mapped note touch uses image-relative coordinates and the existing
+transport seek handler; only matching demo, while playing/paused and
+not recovering/rebuilding. No new audio flows or clock. No autoplay
+before Play. Score event allowlist includes requested seek target.
+No private file or audio-engine changes.
+
+Node 24.24.0: 124/124 tests. Python 3.12.16: 46/46 tests. Syntax checks
+passed. Chromium executable unavailable locally; browser and physical
+tests pending.

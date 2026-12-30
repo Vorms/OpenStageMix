@@ -66,8 +66,14 @@ def run(url, fixture_format, channel=None):
             assert any("/fixtures/score-demo/" in path for path in paths)
             assert not any("/fixtures/blocks" in path for path in paths)
 
-            page.locator("#start").click() # Prepare again
+            # Zoom below 100% and retain it across a page reload.
+            for _ in range(3):
+                page.locator("#score-zoomOut").click()
+            expect(page.locator("#score-zoom")).to_have_text("75%")
+            page.reload()
             expect(page.locator("#start")).to_have_attribute("data-state","ready",timeout=60000)
+            expect(page.locator("#score-zoom")).to_have_text("75%")
+            page.locator("#diagnostics summary").click()
             page.locator("#start").click()
             expect(page.locator("#start")).to_have_attribute("data-state","playing")
             page.locator("#pause").click()
@@ -84,6 +90,28 @@ def run(url, fixture_format, channel=None):
             style=page.locator("#score-highlight").get_attribute("style")
             page.wait_for_timeout(1500)
             assert page.locator("#score-highlight").get_attribute("style")==style
+            # Tap a mapped note at the displayed zoom; use real pointer
+            # coordinates and verify that the existing seek kept audio paused.
+            def tap_note(seconds, expected_page):
+                cue = page.evaluate("""async (seconds) => {
+                    const {SCORE_MAP}=await import('./src/score-map.js');
+                    return SCORE_MAP.cues.find(c=>c.start===seconds*SCORE_MAP.sampleRate);
+                }""", seconds)
+                expect(page.locator("#score-page")).to_have_text(expected_page)
+                img=page.locator("#score-viewport img")
+                expect(img).to_be_visible(timeout=10000)
+                bounds=img.bounding_box()
+                x,y,w,h=cue["rect"]
+                img.click(position={"x":(x+w/2)*bounds["width"],"y":(y+h/2)*bounds["height"]})
+                expect(page.locator("#log")).to_contain_text(f"Seek ready: {seconds:.3f} s.",timeout=30000)
+                expect(page.locator("#start")).to_have_attribute("data-state","paused")
+                assert float(page.locator("#progress").evaluate("(el) => el.value"))==seconds
+            tap_note(27,"Page 2 / 2")
+            page.locator("#score-follow").uncheck()
+            page.locator("#score-previous").click()
+            tap_note(2,"Page 1 / 2")
+            page.locator("#score-follow").check()
+            expect(page.locator("#score-highlight")).to_be_visible(timeout=10000)
             seek(5,"Page 1 / 2")
             page.locator("#pause").click()
             expect(page.locator("#start")).to_have_attribute("data-state","playing")

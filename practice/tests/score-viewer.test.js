@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ScoreViewer} from '../src/score-viewer.js';
+import {ScoreViewer,SCORE_ZOOM_KEY} from '../src/score-viewer.js';
 import {readFile} from 'node:fs/promises';
 
-function fixture() {
+function fixture(options={}) {
   const element = () => ({
     hidden: false, style: {}, setAttribute(k,v){this[k]=v;},
     replaceChildren(child){this.child=child;},
+    getBoundingClientRect(){return {left:95,top:45,width:720,height:420};},
     classList:{toggle(name,value){this[name]=value;}}
   });
   const ui = Object.fromEntries(['panel','previous','next','zoomOut',
     'zoomIn','page','zoom','retry','status','viewport','sheet','imageSlot','highlight','follow','followLabel','description'].map(key=>[key,element()]));
   ui.panel.hidden=true;
   const images=[];
-  const viewer = new ScoreViewer(ui,()=>{const img=element();images.push(img);return img;});
-  return {ui,images,viewer};
+  const events=[];
+  const viewer = new ScoreViewer(ui,()=>{const img=element();images.push(img);return img;},(...args)=>events.push(args),options);
+  return {ui,images,viewer,events};
 }
 test('viewer loads when selected; navigation is bounded, loading only selected page',()=>{
   const {ui,images,viewer}=fixture();
@@ -48,7 +50,8 @@ test('score zoom is bounded and does not reload the page',()=>{
   assert.equal(ui.sheet.style.width,'200%');
   assert.equal(ui.zoomIn.disabled,true);
   for(let i=0;i<10;i++)ui.zoomOut.onclick();
-  assert.equal(ui.zoom.textContent,'100%');
+  assert.equal(ui.zoom.textContent,'50%');
+  assert.equal(ui.sheet.style.width,'50%');
   assert.equal(images.length,1);
 });
 test('stale loads cannot overwrite newer page state; retry after failure',()=>{
@@ -119,4 +122,40 @@ test('hidden viewer catches up to current cue when returning from mixer without 
   assert.equal(ui.highlight.hidden,false);
   viewer.setVisible(false);viewer.setVisible(true);
   assert.equal(images.length,2);
+});
+
+test('zoom persists per browser and rejects invalid/blocked storage',()=>{
+  const values=new Map();
+  const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+  let f=fixture({storage});
+  assert.equal(f.ui.zoom.textContent,'100%');
+  f.viewer.setVisible(true);f.viewer.zoom(-1);f.viewer.zoom(-1);
+  assert.equal(values.get(SCORE_ZOOM_KEY),'75');
+  f=fixture({storage});
+  assert.equal(f.ui.zoom.textContent,'75%');
+  values.set(SCORE_ZOOM_KEY,'999');
+  assert.equal(fixture({storage}).ui.zoom.textContent,'100%');
+  const blocked={getItem(){throw Error('denied');},setItem(){throw Error('quota');}};
+  f=fixture({storage:blocked});f.viewer.setVisible(true);f.viewer.zoom(-1);
+  assert.equal(f.ui.zoom.textContent,'90%');
+});
+test('touch note routes exact time only for active associated loaded score; whitespace and stale image ignored',()=>{
+  const seeks=[];
+  const {ui,images,viewer,events}=fixture({onSeek:seconds=>{seeks.push(seconds);return true;}});
+  viewer.setVisible(true);
+  const event={clientX:95+208,clientY:45+150}; // second note center, including image offset
+  images[0].onload();
+  viewer.setSeekEnabled(true);images[0].onclick(event);
+  assert.deepEqual(seeks,[]); // unrelated score
+  viewer.associate(true);
+  viewer.setSeekEnabled(false);images[0].onclick(event);assert.deepEqual(seeks,[]);
+  viewer.setSeekEnabled(true);
+  images[0].onclick({clientX:96,clientY:46});assert.deepEqual(seeks,[]);
+  images[0].onclick(event);
+  assert.deepEqual(seeks,[2]);
+  assert.deepEqual(events.at(-1),['seek',1,100,2]);
+  viewer.update(24);images[0].onclick(event);assert.equal(seeks.length,1);
+  images[1].onload();images[1].onclick(event);
+  assert.deepEqual(seeks,[2,26]);
+  viewer.setVisible(false);images[1].onclick(event);assert.equal(seeks.length,2);
 });

@@ -109,7 +109,7 @@ def score_summary(data):
     raw = data.get("scoreActivity")
     if not isinstance(raw, dict):
         return None
-    actions = ("open", "close", "page", "automaticPage", "zoom", "retry", "loaded", "error", "follow")
+    actions = ("open", "close", "page", "automaticPage", "zoom", "retry", "loaded", "error", "follow", "seek")
     counts = raw.get("counts")
     counts = {a: integer(counts.get(a), 0, 10**9) for a in actions} if isinstance(counts, dict) else {}
     events = []
@@ -118,7 +118,7 @@ def score_summary(data):
             if not isinstance(item, dict) or item.get("action") not in actions:
                 continue
             page, zoom, seconds = item.get("page"), item.get("zoom"), finite(item.get("seconds"))
-            if integer(page, 1, 2) is not None and integer(zoom,100,200) in (100,125,150,200) and seconds is not None and 0 <= seconds <= 600:
+            if integer(page, 1, 2) is not None and integer(zoom,50,200) in (50,75,90,100,125,150,200) and seconds is not None and 0 <= seconds <= 600:
                 events.append({"action":item["action"], "page":page, "zoom":zoom, "seconds":seconds})
     return {"demo": data.get("scoreDemo") is True, "counts":counts,
             "events":events, "dropped":integer(raw.get("dropped"),0,10**9)}

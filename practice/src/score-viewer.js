@@ -1,18 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
-import {cueAt} from './score-timing.js';
+import {cueAt,cueAtPoint,SCORE_ZOOM_LEVELS} from './score-timing.js';
+import {SCORE_MAP} from './score-map.js';
 /** Audio-independent presentation. Receives only a read-only playback position. */
 const PAGES = Object.freeze([
   './examples/score/page-1.png', './examples/score/page-2.png'
 ]);
-const ZOOM_LEVELS = Object.freeze([100, 125, 150, 200]);
+const ZOOM_LEVELS = SCORE_ZOOM_LEVELS;
+export const SCORE_ZOOM_KEY = 'openstagemix.practice.score.zoom';
+
+function savedZoom(storage){
+  try{
+    const value=storage?.getItem(SCORE_ZOOM_KEY);
+    const index=ZOOM_LEVELS.findIndex(level=>String(level)===value);
+    if(index>=0)return index;
+  }catch{/* Storage may be blocked or unavailable. */}
+  return ZOOM_LEVELS.indexOf(100);
+}
 
 export class ScoreViewer {
-  constructor(ui, makeImage = () => document.createElement('img'), onEvent=()=>{}) {
+  constructor(ui, makeImage = () => document.createElement('img'), onEvent=()=>{}, {storage,onSeek=()=>false}={}) {
     this.ui = ui;
     this.makeImage = makeImage;
     this.onEvent=onEvent;
     this.page = 0;
-    this.zoomIndex = 0;
+    this.storage=storage;
+    this.onSeek=onSeek;
+    this.seekEnabled=false;
+    this.zoomIndex = savedZoom(storage);
     this.image = null;
     this.state = 'idle';
     this.associated=false;
@@ -38,6 +52,31 @@ export class ScoreViewer {
   get visible(){return !this.ui.panel.hidden;}
 
   emit(action){this.onEvent(action,this.page+1,ZOOM_LEVELS[this.zoomIndex]);}
+
+  setSeekEnabled(value) {
+    if(this.seekEnabled===value)return;
+    this.seekEnabled=value;
+    this.renderSeekHint();
+  }
+
+  renderSeekHint(){
+    this.ui.imageSlot.classList.toggle('score-seek-enabled',this.seekEnabled&&this.associated);
+  }
+
+  /** Pointer coordinates are normalized against the displayed image, including
+   * CSS zoom and scroll. Navigation never runs for an unassociated score. */
+  selectNote(image,event){
+    if(!this.visible||!this.associated||!this.seekEnabled||
+       this.state!=='ready'||image!==this.image)return;
+    const bounds=image.getBoundingClientRect();
+    if(!(bounds.width>0&&bounds.height>0))return;
+    const page=this.page;
+    const cue=cueAtPoint(page,(event.clientX-bounds.left)/bounds.width,
+      (event.clientY-bounds.top)/bounds.height);
+    if(!cue)return;
+    const seconds=cue.start/SCORE_MAP.sampleRate;
+    if(this.onSeek(seconds))this.onEvent('seek',page+1,ZOOM_LEVELS[this.zoomIndex],seconds);
+  }
 
   associate(value) {
     if (this.associated===value) return;
@@ -87,6 +126,7 @@ export class ScoreViewer {
     const next = this.zoomIndex + direction;
     if (this.ui.panel.hidden || !Number.isInteger(next) || next < 0 || next >= ZOOM_LEVELS.length) return;
     this.zoomIndex = next;
+    try{this.storage?.setItem(SCORE_ZOOM_KEY,String(ZOOM_LEVELS[next]));}catch{/* Session-only zoom. */}
     this.emit('zoom');
     this.render();
   }
@@ -97,6 +137,7 @@ export class ScoreViewer {
     this.state = 'loading';
     image.alt = `Old 100th, page ${this.page + 1} of ${PAGES.length}`;
     image.decoding = 'async';
+    image.onclick=event=>this.selectNote(image,event);
     image.onload = () => {
       if (this.image !== image) return;
       this.state = 'ready';
@@ -131,7 +172,7 @@ export class ScoreViewer {
   render() {
     const {ui} = this;
     ui.followLabel.hidden=!this.associated;
-    ui.description.textContent=this.associated?'Old 100th · follows the matching demonstration audio.':'Display test only — not synchronized with the selected audio.';
+    ui.description.textContent=this.associated?'Old 100th · Touch a note while playing or paused to seek.':'Display test only — not synchronized with the selected audio.';
     ui.previous.disabled = this.following || this.page === 0;
     ui.next.disabled = this.following || this.page === PAGES.length - 1;
     ui.zoomOut.disabled = this.zoomIndex === 0;
@@ -143,6 +184,7 @@ export class ScoreViewer {
       this.state === 'error' ? 'Score page unavailable. Try again.' : '';
     ui.sheet.style.width=`${ZOOM_LEVELS[this.zoomIndex]}%`;
     if (this.image) this.image.hidden = this.state !== 'ready';
+    this.renderSeekHint();
     this.renderHighlight();
   }
 }

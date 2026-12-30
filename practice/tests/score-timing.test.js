@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SCORE_MAP} from '../src/score-map.js';
-import {cueAt,scoreDemoRequested,scoreDemoFetcher,matchesScoreDemo,ScoreActivity} from '../src/score-timing.js';
+import {cueAt,cueAtPoint,scoreDemoRequested,scoreDemoFetcher,matchesScoreDemo,ScoreActivity} from '../src/score-timing.js';
 
 test('exact frame map: contiguous intervals, two pages, no marker in padding',()=>{
   assert.equal(SCORE_MAP.cues.length,32);
@@ -48,4 +48,17 @@ test('score activity counters survive bounded event retention and reject private
   log.reset();
   assert.equal(log.snapshot().events.length,0);
   assert.equal(snapshot.events.length,64);
+});
+
+test('point hit testing maps each rectangle center only on its own page and rejects whitespace',()=>{
+  for(const cue of SCORE_MAP.cues){
+    const [x,y,w,h]=cue.rect;
+    assert.equal(cueAtPoint(cue.page,x+w/2,y+h/2),cue);
+  }
+  for(const args of [[0,0,0],[1,.99,.99],[2,.2,.4],[0,NaN,.4],[0,-1,.5]])
+    assert.equal(cueAtPoint(...args),null);
+  const log=new ScoreActivity();
+  log.record('seek',2,75,26);log.record('zoom',1,90,2);
+  assert.equal(log.snapshot().counts.seek,1);
+  assert.equal(log.snapshot().events[0].seconds,26);
 });

@@ -547,3 +547,21 @@ into Git or an agent context. Continue physical playback validation separately.
   controls, full-screen fallback, audio stability and automatic reports.
   Repeat original 600 s AAC endurance and the short synchronized demo.
   Real-browser validation is distinct from deterministic tests.
+
+### v0.0.22 zoom and direct score navigation
+
+- Unit: 50–200% bounded zoom, centering by CSS, persistence across viewer
+  recreation, invalid/blocked localStorage fallback, no extra requests
+  on zoom. Hit each of 32 normalized note centers; blank space and invalid
+  coordinates ignored. Real displayed image offset, matching page,
+  no navigation on hidden/stale/unassociated/disabled views. Assert
+  exact cue start seconds; allowlisted diagnostic counts and targets.
+- Browser: set 75%, reload and check restored value, play then pause;
+  seek via slider to page 2, tap the 27 s note at reduced zoom. Browse
+  manually to page 1 and tap the 2 s note, confirm still paused and
+  resume manually. Check position, highlight, no underrun. Test both
+  WAV and AAC, and existing general transport/diagnostics regressions.
+- Physical Nemone: zoom out to fit more of the page; verify legibility,
+  zoom persistence after reopening, touch notes during play and pause,
+  use manual page selection before seeking backwards. Unrelated private
+  song's display-only score must not move playback.

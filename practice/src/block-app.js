@@ -44,9 +44,14 @@ const log = {write(message) {
   panelLog.write(message);
   archive.append(panelLog.lines.at(-1));
 }};
-const score = mountScoreViewer((action,page,zoom)=>{
-  if(runInfo && !finalQueued) scoreActivity.record(action,page,zoom,engine?.snapshot().elapsed??0);
-});
+const score = mountScoreViewer((action,page,zoom,seconds)=>{
+  if(runInfo && !finalQueued) scoreActivity.record(action,page,zoom,seconds??engine?.snapshot().elapsed??0);
+},{storage,onSeek:seconds=>{
+  const s=engine?.snapshot();
+  if(!canScoreSeek(s)||$('progress').disabled||!Number.isFinite(seconds)||seconds<0||seconds>=s.duration)return false;
+  void seekTo(seconds);
+  return true;
+}});
 $('diagnostics').ontoggle = () => { if (debug && $('diagnostics').open) panelLog.render(panelLog.lines.join('\n')); };
 $('clear').onclick = () => panelLog.clear();
 function enqueueReport(kind, snapshot) {
@@ -71,8 +76,12 @@ async function deliverReports(active = false) {
   if (result) $('report-status').textContent = result.error ?
     'Report retained; automatic retry: '+result.error : 'Saved on server: '+result.id+'.json';
 }
+function canScoreSeek(snapshot) {
+  return Boolean(snapshot?.state==='playing'&&!snapshot.networkWaiting&&!transport?.pending);
+}
 function refresh() {
   const s = engine?.check();
+  score?.setSeekEnabled(canScoreSeek(s));
   score?.update(s?.elapsed??0);
   const active = Boolean(s && ['playing','buffering','ready'].includes(s.state));
   const busy = Boolean(s?.busy || transport?.pending);
@@ -344,8 +353,8 @@ $('pause').onclick = async () => {
 $('progress').oninput = () => { scrubbing = true; };
 $('progress').onpointercancel = () => { scrubbing = false; refresh(); };
 $('progress').onblur = () => { scrubbing = false; refresh(); };
-$('progress').onchange = async () => {
-  const position = Number($('progress').value);
+$('progress').onchange = () => seekTo(Number($('progress').value));
+async function seekTo(position) {
   scrubbing = false;
   if ($('progress').disabled || transport?.pending || !engine) return;
   startupTrack = null;
@@ -355,7 +364,7 @@ $('progress').onchange = async () => {
     await pending;
   } catch (e) { log.write('Seek rejected: '+String(e.message??e)); }
   finally { refresh(); }
-};
+}
 $('reconnect').onclick = async () => {
   if (!engine?.snapshot().manualReconnectAvailable || engine.snapshot().busy || queue.pending || transport?.pending) return;
   queue.reopen(runInfo.runId);
