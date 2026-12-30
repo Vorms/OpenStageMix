@@ -1035,3 +1035,17 @@ quality. Active CPU includes increased decode throughput. Full tablet
 runs used USB and screen wake lock. Remaining gates: real Wi-Fi with
 trusted HTTPS, low-volume critical listening, recorded speaker/output
 timing and percussion handling. Keep the LAN reference on v0.0.23.
+
+## 2026-12-30 · v0.0.25 validation handoff
+
+Executable fc6f27e70efdcc4337e123ce92fe6a38b5ffe4ce on the local
+feature/practice-score-first-025 branch. See the [comparative report](docs/VALIDATION_025.md)
+and [architecture review](docs/CONSOLIDATION_025.md). Unit suites 137 JS,
+47 Python and three optional analytical tests passed. Windows and Android
+USB each completed five full 16-track runs including all four post-fix
+configurations. No underruns on these runs. One independent USB loss
+required manual reconnect at 205 s. No change to scheduling or DSP.
+Neutral reset and touch checks passed on the tablet. The presentation
+fix disables Prepare again immediately when a report upload starts.
+Next: measure long UI tasks, validate secure Wi-Fi including uploads,
+test a physical phone, listen and capture output timing before promotion.
