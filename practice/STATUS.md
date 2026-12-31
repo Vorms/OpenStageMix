@@ -1071,3 +1071,12 @@ Windows 11 10.0.26300, Node 24.24.0, Python 3.11.9, Chrome
 regression matrix and A/B measurements are in [validation](docs/VALIDATION_027.md).
 A/B rebuilds have a real gap (390-625 ms over 16 final boundaries).
 Physical listening and touch review pending. Infrastructure unchanged.
+
+## 0.0.28 - local quick loop trial
+
+3c7a945ca274b569b7570506751d82ac54742e4e, Windows 11, Node 24.24.0,
+Chrome 159. npm test passed 142 checks. Muted run_loop_browser.py,
+run_score_first_browser.py and run_browser.py passed using the 0.0.27
+local test procedure. Additional touch emulation at 960x600 confirmed
+four taps, green toggle, ready state, retained marks and Clear. The tablet
+loaded the demo over USB. Physical user assessment pending.
