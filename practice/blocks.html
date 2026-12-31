@@ -34,10 +34,11 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 #score-sheet{position:relative;width:100%;margin-inline:auto}
 .score-seek-enabled img{cursor:pointer}
 #score-highlight{position:absolute;box-sizing:border-box;background:#ffd75c55;border:2px solid #ae7400;border-radius:4px;pointer-events:none}
-.timeline:has(#loop-panel:not([open])){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
-.timeline:has(#loop-panel:not([open])) #status{grid-area:1/1}
-#loop-panel:not([open]){grid-area:1/2;margin-left:.4rem}
-#progress,#startup-progress{grid-column:1/-1}
+#loop-panel{flex:none}
+.timeline:has(#loop-panel[open]){flex-wrap:wrap}
+#loop-panel[open]{flex-basis:100%}
+@media(max-width:650px){.timeline #status{order:-1}#loop-panel{margin-right:.35rem}}
+@media(max-height:460px){#loop-panel summary{font-size:.78rem;padding-block:0}}
 #loop-panel summary{cursor:pointer;padding:.2rem .5rem;border:1px solid #c8d4df;border-radius:6px}
 #loop-panel input{width:6em;max-width:32vw}
 #loop-panel button{padding:.38rem .55rem;margin:.15rem}
