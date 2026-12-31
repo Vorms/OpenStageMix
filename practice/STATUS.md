@@ -1131,3 +1131,14 @@ negative scenarios. Peak crossing spread among completed trials was
 on clock instability. Acceptance remains open. Capture slope and phase
 at rejection for review before any further adjustment. No speaker,
 physical multi-device or Wi-Fi validation.
+
+### #14 readiness follow-up
+
+[Investigation](https://github.com/Vorms/OpenStageMix/issues/14#issuecomment-8264539490)
+on 0ffa665b83d9dd677a4362dcc11a38d88900d364 passed 10/10 isolated and
+10/10 loaded AAC neutral launches (8 clients each), maximum crossing
+spread 13.5 ms. No retries or guard changes. The earlier abort remains
+unexplained. Await review. Individual end-highlight checks previously
+failed at run_score_browser.py:68 on both the CI-fix baseline and connector
+with the same synthetic inputs, blocking later checks in that runner.
+No individual UI change. See [draft CI](https://github.com/Vorms/OpenStageMix/actions/runs/53031713803).

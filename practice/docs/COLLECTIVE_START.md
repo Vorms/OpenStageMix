@@ -62,3 +62,34 @@ Cells show the largest measured inter-client spread in ms over scheduling and th
 The last row is an individual browser output-clock projection, not roster spread or a speaker measurement. Clock epochs are independent. Absolute offsets are arbitrary, with per-client estimates retained only for the active trial.
 
 Earlier trials on bd6ac91 missed 50 ms in 3/12 and 4/12 cases respectively. Peak crossing spreads reached 240.067 and 481.000 ms. After early bus connection 43976ba passed 12/12 (peak 14.167 ms), before additional slope and telemetry checks. Keep the failed runs visible. Next capture phase and slope separately on rejection and investigate readiness stability without relaxing the threshold.
+
+## Bounded AAC readiness investigation
+
+Tested commit `0ffa665b83d9dd677a4362dcc11a38d88900d364`. Windows 11, Chrome 159.0.8154.113 headless muted. Run `python tests/run_group_readiness.py` from practice/. Exactly ten isolated trials followed by ten with 4 ms per page of competing work every 40 ms. Eight independent clients per launch, 16 tracks, synthetic AAC, 100%/0, start frame 300000. **20/20 passed, zero aborts, zero retries**. These trials do not erase the earlier 1/24 abort. No threshold, stabilization period, DSP or scheduling change. No longer-window comparison warranted by these data.
+
+Values in ms, max / median / nearest-rank P95. Roster spreads use 10 trials per column (P95 equals the maximum). Other metrics use 80 client observations per column.
+
+| Metric | Isolated | Loaded |
+|---|---|---|
+| Scheduled spread | 11.867 / 0.550 / 11.867 | 10.967 / 0.800 / 10.967 |
+| T crossing spread | 9.833 / 7.283 / 9.833 | 13.500 / 10.100 / 13.500 |
+| +1 s spread | 8.967 / 7.967 / 8.967 | 13.067 / 10.050 / 13.067 |
+| +2 s spread | 11.033 / 7.833 / 11.033 | 13.167 / 10.233 / 13.167 |
+| +3 s spread | 9.700 / 7.917 / 9.700 | 12.867 / 11.733 / 12.867 |
+| Absolute client T error | 9.567 / 2.867 / 5.433 | 10.433 / 3.083 / 7.667 |
+| Absolute drift T to +3 s | 6.700 / 0.500 / 5.300 | 5.400 / 0.500 / 4.700 |
+| RTT | 12.877 / 8.368 / 11.673 | 15.566 / 7.528 / 10.875 |
+| Estimated uncertainty | 14.305 / 9.587 / 11.769 | 18.323 / 9.283 / 11.030 |
+| Mapping range | 12.100 / 9.167 / 11.300 | 11.900 / 8.750 / 11.100 |
+| Largest phase step | 11.300 / 7.667 / 10.000 | 11.900 / 7.817 / 10.300 |
+| Largest sample interval | 116.3 / 110.3 / 114.9 | 122.9 / 110.0 / 115.7 |
+| Arm to buffer | 2987.3 / 453.1 / 2504.2 | 1528.1 / 514.6 / 1283.5 |
+| Buffer to local readiness | 2570.5 / 631.15 / 653.9 | 654.8 / 632.6 / 652.8 |
+| Ready to scheduling call | 2319.1 / 1190.65 / 2266.0 | 2397.6 / 1302.25 / 2101.9 |
+| Maximum reply interval | 222.2 / 157.35 / 188.7 | 222.5 / 150.8 / 178.2 |
+| Per-client P95 poll jitter | 2.8 / 1.4 / 2.6 | 2.0 / 1.5 / 1.9 |
+| Absolute output timestamp estimate | 58.269 / 46.889 / 53.996 | 55.499 / 47.711 / 52.535 |
+
+All 160 contexts were running at scheduling. Windows contained 11?12 points, spanning 901.3?1096.8 ms isolated and 916.3?1090.8 ms loaded. Slope ranges were 0.9930?1.0091 and 0.9907?1.0080. Maximum time since last reply at capture was 3.2 and 2.8 ms respectively. No overlapping long tasks were reported from Arm to scheduling. Three isolated clients took 1152.2, 1926.3 and 2570.5 ms to stabilize, within the unchanged 6 s budget.
+
+Rejection evidence classifies insufficient coverage, slope and phase independently. The snapshot is taken at scheduling or rejection, not on every warm-up poll. All final windows passed. The historical abort cannot be attributed to any one cause from this run. Browser output timestamp estimates include pipeline delay and are not inter-client spread. No physical output or Wi-Fi claim.
