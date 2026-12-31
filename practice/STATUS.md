@@ -1111,3 +1111,23 @@ before the stopped-state addition. analyze_logs.py scanned 29 reports from
 ## 0.0.32 - Automatic preparation after Stop
 
 a6b7a1a Windows 11, Chrome 159. Passed 143 JS, 53 Python, muted loop, score-first and browser suites. analyze_logs.py found 34 valid reports. Mpad14 verified ready at 15 s with B at 29 s. The user confirmed successful operation on the physical tablet after the wireless debugging connection was restored. The selected 14 to 29 s loop was retained and Play was enabled. The local test setup still depends on an active ADB tunnel. Next, validate a deployment independent of Android debugging.
+
+## 0.0.33 ? Collective start review in #14 / draft #15
+
+Code tested at 18cc3a3b0c280a16a4dbf41f9df2b8905cd0a17a on Windows 11.
+Parent baseline for the branch is the CI fix ee7c03e. The reference 26dee78
+is unchanged. No merge or deployment.
+
+Node 24.24.0 passed 149 checks. Python 3.11.9 passed 54 discovery and 3
+diagnostic checks. [PR CI](https://github.com/Vorms/OpenStageMix/actions/runs/53028498758)
+passed all three jobs including Chrome 158 mixed WAV/AAC offline timing
+(0.023 ms at 44100 Hz and 0.000 ms at 48000 Hz). Static baseline server
+diagnostic POST returned 501, so it did not validate report delivery.
+
+[Full local evidence](docs/COLLECTIVE_START.md) and [issue report](https://github.com/Vorms/OpenStageMix/issues/14#issuecomment-8264115957).
+Chrome 159 muted, synthetic loopback, 11/12 isolated, 12/12 loaded, 10/10
+negative scenarios. Peak crossing spread among completed trials was
+12.967 ms. An isolated 8-client AAC neutral trial aborted before launch
+on clock instability. Acceptance remains open. Capture slope and phase
+at rejection for review before any further adjustment. No speaker,
+physical multi-device or Wi-Fi validation.
