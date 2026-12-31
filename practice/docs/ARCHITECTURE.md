@@ -509,3 +509,7 @@ The panel supplies source seconds for a standalone A. The ready view previews th
 ## 0.0.31 - Direct selection
 
 The view dispatches note events by transport state. Score marks use source seconds and the existing loopRange validator. A stopped selection stays local until preparation. Pause uses the existing seek and loop operations with the context suspended. No scheduler or DSP changes.
+
+## 0.0.32 - Automatic preparation after Stop
+
+The UI requests a single preparation after queuing the final report. The existing idle gate waits for upload settlement before loading. No audio engine changes.

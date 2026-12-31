@@ -630,3 +630,7 @@ Run npm test for invalid positions and a 6.25 s start through natural end. Run r
 ## 0.0.31 - Direct selection
 
 Run npm test and run_loop_browser.py for empty, A-only, moved B, invalid range, repeated marks, earlier A, pause edits, playing seek and Stop followed by preparation. Check WAV and AAC. Repeat on an Android tablet in both orientations.
+
+## 0.0.32 - Automatic preparation after Stop
+
+Exercise Stop during playback and pause, retained A/B, no new sources and a delayed report upload in the loop and score-first browser suites.

@@ -1107,3 +1107,7 @@ Muted loop, score-first and browser suites passed with stopped selection
 and preparation covered. Full score WAV/AAC checks passed during development
 before the stopped-state addition. analyze_logs.py scanned 29 reports from
 18 runs, none invalid. Physical Android and listening review pending.
+
+## 0.0.32 - Automatic preparation after Stop
+
+a6b7a1a Windows 11, Chrome 159. Passed 143 JS, 53 Python, muted loop, score-first and browser suites. analyze_logs.py found 34 valid reports. Mpad14 verified ready at 15 s with B at 29 s. Physical playback retest pending.

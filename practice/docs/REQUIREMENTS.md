@@ -176,3 +176,7 @@ With B empty, a valid A selects the start while ready. The score and timeline pr
 ## 0.0.31 - Direct selection
 
 Linked scores use direct note selection while ready, stopped, ended or paused. Repeat A to clear, repeat B to remove the end, select before A to restart selection. Later notes replace B. Playback taps still seek. Keep numeric controls for audio-only songs.
+
+## 0.0.32 - Automatic preparation after Stop
+
+Stop during linked playback or pause must return to Play silently with the same marks. Stop during preparation or network recovery remains a cancellation.

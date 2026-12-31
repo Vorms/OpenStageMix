@@ -1174,8 +1174,12 @@ Before Play, after Stop or while paused, tap a note to mark A (green).
 Play starts there, or at the beginning with no marks. Tap a later note
 to mark B (red). B is the first excluded note. Tap another later note
 to move B. Tap B again to keep only A, or tap A to clear both. A note
-before A replaces A and clears B. Stop retains the marks for Prepare again.
+before A replaces A and clears B. Stop retains the marks.
 
 During playback, tapping seeks. Seeking outside the loop clears it.
 Songs without a linked score retain the numeric controls.
 See [boundary measurements](docs/VALIDATION_027.md) for the existing restart gap.
+
+## 0.0.32 - Automatic preparation after Stop
+
+On a linked score, Stop during playback or pause prepares the song again automatically. Wait for Play. A and B remain selected.
