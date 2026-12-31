@@ -838,3 +838,35 @@ test('disarm during group preload invalidates unfinished work',async()=>{
   assert.equal(sources.length,0);
   assert.throws(()=>e.startGroupAt(2));
 });
+
+// Stand-in node only observes ownership. Browser trials use the real worklet.
+test('one early group bus released on disarm, stop, setup failure and cancellation',async t=>{
+  const original=globalThis.AudioWorkletNode;
+  t.after(()=>{if(original)globalThis.AudioWorkletNode=original;else delete globalThis.AudioWorkletNode;});
+  for(const mode of ['disarm','stop','failure','cancel']) {
+    const {context,sources}=fakeContext();
+    let made=0,closed=0,disconnected=0;
+    context.audioWorklet={addModule:async()=>{if(mode==='cancel')e.stop();}};
+    globalThis.AudioWorkletNode=class {
+      constructor(){
+        made++;
+        this.port={postMessage(){},close(){closed++;}};
+      }
+      connect(){if(mode==='failure')throw new Error('failed node');}
+      disconnect(){disconnected++;}
+    };
+    const e=new BlockEngine(context,{tracks:1,totalBlocks:6,loadBlock:async()=>fakeBlock(1)});
+    await e.prepare();
+    await e.prepareGroup(0,90,2);
+    assert.equal(made,mode==='cancel'?0:1);
+    if(mode==='failure')assert.equal(e.state,'error');
+    if(mode==='stop')e.startGroupAt(3);
+    else assert.equal(sources.length,0);
+    e.stop();
+    e.stop();
+    assert.equal(made,mode==='cancel'?0:1);
+    assert.equal(closed,made);
+    assert.equal(disconnected,made);
+    assert.equal(e.snapshot().reservedPcmBytes,0);
+  }
+});

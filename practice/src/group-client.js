@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import {sample,estimate,deadline,stableMapping,projectionValid} from './group-clock.js';
+import {sample,estimate,deadline,stableMapping,projectionValid,mappingRange} from './group-clock.js';
 import {PRACTICE_VERSION} from './version.js';
 
 const get=id=>document.getElementById('group-'+id);
@@ -13,7 +13,7 @@ export function mountGroup({player,settings,format,song,refresh}) {
     <button id="group-launch" hidden disabled>Start group</button>
     <button id="group-leave" disabled>Disarm / leave</button>
     <button id="group-stop" hidden>Stop group</button>
-    <output id="group-state" aria-live="polite">Local trial only</output>`;
+    <output id="group-state" aria-live="polite">Synthetic trial only (30 s)</output>`;
   document.querySelector('.practice-header').append(panel);
   const client=crypto.randomUUID(),samples=[];
   let key,generation,role,options,sequence=0,revision=-1,phase,armed=false,prepared=false;
@@ -60,8 +60,9 @@ export function mountGroup({player,settings,format,song,refresh}) {
     if(!armed)return;
     const {context}=verify();
     if(prepared && !scheduled && !observeClock(context))throw new Error('Audio clock unstable');
-    if(scheduled && context.currentTime<scheduled.when &&
+    if(scheduled && !scheduled.crossed &&
         !projectionValid(scheduled,now(),context.currentTime))throw new Error('Audio clock shifted');
+    if(scheduled && context.currentTime>=scheduled.when)scheduled.crossed=true;
     if(scheduled && !committed && context.currentTime>=scheduled.when-.5)
       throw new Error('Missing commit');
   }
@@ -81,7 +82,8 @@ export function mountGroup({player,settings,format,song,refresh}) {
       role=r.role;
       options=r.settings;
       requireState(['controller','participant'].includes(role) && options.format===format &&
-        options.version===PRACTICE_VERSION && options.song===song() &&
+        options.version===PRACTICE_VERSION && player().engine.snapshot().duration===30 &&
+        /^[a-f0-9]{64}$/.test(options.song) && options.song===song() &&
         Number.isSafeInteger(options.frame) && options.frame>=0 && options.frame<1440000 &&
         options.tempo===settings().tempo && options.pitch===settings().pitch,'Song or settings mismatch');
       get('launch').hidden=get('stop').hidden=role!=='controller';
@@ -100,7 +102,7 @@ export function mountGroup({player,settings,format,song,refresh}) {
     if(armed)verify();
     get('arm').disabled=arming || armed || samples.length<3 || phase!=='prepare';
     get('launch').disabled=!(prepared && phase==='prepare' && r.ready===r.size);
-    label(role+' / '+phase+' / '+r.ready+' of '+r.size+' ready / '+options.frame/48000+' s');
+    label('Synthetic 30 s / '+role+' / '+phase+' / '+r.ready+' of '+r.size+' ready / '+options.frame/48000+' s');
     if(phase==='prepare') {
       requireState(!scheduled,'Replayed preparation');
       return;
@@ -111,7 +113,7 @@ export function mountGroup({player,settings,format,song,refresh}) {
       requireState(observeClock(context),'Unstable audio mapping');
       const clock=deadline(samples,r.target,now(),context.currentTime);
       engine.startGroupAt(clock.when);
-      scheduled={...clock,target:r.target};
+      scheduled={...clock,target:r.target,mapping:mappingRange(observations)};
       panel.dataset.timing=JSON.stringify(scheduled);
       refresh();
       await exchange('ack');

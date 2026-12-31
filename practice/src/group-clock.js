@@ -30,8 +30,14 @@ export function deadline(samples,target,now,audio) {
 // Evaluate rolling observations, never fire a source from a timer.
 export function stableMapping(points) {
   if(points.length<5 || points.at(-1).at-points[0].at<600)return false;
+  const first=points[0],last=points.at(-1);
+  const slope=(last.audio-first.audio)*1000/(last.at-first.at);
+  return Math.abs(slope-1)<=0.02 && mappingRange(points)<=15;
+}
+
+export function mappingRange(points) {
   const offsets=points.map(p=>p.at-1000*p.audio);
-  return Math.max(...offsets)-Math.min(...offsets)<=15;
+  return Math.max(...offsets)-Math.min(...offsets);
 }
 
 export function projectionValid(plan,wall,audio) {

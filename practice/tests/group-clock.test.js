@@ -24,6 +24,8 @@ test('render clock stalls prevent readiness and invalidate planned starts',()=>{
   const points=Array.from({length:8},(_,i)=>({at:i*100,audio:i/10}));
   assert.equal(stableMapping(points.slice(0,3)),false);
   assert.equal(stableMapping(points),true);
+  points[7].audio-=.0145; // phase range within 15 ms, slope exceeds 2%
+  assert.equal(stableMapping(points),false);
   points[7].audio-=.08;
   assert.equal(stableMapping(points),false);
   const plan={target:5000,offset:2000,when:4};
