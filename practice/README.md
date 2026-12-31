@@ -1168,21 +1168,14 @@ See [Windows evidence and safe replay](docs/VALIDATION_026.md) and
 [DSP audit and private HTTPS proposal](docs/AUDIT_026.md).
 The origin proof is isolated from the HTTP service. No Wi-Fi upgrade.
 
-## Practice 0.0.28 - quick A/B rehearsal
+## Practice 0.0.31 - select directly on the score
 
-On the linked demo score tap A, the first note, B, then the first excluded
-note. A valid B arms the loop automatically. Press Play when ready.
-A/B turns green with a check mark while active. Tap it to disable or
-restore the range. The expandable menu shows source seconds, Here for
-each playhead mark, and Clear. Finish numeric B input by leaving the field.
-Pause before editing an active passage. A seek outside the range or Stop
-disables repetition. See [boundary measurements](docs/VALIDATION_027.md)
-for the unchanged transport and its audible restart gap.
+Before Play, after Stop or while paused, tap a note to mark A (green).
+Play starts there, or at the beginning with no marks. Tap a later note
+to mark B (red). B is the first excluded note. Tap another later note
+to move B. Tap B again to keep only A, or tap A to clear both. A note
+before A replaces A and clears B. Stop retains the marks for Prepare again.
 
-## 0.0.29 - visible score marks
-
-A blue A and orange B identify the selected notes before Play. The yellow highlight remains the playback position. Toggle preserves both marks. Clear removes them.
-
-## 0.0.30 - Start at A
-
-Before Play, tap A and then a note. With B empty, Play starts at the marked note and continues to the end. Add B for a loop. Clear removes both marks.
+During playback, tapping seeks. Seeking outside the loop clears it.
+Songs without a linked score retain the numeric controls.
+See [boundary measurements](docs/VALIDATION_027.md) for the existing restart gap.

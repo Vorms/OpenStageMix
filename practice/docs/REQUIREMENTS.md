@@ -172,3 +172,7 @@ Show the selected A immediately, including before Play and without a B. Keep bot
 ## 0.0.30 - Start at A
 
 With B empty, a valid A selects the start while ready. The score and timeline preview A silently. Play starts all tracks together at A and playback ends normally.
+
+## 0.0.31 - Direct selection
+
+Linked scores use direct note selection while ready, stopped, ended or paused. Repeat A to clear, repeat B to remove the end, select before A to restart selection. Later notes replace B. Playback taps still seek. Keep numeric controls for audio-only songs.

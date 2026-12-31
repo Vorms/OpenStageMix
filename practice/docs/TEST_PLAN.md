@@ -626,3 +626,7 @@ In the linked demo, select A then a note before Play. Verify unchanged sheet pos
 ## 0.0.30 - Start at A
 
 Run npm test for invalid positions and a 6.25 s start through natural end. Run run_loop_browser.py for touch selection at 4 s, silent preview, 16 first offsets and progression beyond 5 s in WAV at unity and AAC at 125% with +3 semitones. Repeat on Android.
+
+## 0.0.31 - Direct selection
+
+Run npm test and run_loop_browser.py for empty, A-only, moved B, invalid range, repeated marks, earlier A, pause edits, playing seek and Stop followed by preparation. Check WAV and AAC. Repeat on an Android tablet in both orientations.

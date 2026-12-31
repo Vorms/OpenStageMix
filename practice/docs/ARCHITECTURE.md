@@ -505,3 +505,7 @@ ScoreViewer projects local draft marks through the existing cue and layout mappi
 ## 0.0.30 - Start at A
 
 The panel supplies source seconds for a standalone A. The ready view previews that position without changing the audio clock. On Play, a nonzero start uses the existing seek rebuild before scheduling any source. An active loop takes precedence. A disabled pair supplies no start override.
+
+## 0.0.31 - Direct selection
+
+The view dispatches note events by transport state. Score marks use source seconds and the existing loopRange validator. A stopped selection stays local until preparation. Pause uses the existing seek and loop operations with the context suspended. No scheduler or DSP changes.

@@ -1098,3 +1098,12 @@ Muted run_loop_browser.py, run_score_first_browser.py and run_browser.py
 passed, including touch emulation and first offsets on 16 tracks.
 analyze_logs.py scanned 28 reports across 19 runs, zero invalid reports.
 These short checks include intentional stops. Android verification pending.
+
+## 0.0.31 - Direct score gestures
+
+590fb00a19f9a5ecfe2288936c2aeff0ecef4bc7, Windows 11, Chrome 159,
+Node 24 and Python 3.11. Passed 143 JS and 53 Python checks.
+Muted loop, score-first and browser suites passed with stopped selection
+and preparation covered. Full score WAV/AAC checks passed during development
+before the stopped-state addition. analyze_logs.py scanned 29 reports from
+18 runs, none invalid. Physical Android and listening review pending.
