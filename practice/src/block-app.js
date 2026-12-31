@@ -91,6 +91,7 @@ function refresh() {
   const s = engine?.check();
   loopPanel?.render(s,Boolean(transport?.pending),Boolean(score?.associated),playbackManifest,Boolean(transport?.paused));
   score?.setSeekEnabled(canScoreSeek(s)||Boolean(loopPanel?.selecting()));
+  if(loopPanel) score?.setMarks(...loopPanel.marks());
   score?.update(s?.elapsed??0);
   const active = Boolean(s && ['playing','buffering','ready'].includes(s.state));
   const busy = Boolean(s?.busy || transport?.pending);

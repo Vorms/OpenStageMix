@@ -35,6 +35,7 @@ export function mountLoopPanel(get, current, refresh) {
     const hint=pick?'Tap a note for '+pick.toUpperCase():message;
     if (el('hint').textContent!==hint) el('hint').textContent=hint;
     el('hint').hidden=!hint;
+    el('hint').className=pick?'picking':'';
   }
   function apply(turnOn) {
     pick=null;message='';
@@ -74,6 +75,6 @@ export function mountLoopPanel(get, current, refresh) {
   panel.ontoggle=()=>{if(panel.open){pick=null;refresh();}};
   el('toggle').onclick=()=>apply(!current()?.loop);
   el('clear').onclick=()=>{reset();apply(false);};
-  return {render,selecting:()=>Boolean(pick),
+  return {render,marks:()=>[el('a').valueAsNumber,el('b').valueAsNumber],selecting:()=>Boolean(pick),
     mark(seconds){if(pick)assign(pick,seconds);}};
 }

@@ -44,6 +44,13 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 .timeline:has(#loop-panel[open]),.timeline:has(#loop-hint:not([hidden])){flex-wrap:wrap}
 #loop-panel[open],#loop-hint{flex-basis:100%}
 #loop-hint{order:3;color:#1558a0}
+#loop-hint.picking{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.score-mark{position:absolute;box-sizing:border-box;pointer-events:none;color:#1558a0;
+  background:#1558a015;border-top:3px solid;border-left:3px solid}
+#score-markB{color:#a63612;background:#a6361212;border-left:0;border-right:3px solid}
+.score-mark span{position:absolute;top:-3px;left:-3px;background:#1558a0;color:white;
+  font:bold 13px/18px system-ui;text-align:center;width:18px;border-radius:4px}
+#score-markB span{left:auto;right:-3px;background:#a63612}
 #loop-panel input{width:6em;max-width:32vw}
 #loop-panel button{padding:.38rem .55rem;margin:.15rem}
 @media(max-width:650px){.timeline #status{order:-1}}
@@ -113,7 +120,9 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 </div>
 <p id="score-status" role="status"></p>
 <button id="score-retry" type="button" hidden>Retry score</button>
-<div id="score-viewport" tabindex="0" aria-label="Sheet music lines"><div id="score-sheet"><div id="score-imageSlot"></div><div id="score-highlight" aria-hidden="true" hidden></div></div></div>
+<div id="score-viewport" tabindex="0" aria-label="Sheet music lines"><div id="score-sheet"><div id="score-imageSlot"></div><div id="score-highlight" aria-hidden="true" hidden></div>
+<div id="score-markA" class="score-mark" hidden><span>A</span></div>
+<div id="score-markB" class="score-mark" hidden><span>B</span></div></div></div>
 <div class="score-info">
 <h2>Old 100th · Demonstration score</h2>
 <p><small id="score-description">Display test only — not synchronized with the selected audio.</small></p>

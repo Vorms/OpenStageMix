@@ -86,8 +86,11 @@ def check(browser, url, fmt, dsp, demo):
         el('#rehearsal-panel summary').click()
     if demo:
         for key, seconds in [('a', 2), ('b', 4)]:
+            top = el('#score-sheet').bounding_box()['y']
             el('#loop-'+key+'-note').click()
+            assert el('#score-sheet').bounding_box()['y'] == top
             tap_note(page, seconds)
+            expect(el('#score-mark'+key.upper())).to_be_visible()
             expect(el('#loop-'+key)).to_have_value(str(seconds))
     else:
         el('#loop-panel summary').click()
@@ -163,6 +166,8 @@ def check(browser, url, fmt, dsp, demo):
     assert float(el('#loop-a').input_value())>=0
     el('#loop-clear').click()
     expect(el('#loop-a')).to_have_value('')
+    expect(el('#score-markA')).to_be_hidden()
+    expect(el('#score-markB')).to_be_hidden()
     el('#pause').click()
     expect(start).to_have_attribute('data-state','playing')
     el('#stop').click()

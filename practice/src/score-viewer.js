@@ -175,7 +175,31 @@ export class ScoreViewer {
     image.src = groupAsset(this.group);
   }
 
+  // Marks follow the displayed layout independently of the playback cursor.
+  setMarks(a,b) {
+    const first=cueAt(a),end=cueAt(b);
+    if(first===this.markA && end===this.markB)return;
+    this.markA=first;
+    this.markB=end;
+    this.renderMarks();
+  }
+
+  renderMarks() {
+    for(const key of ['markA','markB']){
+      const node=this.ui[key];
+      if(!node)continue;
+      const rect=this.associated && this.state==='ready' && this[key] &&
+        groupRect(this.group,this[key]);
+      node.hidden=!rect;
+      if(rect){
+        const [x,y,w,h]=rect.map(v=>v*100);
+        Object.assign(node.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});
+      }
+    }
+  }
+
   renderHighlight() {
+    this.renderMarks();
     const {ui,cue}=this;
     const rect=cue&&groupRect(this.group,cue);
     const show=Boolean(rect && this.state==='ready' && !ui.panel.hidden && this.following);

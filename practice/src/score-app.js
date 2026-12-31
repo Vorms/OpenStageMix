@@ -7,7 +7,7 @@ export function mountScoreViewer(onEvent,options) {
   if (!get('panel')) return null;
   const score=new ScoreViewer(Object.fromEntries(
     ['panel','previous','next','zoomOut','zoomIn','follow','followLabel',
-     'description','tempo','page','zoom','retry','status','viewport','sheet','imageSlot','highlight'].map(key => [key, get(key)])
+     'description','tempo','page','zoom','retry','status','viewport','sheet','imageSlot','highlight','markA','markB'].map(key => [key, get(key)])
   ), undefined, onEvent,{...options,measure:()=>{
       const viewport=get('viewport');
       const controls=get('zoom').closest('.score-controls');
