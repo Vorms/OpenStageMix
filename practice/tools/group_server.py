@@ -9,7 +9,7 @@ import secrets
 import shutil
 import tempfile
 from threading import Condition, BoundedSemaphore
-from time import monotonic
+from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAD, ACK_MARGIN, LEASE, TTL = 2500, 1000, 1200, 900000  # milliseconds
@@ -17,7 +17,7 @@ FINAL = ('abort', 'stop')
 
 
 def now():
-    return monotonic() * 1000
+    return perf_counter() * 1000
 
 
 def require(ok):
@@ -165,7 +165,8 @@ class Handler(BaseHTTPRequestHandler):
             require(0<size<=2048)
             p = json.loads(self.rfile.read(size))
             t1 = now()
-            with self.server.condition as cv:
+            cv = self.server.condition
+            with cv:
                 rev = s.revision
                 slot = s.accept(p)
                 if s.revision!=rev:
