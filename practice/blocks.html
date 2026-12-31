@@ -34,47 +34,104 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 #score-sheet{position:relative;width:100%;margin-inline:auto}
 .score-seek-enabled img{cursor:pointer}
 #score-highlight{position:absolute;box-sizing:border-box;background:#ffd75c55;border:2px solid #ae7400;border-radius:4px;pointer-events:none}
+#loop-tools{display:flex;gap:.2rem;align-items:center;flex:none;margin-right:.25rem}
+#loop-tools button,#loop-panel summary{cursor:pointer;min-height:28px;padding:.12rem .45rem;border:1px solid #bccbd8;border-radius:6px;font-weight:600}
+#loop-tools button{min-width:32px}
+#loop-tools button[aria-pressed=true]{background:#1558a0;color:white}
+#loop-tools #loop-toggle[aria-pressed=true]{background:#176b38;color:white}
+#loop-panel{flex:none}
+#loop-panel summary{list-style:none;min-width:32px;text-align:center}
+.timeline:has(#loop-panel[open]),.timeline:has(#loop-hint:not([hidden])){flex-wrap:wrap}
+#loop-panel[open],#loop-hint{flex-basis:100%}
+#loop-hint{order:3;color:#1558a0}
+[hidden]#loop-tools,[hidden]#loop-panel{display:none}
+.score-mark{position:absolute;box-sizing:border-box;pointer-events:none;color:#176b38;
+  background:#176b3815;border-top:3px solid;border-left:3px solid}
+#score-markB{color:#b42318;background:#b4231812;border-left:0;border-right:3px solid}
+.score-mark span{position:absolute;top:-3px;left:-3px;background:#176b38;color:white;
+  font:bold 13px/18px system-ui;text-align:center;width:18px;border-radius:4px}
+#score-markB span{left:auto;right:-3px;background:#b42318}
+#loop-panel input{width:6em;max-width:32vw}
+#loop-panel button{padding:.38rem .55rem;margin:.15rem}
+@media(max-width:650px){.timeline #status{order:-1}}
+@media(max-height:460px){#loop-tools button,#loop-panel summary{min-height:22px;font-size:.78rem;padding-block:0}}
 </style>
+<link rel="stylesheet" href="./score-first.css">
 <main id="practice-main">
 <header class="practice-header">
-<div class="title-row"><h1>OpenStageMix Practice <span id="score-tempo" hidden></span></h1><small id="practice-version">Version unavailable</small></div>
-<p><small>Start at low listening volume.</small></p>
-<div class="transport">
-<label id="duration-label">Duration <select id="duration"><option id="duration-full" value="full" disabled>Full song (manifest required)</option><option id="duration-6" value="6" selected>30 seconds</option><option id="duration-60" value="60">5 minutes</option><option id="duration-120" value="120">10 minutes (if generated)</option></select></label>
-<button id="start" type="button" disabled data-state="connecting">Connecting…</button> <button id="pause" type="button" disabled>Pause</button> <button id="stop" type="button" disabled>Stop</button>
-<button id="reconnect" type="button" hidden>Reconnect and resume</button>
-<button id="expand-view" type="button" aria-pressed="false">Full screen</button>
-</div>
-<p id="status" role="status">Ready.</p>
-<progress id="startup-progress" hidden aria-label="Music preparation progress"></progress>
-<input id="progress" type="range" min="0" max="30" step="0.1" value="0" disabled aria-label="Playback position (seconds)">
-<p id="metadata-status" role="status"></p>
+<div class="title-row"><h1>OpenStageMix Practice <span id="score-tempo" hidden></span></h1><small id="practice-version">Version unavailable</small>
+<small class="safety">Start at low volume</small>
 <div class="tabs" role="tablist" aria-label="Practice views">
 <button id="tab-score" type="button" role="tab" aria-selected="true" aria-controls="score-panel">Partition</button>
 <button id="tab-mixer" type="button" role="tab" aria-selected="false" aria-controls="mixer-panel" tabindex="-1">Mixeur</button>
 </div>
+</div>
+
+<div class="transport">
+<label id="duration-label"><select id="duration" aria-label="Duration"><option id="duration-full" value="full" disabled>Full song</option><option id="duration-6" value="6" selected>30 s</option><option id="duration-60" value="60">5 min</option><option id="duration-120" value="120">10 min</option></select></label>
+<button id="start" type="button" disabled data-state="connecting">Connecting…</button> <button id="pause" type="button" disabled>Pause</button> <button id="stop" type="button" disabled>Stop</button>
+<button id="reconnect" type="button" hidden>Reconnect and resume</button>
+<details class="settings" id="rehearsal-panel" hidden>
+<summary>Tempo / pitch <span id="rehearsal-values"></span></summary>
+<fieldset id="rehearsal">
+<legend>Rehearsal preview &middot; set before Play</legend>
+<label>Tempo <select id="tempo-percent"></select></label>
+<label>Pitch <select id="pitch-steps" aria-label="Pitch in semitones"></select></label>
+<button id="normal-speed" type="button">Reset</button>
+<span id="rehearsal-info" role="status"></span>
+</fieldset>
+</details>
+<button id="expand-view" type="button" aria-pressed="false">Full screen</button>
+</div>
+<div class="timeline">
+<div id="loop-tools" role="group" aria-label="Practice loop">
+<button id="loop-toggle" aria-label="Toggle A/B loop" disabled aria-pressed="false">A/B</button>
+</div>
+<details id="loop-panel">
+<summary aria-label="Loop positions and clear">&hellip;</summary>
+<div><label>A (s) <input type="number" min="0" step="any" id="loop-a" disabled></label>
+<button id="loop-a-here" aria-label="Set A at playhead" disabled>Here</button></div>
+<div><label>B (s) <input type="number" min="0" step="any" id="loop-b" disabled></label>
+<button id="loop-b-here" aria-label="Set B at playhead" disabled>Here</button></div>
+<button id="loop-clear">Clear</button>
+</details>
+<span id="loop-hint" role="status" hidden></span>
+<p id="status" role="status">Ready.</p>
+<progress id="startup-progress" hidden aria-label="Music preparation progress"></progress>
+<input id="progress" type="range" min="0" max="30" step="0.1" value="0" disabled aria-label="Playback position (seconds)">
+
+</div>
 </header>
 <section id="score-panel" role="tabpanel" aria-labelledby="tab-score">
-<h2>Old 100th · Demonstration score</h2>
-<p><small id="score-description">Display test only — not synchronized with the selected audio.</small></p>
-<label id="score-followLabel" hidden><input id="score-follow" type="checkbox"> Follow playback</label>
 <div class="score-controls">
+<label id="score-followLabel" hidden><input id="score-follow" type="checkbox"> Follow playback</label>
+<div class="paging">
 <button id="score-previous" type="button" disabled>Previous</button>
 <span id="score-page" aria-live="polite">Lines</span>
 <button id="score-next" type="button">Next</button>
+</div>
+<div class="zoom">
 <button id="score-zoomOut" type="button" aria-label="Zoom out" disabled>−</button>
 <span id="score-zoom">100%</span>
 <button id="score-zoomIn" type="button" aria-label="Zoom in">+</button>
 </div>
+</div>
 <p id="score-status" role="status"></p>
 <button id="score-retry" type="button" hidden>Retry score</button>
-<div id="score-viewport" tabindex="0" aria-label="Sheet music lines"><div id="score-sheet"><div id="score-imageSlot"></div><div id="score-highlight" aria-hidden="true" hidden></div></div></div>
+<div id="score-viewport" tabindex="0" aria-label="Sheet music lines"><div id="score-sheet"><div id="score-imageSlot"></div><div id="score-highlight" aria-hidden="true" hidden></div>
+<div id="score-markA" class="score-mark" hidden><span>A</span></div>
+<div id="score-markB" class="score-mark" hidden><span>B</span></div></div></div>
+<div class="score-info">
+<h2>Old 100th · Demonstration score</h2>
+<p><small id="score-description">Display test only — not synchronized with the selected audio.</small></p>
 <p><a href="./examples/score/old-100th.pdf" target="_blank" rel="noopener">Open PDF</a></p>
+</div>
 </section>
 <section id="mixer-panel" role="tabpanel" aria-labelledby="tab-mixer" hidden>
 <p id="routing-status" role="status"></p>
 <section id="tracks" aria-label="Track controls"></section>
 </section>
+<p id="metadata-status" role="status"></p>
 <p><small>Technical reports are saved automatically on the local server.</small></p>
 <details id="diagnostics" hidden><summary>Diagnostics</summary>
 <p id="diagnostic-status"></p>

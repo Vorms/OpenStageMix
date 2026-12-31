@@ -7,12 +7,12 @@ export function mountScoreViewer(onEvent,options) {
   if (!get('panel')) return null;
   const score=new ScoreViewer(Object.fromEntries(
     ['panel','previous','next','zoomOut','zoomIn','follow','followLabel',
-     'description','tempo','page','zoom','retry','status','viewport','sheet','imageSlot','highlight'].map(key => [key, get(key)])
+     'description','tempo','page','zoom','retry','status','viewport','sheet','imageSlot','highlight','markA','markB'].map(key => [key, get(key)])
   ), undefined, onEvent,{...options,measure:()=>{
       const viewport=get('viewport');
-      const controls=get('zoom').parentElement;
+      const controls=get('zoom').closest('.score-controls');
       return {width:viewport.clientWidth||720,
-        height:Math.max(100,window.innerHeight-controls.getBoundingClientRect().bottom-32)};
+        height:Math.max(100,window.innerHeight-controls.getBoundingClientRect().bottom-8)};
     }});
   const byId=id=>document.getElementById(id);
   new PracticeTabs({scoreTab:byId('tab-score'),mixerTab:byId('tab-mixer'),

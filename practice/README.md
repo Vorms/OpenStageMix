@@ -1139,3 +1139,47 @@ The known 120 BPM tempo of the isolated demo is shown in red in the
 shared header; unrelated audio has no tempo display. No tempo is guessed.
 This is structured notation reflow for the existing public-domain demo,
 not a general PDF parser or tempo detector.
+
+### v0.0.24 · isolated tempo and pitch preview
+
+The standard player retains the direct path. On loopback or trusted HTTPS,
+append `&dsp=1` to an existing blocks.html query to try the shared header
+controls before Play. Stop before changing settings. Reset selects 100%
+and zero semitones. All tracks, including percussion and click, are shifted.
+The preview is pending listening and device acceptance. See the
+[experiment and regression instructions](docs/TEMPO_PITCH_PREVIEW.md).
+
+### v0.0.25 · compact score view
+
+Open blocks.html as before. For optional rehearsal controls use a trusted
+secure origin and add `dsp=1` to the query. Expand **Tempo / pitch** before
+Play to set the speed or key and close it to recover score space. The
+values stay visible on both tabs. Stop before changing them. A greyed-out
+Prepare again button waits for outstanding work such as the final report.
+The existing automatic codec policy remains available without a test
+override. A forced AAC test can fail if the browser cannot decode AAC.
+
+See [review and proposed integration boundaries](docs/CONSOLIDATION_025.md)
+and [validation evidence](docs/VALIDATION_025.md).
+
+## Experimental 0.0.26 - local validation only
+
+See [Windows evidence and safe replay](docs/VALIDATION_026.md) and
+[DSP audit and private HTTPS proposal](docs/AUDIT_026.md).
+The origin proof is isolated from the HTTP service. No Wi-Fi upgrade.
+
+## Practice 0.0.31 - select directly on the score
+
+Before Play, after Stop or while paused, tap a note to mark A (green).
+Play starts there, or at the beginning with no marks. Tap a later note
+to mark B (red). B is the first excluded note. Tap another later note
+to move B. Tap B again to keep only A, or tap A to clear both. A note
+before A replaces A and clears B. Stop retains the marks.
+
+During playback, tapping seeks. Seeking outside the loop clears it.
+Songs without a linked score retain the numeric controls.
+See [boundary measurements](docs/VALIDATION_027.md) for the existing restart gap.
+
+## 0.0.32 - Automatic preparation after Stop
+
+On a linked score, Stop during playback or pause prepares the song again automatically. Wait for Play. A and B remain selected.

@@ -126,3 +126,57 @@ The maintainer approved the isolated AAC-LC fixture comparison below.
 See [field validation and acceptance per increment](V009_VALIDATION_V010_PLAN.md).
 Seek/rebuild, bounded recovery and adaptive buffer/concurrency are now approved;
 fixed five-second grid, existing gain/codec checks and four-block ceiling remain.
+
+### Rehearsal preview acceptance
+
+Require 50–125% tempo with pitch preserved, independent -6 to +6 semitones,
+effective known BPM, linked stereo, score alignment, reset and no DSP
+graph or DSP imports at 100% / 0. Preserve all original playback,
+connectivity and memory requirements. Test on Windows and low-end Android
+against the v0.0.23 tag before promotion. See [validation](TEMPO_PITCH_PREVIEW.md).
+
+### v0.0.25 · score-first acceptance
+
+Keep a whole 100% staff above the fold at 640×360 and 360×640 with
+the rehearsal panel collapsed, no horizontal page overflow, a full-width
+responsive score, visible settings, separate mixer and accessible playback
+controls. At 960×600 fit at least three demo systems at 100%. Preserve
+the bypass, audio scheduling, buffering, recovery, codec and stereo paths.
+No live tuning, added buses, external controller or synchronization code.
+
+## Validation scope for #9
+
+Preserve the direct neutral graph, playback and HTTP defaults. Compare
+muted, matched Windows samples. Reject ambiguous header sets in the isolated
+HTTPS proof. Require authenticated trusted-device checks before any
+deployment. See [acceptance evidence](VALIDATION_026.md).
+
+## #10 - optional local A/B loop
+
+Select finite original seconds in [0, duration] and require A < B after
+48 kHz quantization. Minimum span is 0.1875 source seconds, one existing
+150 ms startup lead at the fastest 1.25x rate. This is a usability floor,
+not a claim of continuous repetition. Keep mark selection silent, keep
+ordinary note navigation outside selection mode, preserve pause, release
+old resources and measure the real repeat gap. Do not cache the passage
+or change format, buffer, routing, recovery, clock or DSP policy.
+
+## 0.0.28 quick loop
+
+Allow four score taps to arm a valid range without starting a prepared song. Provide a green pressed A/B control with a check mark. Toggle without losing marks and keep manual positions and Clear accessible.
+
+## 0.0.29 - visible score marks
+
+Show the selected A immediately, including before Play and without a B. Keep both labels visible on their displayed score lines when repetition is off.
+
+## 0.0.30 - Start at A
+
+With B empty, a valid A selects the start while ready. The score and timeline preview A silently. Play starts all tracks together at A and playback ends normally.
+
+## 0.0.31 - Direct selection
+
+Linked scores use direct note selection while ready, stopped, ended or paused. Repeat A to clear, repeat B to remove the end, select before A to restart selection. Later notes replace B. Playback taps still seek. Keep numeric controls for audio-only songs.
+
+## 0.0.32 - Automatic preparation after Stop
+
+Stop during linked playback or pause must return to Play silently with the same marks. Stop during preparation or network recovery remains a cancellation.

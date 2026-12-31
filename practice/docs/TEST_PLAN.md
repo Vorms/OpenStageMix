@@ -576,3 +576,61 @@ into Git or an agent context. Continue physical playback validation separately.
   directions, mixer tab catch-up and playback.
 - Nemone: compare 100%, 75%, 50% in portrait and landscape; check
   legibility, full-width staffs, tempo, continuous audio and touch seek.
+
+### v0.0.24 · experimental tempo and transposition
+
+Follow the [regression matrix](TEMPO_PITCH_PREVIEW.md). Record the
+direct-path graph before and after active processing, offline pitch and
+boundary error, playback duration and peak PCM separately from browser RSS.
+Physical acceptance requires listening and output timing measurements.
+
+### v0.0.25 · compact header
+
+Repeat the [rehearsal suite](TEMPO_PITCH_PREVIEW.md), including late return.
+Run `python tests/run_score_first_browser.py --url URL` on a fresh diagnostic
+server. Assert nine viewport sizes, keyboard disclosure, touch, lock
+during playback, unchanged settings after tab changes, immediate disabling
+of Prepare again during a delayed final POST, re-preparation on the first
+enabled click, and independent mix and zoom in five browser contexts.
+Use distinct report folders for repeated campaigns to stay under the
+100-report server limit. See [measurements](VALIDATION_025.md) for
+sampling windows, command arguments, platform differences and open gates.
+
+## 0.0.26 regression procedure
+
+Use [isolated Windows commands](VALIDATION_026.md) and the
+[origin matrix and deferred physical checks](AUDIT_026.md).
+Analyze each report directory separately and keep intentional error
+injection and partial checkpoints distinct from completed playback.
+
+## #10 - A/B
+
+See [0.0.27 evidence](VALIDATION_027.md). Exercise invalid marks and
+frame rounding, end boundary, paused seek, repeated wrap, commands in
+flight, song replacement, network loss and Stop. On a muted loopback
+test server with generated smooth blocks and the public score run
+python tests/run_loop_browser.py --url $url where $url ends in /blocks.html.
+The test-only parallel meter receives the final node and emits silence.
+Measure frame indices only. Report digital gaps separately from device
+listening. Confirm subsequent ordinary playback, mix, routing, score and
+resource limits with the existing suite. No physical test while unattended.
+
+## 0.0.28 quick loop
+
+Run tests/run_loop_browser.py against the isolated demo and smooth fixtures. Check automatic B activation, toggle twice before Play, paused note editing, clear, network cancellation and score returns. Check touch at 960x600 without opening the menu.
+
+## 0.0.29 - visible score marks
+
+In the linked demo, select A then a note before Play. Verify unchanged sheet position, visible A, then B, zoom and clear. Repeat in WAV and AAC with and without DSP.
+
+## 0.0.30 - Start at A
+
+Run npm test for invalid positions and a 6.25 s start through natural end. Run run_loop_browser.py for touch selection at 4 s, silent preview, 16 first offsets and progression beyond 5 s in WAV at unity and AAC at 125% with +3 semitones. Repeat on Android.
+
+## 0.0.31 - Direct selection
+
+Run npm test and run_loop_browser.py for empty, A-only, moved B, invalid range, repeated marks, earlier A, pause edits, playing seek and Stop followed by preparation. Check WAV and AAC. Repeat on an Android tablet in both orientations.
+
+## 0.0.32 - Automatic preparation after Stop
+
+Exercise Stop during playback and pause, retained A/B, no new sources and a delayed report upload in the loop and score-first browser suites.

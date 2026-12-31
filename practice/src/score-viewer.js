@@ -175,7 +175,31 @@ export class ScoreViewer {
     image.src = groupAsset(this.group);
   }
 
+  // Marks follow the displayed layout independently of the playback cursor.
+  setMarks(a,b) {
+    const first=cueAt(a),end=cueAt(b);
+    if(first===this.markA && end===this.markB)return;
+    this.markA=first;
+    this.markB=end;
+    this.renderMarks();
+  }
+
+  renderMarks() {
+    for(const key of ['markA','markB']){
+      const node=this.ui[key];
+      if(!node)continue;
+      const rect=this.associated && this.state==='ready' && this[key] &&
+        groupRect(this.group,this[key]);
+      node.hidden=!rect;
+      if(rect){
+        const [x,y,w,h]=rect.map(v=>v*100);
+        Object.assign(node.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});
+      }
+    }
+  }
+
   renderHighlight() {
+    this.renderMarks();
     const {ui,cue}=this;
     const rect=cue&&groupRect(this.group,cue);
     const show=Boolean(rect && this.state==='ready' && !ui.panel.hidden && this.following);
@@ -189,10 +213,16 @@ export class ScoreViewer {
       ui.viewport.scrollLeft=Math.max(0,left-ui.viewport.clientWidth/3);
   }
 
+  /** Presentation only. Source cue timing remains in musical seconds. */
+  setTempoPercent(percent) {
+    this.tempoPercent=percent;
+    this.render();
+  }
+
   render() {
     const {ui} = this;
     ui.followLabel.hidden=!this.associated;
-    if(ui.tempo){ui.tempo.hidden=!this.associated;ui.tempo.textContent=`♩ = ${TEMPO_BPM} BPM`;}
+    if(ui.tempo){ui.tempo.hidden=!this.associated;ui.tempo.textContent=`♩ = ${Math.round(TEMPO_BPM*(this.tempoPercent??100)/100)} BPM`;}
     ui.description.textContent=this.associated?'Old 100th · Touch a note while playing or paused to seek.':'Display test only — not synchronized with the selected audio.';
     ui.previous.disabled = this.following || this.group.start===0;
     ui.next.disabled = this.following || this.group.start+this.group.count===this.group.total;

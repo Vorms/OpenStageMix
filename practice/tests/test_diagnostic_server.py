@@ -68,6 +68,22 @@ class DiagnosticServerTests(unittest.TestCase):
         self.assertEqual(self.request()[0], 507)
         self.assertEqual(len(list(self.logs.iterdir())), 2)
 
+    def test_http_requires_matching_origin_even_with_proxy_hints(self):
+        secure = self.origin.replace("http:", "https:")
+        for headers in ({}, {"Origin": "null"}, {"Origin": self.origin + "/"},
+                        {"Origin": self.origin, "Host": ""},
+                        {"Origin": secure},
+                        {"Origin": secure, "X-Forwarded-Proto": "https"},
+                        {"Origin": secure, "Forwarded": "proto=https"}):
+            with self.subTest(headers=headers):
+                conn = http.client.HTTPConnection(*self.server.server_address, timeout=5)
+                try:
+                    conn.request("POST", "/api/diagnostics", body=b"", headers=headers)
+                    self.assertEqual(conn.getresponse().status, 403)
+                finally:
+                    conn.close()
+        self.assertEqual(list(self.logs.iterdir()), [])
+
     def test_reject_bad_origin_type_schema_path_and_size_without_files(self):
         for kwargs, expected in [
             ({"headers":{"Origin":"http://foreign.example"}},403),
