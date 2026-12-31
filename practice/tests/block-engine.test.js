@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BlockEngine, BLOCK_RATE, BLOCK_SECONDS} from '../src/block-engine.js';
+import {BlockEngine, loopRange, BLOCK_RATE, BLOCK_SECONDS} from '../src/block-engine.js';
 import {loadWavBlock} from '../src/block-loader.js';
 
 function fakeContext() {
@@ -10,7 +10,7 @@ function fakeContext() {
     createGain:()=>({gain:{value:0,setValueAtTime(v){this.value=v},cancelScheduledValues(){},setTargetAtTime(v){this.value=v}},connect(){},disconnect(){}}),
     createChannelMerger:()=>({connect(){},disconnect(){}}),
     createBufferSource:()=>{
-      const s={start(when,offset=0){this.when=when;this.offset=offset},stop(){this.stopped=true},connect(){},disconnect(){this.disconnected=true}};
+      const s={start(when,offset=0){this.when=when;this.offset=offset},stop(at){this.cutoff=at;this.stopped=true},playbackRate:{value:1},connect(){},disconnect(){this.disconnected=true}};
       sources.push(s); return s;
     }};
   return {context,sources};
@@ -680,4 +680,103 @@ test('adaptive network recovery increases target once and preserves exact positi
   assert.deepEqual(engine.snapshot().trackRoutes,['right']);
   assert.equal(engine.snapshot().peakPcmBytes,3*240000*4);
   engine.stop();
+});
+
+test('loop marks validate on the source grid including song end',()=>{
+  for (const pair of [[null,1],[0,undefined],[NaN,1],[0,Infinity],[-1,1],[3,3],[4,2],[0,10.1],[0,.18]])
+    assert.throws(()=>loopRange(...pair,10),RangeError);
+  assert.deepEqual(loopRange(.000022,10,10),{a:1/48000,b:10});
+  assert.equal(loopRange(0,.1875,10).b,.1875);
+});
+
+test('loop arms silently, repeats across blocks, cancels stale callbacks and stops',async()=>{
+  const {context,sources}=fakeContext();
+  const e=new BlockEngine(context,{totalBlocks:3,loadBlock:async()=>fakeBlock(16)});
+  await e.prepare();
+  await e.setLoop({a:4,b:5.5});
+  assert.equal(sources.length,0);
+  await e.playPrepared();
+  for(let i=0;i<4;i++){
+    const batch=sources.slice(i*32);
+    assert.equal(batch.length,32);
+    const start=batch[0].when;
+    assert.ok(batch.slice(0,16).every(s=>s.offset===4 && s.when===start));
+    assert.ok(batch.slice(16).every(s=>Math.abs(s.cutoff-start-1.5)<1e-8));
+    context.currentTime=start+1;
+    endBlock(batch,0,16);
+    context.currentTime=start+1.501;
+    assert.equal(e.check().elapsed,5.5);
+    endBlock(batch,1,16);
+    await settle(e);
+    assert.equal(e.snapshot().elapsed,4);
+    assert.equal(e.snapshot().residentBlocks,2);
+    assert.equal(e.snapshot().completed,0);
+  }
+  const stale=sources.at(-1).onended;
+  context.state='suspended';
+  await e.seek(4.5);
+  assert.equal(e.loop.a,4);
+  context.state='running';
+  await e.seek(5.5);
+  assert.equal(e.loop,null);
+  stale();
+  assert.equal(e.snapshot().elapsed,5.5);
+  const count=sources.length;
+  e.setLoop({a:1,b:2});
+  e.setLoop(null);
+  e.setLoop({a:5,b:15});
+  e.stop();
+  await settle(e);
+  assert.equal(e.loop,null);
+  assert.equal(e.snapshot().reservedPcmBytes,0);
+  assert.equal(sources.length,count);
+});
+
+test('loop uses output seconds for cutoff and latency compensation, including B at end',async()=>{
+  const {context,sources}=fakeContext();
+  const e=new BlockEngine(context,{totalBlocks:2,tracks:1,loadBlock:async()=>fakeBlock(1)});
+  await e.start();
+  e.bus={rate:1.25,latency:2560/48000,connect:()=>()=>{}};
+  await e.setLoop({a:8,b:10});
+  const last=sources.at(-1);
+  assert.ok(Math.abs(last.cutoff-last.when-1.6)<1e-8);
+  context.currentTime=last.when+.8+e.bus.latency;
+  assert.ok(Math.abs(e.check().elapsed-9)<1e-8);
+  context.currentTime=last.cutoff+e.bus.latency+.001;
+  last.onended();
+  await settle(e);
+  assert.equal(e.snapshot().elapsed,8);
+  e.stop();
+});
+
+test('loop recovery rebuilds at A, cancellation aborts the incident without restarting',async()=>{
+  const {TransientHttpError}=await import('../src/http-recovery.js');
+  for(const cancel of [false,true]) {
+    const {context,sources}=fakeContext();
+    let offline=false,entered;
+    const waiting=new Promise(resolve=>{entered=resolve;});
+    const engine=new BlockEngine(context,{totalBlocks:5,tracks:1,maxRecoveries:2,
+      networkTimeoutMs:2000,probeIntervalMs:5,
+      probeServer:async()=>{entered();return !offline;},
+      loadBlock:async()=>{if(offline)throw new TransientHttpError('offline');return fakeBlock(1);}});
+    await engine.prepare();
+    await engine.setLoop({a:1,b:5});
+    await engine.playPrepared();
+    offline=true;
+    context.currentTime=sources[0].cutoff+.001;
+    sources[0].onended();
+    await waiting;
+    assert.equal(engine.snapshot().networkWaiting,true);
+    if(cancel)engine.stop();
+    offline=false;
+    await settle(engine);
+    assert.equal(engine.state,cancel?'stopped':'playing');
+    assert.equal(sources.length,cancel?1:2);
+    if(!cancel) {
+      assert.equal(sources[1].offset,1);
+      assert.equal(engine.loop.b,5);
+      assert.equal(engine.recoveries,1);
+    }
+    engine.stop();
+  }
 });
