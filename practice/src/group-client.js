@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import {sample,estimate,deadline} from './group-clock.js';
+import {sample,estimate,deadline,stableMapping,projectionValid} from './group-clock.js';
 import {PRACTICE_VERSION} from './version.js';
 
 const get=id=>document.getElementById('group-'+id);
@@ -48,10 +48,20 @@ export function mountGroup({player,settings,format,song,refresh}) {
     if(scheduled)requireState(s.state==='playing','Playback finished or interrupted');
     return {context,engine};
   }
+  const observations=[];
+  function observeClock(context) {
+    const at=now();
+    observations.push({at,audio:context.currentTime});
+    while(observations.length>12 || at-observations[0].at>1100)observations.shift();
+    return stableMapping(observations);
+  }
   function checkLease() {
     if(now()-lastReply>900)throw new Error('Connection expired');
     if(!armed)return;
     const {context}=verify();
+    if(prepared && !scheduled && !observeClock(context))throw new Error('Audio clock unstable');
+    if(scheduled && context.currentTime<scheduled.when &&
+        !projectionValid(scheduled,now(),context.currentTime))throw new Error('Audio clock shifted');
     if(scheduled && !committed && context.currentTime>=scheduled.when-.5)
       throw new Error('Missing commit');
   }
@@ -98,6 +108,7 @@ export function mountGroup({player,settings,format,song,refresh}) {
     if(!scheduled) {
       requireState(phase==='start-at' && prepared && armed && Number.isFinite(r.target),'Unexpected start');
       const {context,engine}=verify();
+      requireState(observeClock(context),'Unstable audio mapping');
       const clock=deadline(samples,r.target,now(),context.currentTime);
       engine.startGroupAt(clock.when);
       scheduled={...clock,target:r.target};
@@ -150,6 +161,12 @@ export function mountGroup({player,settings,format,song,refresh}) {
       armed=true;
       verify();
       await engine.prepareGroup(options.frame,options.tempo,options.pitch);
+      const until=now()+6000;
+      while(!observeClock(context)) {
+        verify();
+        requireState(now()<until,'Audio clock did not stabilize');
+        await new Promise(resolve=>setTimeout(resolve,100));
+      }
       prepared=true;
       verify();
       action='ready';

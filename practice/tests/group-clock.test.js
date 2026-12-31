@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sample,estimate,deadline} from '../src/group-clock.js';
+import {sample,estimate,deadline,stableMapping,projectionValid} from '../src/group-clock.js';
 
 test('positive server offset, processing time and clients with independent epochs',()=>{
   for(const skew of [-8000,1500]) {
@@ -18,4 +18,15 @@ test('reject malformed or uncertain clock samples',()=>{
   assert.throws(()=>sample(0,0,1,202));
   assert.throws(()=>estimate([1,2,60].map(x=>sample(0,x,x,4)),10));
   assert.throws(()=>estimate([1,2,3].map(x=>sample(0,x,x,50)),60));
+});
+
+test('render clock stalls prevent readiness and invalidate planned starts',()=>{
+  const points=Array.from({length:8},(_,i)=>({at:i*100,audio:i/10}));
+  assert.equal(stableMapping(points.slice(0,3)),false);
+  assert.equal(stableMapping(points),true);
+  points[7].audio-=.08;
+  assert.equal(stableMapping(points),false);
+  const plan={target:5000,offset:2000,when:4};
+  assert.equal(projectionValid(plan,1000,2),true);
+  assert.equal(projectionValid(plan,1000,1.95),false);
 });

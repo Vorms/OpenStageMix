@@ -25,3 +25,15 @@ export function deadline(samples,target,now,audio) {
     throw new Error('Late or invalid deadline');
   return {...clock,when:audio+remaining/1000};
 }
+
+// A suspended or stalling render clock invalidates an otherwise good network estimate.
+// Evaluate rolling observations, never fire a source from a timer.
+export function stableMapping(points) {
+  if(points.length<5 || points.at(-1).at-points[0].at<600)return false;
+  const offsets=points.map(p=>p.at-1000*p.audio);
+  return Math.max(...offsets)-Math.min(...offsets)<=15;
+}
+
+export function projectionValid(plan,wall,audio) {
+  return Math.abs(wall+plan.offset+(plan.when-audio)*1000-plan.target)<=18;
+}

@@ -270,6 +270,8 @@ export class BlockEngine {
         const bus=await prepareBus(this.context,this.outputRouter,tempo,pitch);
         if(!this.current(r))return;
         this.bus=bus;
+        // Creating the worklet can interrupt the clock. Do it before group readiness.
+        this.connectBus(r);
       }
       if(this.context.state!=='running')throw new Error('Audio clock suspended');
       r.groupPrepared=true;
@@ -291,15 +293,18 @@ export class BlockEngine {
       throw error;
     }
   }
+  connectBus(r) {
+    r.release=this.bus.connect(()=>{
+      if(this.current(r)) this.fail(r,new Error('Stereo processing failed. Reset to normal playback.'));
+    });
+  }
   beginPlayback(r,deadline) {
     // Position and seek offsets are musical seconds. Deadlines, buffer
     // lead and network budgets always use the unscaled audio clock.
     r.rate=this.bus?.rate??1;
     r.blockTime=BLOCK_SECONDS/r.rate;
     r.firstTime=r.position/r.rate;
-    if(this.bus) r.release=this.bus.connect(()=>{
-      if(this.current(r)) this.fail(r,new Error('Stereo processing failed. Reset to normal playback.'));
-    });
+    if(this.bus && !r.release)this.connectBus(r);
     r.startTime = deadline===undefined
       ? this.context.currentTime + LEAD_SECONDS - r.firstTime
       : deadline - r.firstTime;
