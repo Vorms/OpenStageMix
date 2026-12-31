@@ -493,3 +493,7 @@ old run and waits for pending work before reserving the next bounded set.
 Rebuilding avoids a second concurrent graph or a passage cache. It costs
 the existing startup lead, loading, dispatch and any new DSP priming.
 No changes to the recovery budget, adaptive targets, codecs or worklet.
+
+## 0.0.28 quick loop
+
+The panel keeps the score selection mode separate from the positions menu. Committing B calls the existing setLoop command. The pause flag permits edits. No new audio state or clock.

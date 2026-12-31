@@ -1168,13 +1168,13 @@ See [Windows evidence and safe replay](docs/VALIDATION_026.md) and
 [DSP audit and private HTTPS proposal](docs/AUDIT_026.md).
 The origin proof is isolated from the HTTP service. No Wi-Fi upgrade.
 
-## Practice 0.0.27 - A/B rehearsal (#10)
+## Practice 0.0.28 - quick A/B rehearsal
 
-Open **A/B** by the playback position. Enter original song seconds, choose
-**Here** at the playhead or choose **Note** and tap a note on the associated
-demo score. The tapped note sets the selected mark without seeking.
-Choose **Enable** then **Play** if prepared. During playback Enable jumps
-to A. B is excluded. A short silence occurs on each return while the player
-reloads. Disable continues from the current position using a seek. Clear
-also removes the marks. Seek outside the range or Stop to exit. Marks are
-local to this song and tab. See [validation](docs/VALIDATION_027.md).
+On the linked demo score tap A, the first note, B, then the first excluded
+note. A valid B arms the loop automatically. Press Play when ready.
+A/B turns green with a check mark while active. Tap it to disable or
+restore the range. The expandable menu shows source seconds, Here for
+each playhead mark, and Clear. Finish numeric B input by leaving the field.
+Pause before editing an active passage. A seek outside the range or Stop
+disables repetition. See [boundary measurements](docs/VALIDATION_027.md)
+for the unchanged transport and its audible restart gap.

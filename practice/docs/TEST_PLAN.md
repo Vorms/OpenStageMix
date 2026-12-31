@@ -614,3 +614,7 @@ The test-only parallel meter receives the final node and emits silence.
 Measure frame indices only. Report digital gaps separately from device
 listening. Confirm subsequent ordinary playback, mix, routing, score and
 resource limits with the existing suite. No physical test while unattended.
+
+## 0.0.28 quick loop
+
+Run tests/run_loop_browser.py against the isolated demo and smooth fixtures. Check automatic B activation, toggle twice before Play, paused note editing, clear, network cancellation and score returns. Check touch at 960x600 without opening the menu.

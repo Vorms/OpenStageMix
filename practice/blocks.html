@@ -34,17 +34,20 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 #score-sheet{position:relative;width:100%;margin-inline:auto}
 .score-seek-enabled img{cursor:pointer}
 #score-highlight{position:absolute;box-sizing:border-box;background:#ffd75c55;border:2px solid #ae7400;border-radius:4px;pointer-events:none}
+#loop-tools{display:flex;gap:.2rem;align-items:center;flex:none;margin-right:.25rem}
+#loop-tools button,#loop-panel summary{cursor:pointer;min-height:28px;padding:.12rem .45rem;border:1px solid #bccbd8;border-radius:6px;font-weight:600}
+#loop-tools button{min-width:32px}
+#loop-tools button[aria-pressed=true]{background:#1558a0;color:white}
+#loop-tools #loop-toggle[aria-pressed=true]{background:#176b38;color:white}
 #loop-panel{flex:none}
-.timeline:has(#loop-panel[open]){flex-wrap:wrap}
-#loop-panel[open]{flex-basis:100%}
-@media(max-width:650px){.timeline #status{order:-1}#loop-panel{margin-right:.35rem}}
-@media(max-height:460px){#loop-panel summary{font-size:.78rem;padding-block:0}}
-#loop-panel summary{cursor:pointer;padding:.2rem .5rem;border:1px solid #c8d4df;border-radius:6px}
+#loop-panel summary{list-style:none;min-width:32px;text-align:center}
+.timeline:has(#loop-panel[open]),.timeline:has(#loop-hint:not([hidden])){flex-wrap:wrap}
+#loop-panel[open],#loop-hint{flex-basis:100%}
+#loop-hint{order:3;color:#1558a0}
 #loop-panel input{width:6em;max-width:32vw}
 #loop-panel button{padding:.38rem .55rem;margin:.15rem}
-#loop-panel button[aria-pressed=true]{background:#1558a0;color:white}
-#loop-flag{color:#176b38}
-#loop-hint{display:inline-block}
+@media(max-width:650px){.timeline #status{order:-1}}
+@media(max-height:460px){#loop-tools button,#loop-panel summary{min-height:22px;font-size:.78rem;padding-block:0}}
 </style>
 <link rel="stylesheet" href="./score-first.css">
 <main id="practice-main">
@@ -74,18 +77,20 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 <button id="expand-view" type="button" aria-pressed="false">Full screen</button>
 </div>
 <div class="timeline">
+<div id="loop-tools" role="group" aria-label="Practice loop">
+<button id="loop-a-note" aria-label="Pick A on score" aria-pressed="false" hidden>A</button>
+<button id="loop-b-note" aria-label="Pick B on score" aria-pressed="false" hidden>B</button>
+<button id="loop-toggle" aria-label="Toggle A/B loop" disabled aria-pressed="false">A/B</button>
+</div>
 <details id="loop-panel">
-<summary aria-label="A/B practice loop">A/B<span id="loop-flag"></span></summary>
+<summary aria-label="Loop positions and clear">&hellip;</summary>
 <div><label>A (s) <input type="number" min="0" step="any" id="loop-a" disabled></label>
-<button id="loop-a-here" aria-label="Set A at playhead" disabled>Here</button>
-<button id="loop-a-note" aria-label="Pick A on score" aria-pressed="false" hidden>Note</button></div>
+<button id="loop-a-here" aria-label="Set A at playhead" disabled>Here</button></div>
 <div><label>B (s) <input type="number" min="0" step="any" id="loop-b" disabled></label>
-<button id="loop-b-here" aria-label="Set B at playhead" disabled>Here</button>
-<button id="loop-b-note" aria-label="Pick B on score" aria-pressed="false" hidden>Note</button></div>
-<button id="loop-toggle" disabled aria-pressed="false">Enable</button>
+<button id="loop-b-here" aria-label="Set B at playhead" disabled>Here</button></div>
 <button id="loop-clear">Clear</button>
-<span id="loop-hint" role="status"></span>
 </details>
+<span id="loop-hint" role="status" hidden></span>
 <p id="status" role="status">Ready.</p>
 <progress id="startup-progress" hidden aria-label="Music preparation progress"></progress>
 <input id="progress" type="range" min="0" max="30" step="0.1" value="0" disabled aria-label="Playback position (seconds)">

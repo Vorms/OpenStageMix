@@ -160,3 +160,7 @@ not a claim of continuous repetition. Keep mark selection silent, keep
 ordinary note navigation outside selection mode, preserve pause, release
 old resources and measure the real repeat gap. Do not cache the passage
 or change format, buffer, routing, recovery, clock or DSP policy.
+
+## 0.0.28 quick loop
+
+Allow four score taps to arm a valid range without starting a prepared song. Provide a green pressed A/B control with a check mark. Toggle without losing marks and keep manual positions and Clear accessible.
