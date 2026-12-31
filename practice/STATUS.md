@@ -1080,3 +1080,12 @@ run_score_first_browser.py and run_browser.py passed using the 0.0.27
 local test procedure. Additional touch emulation at 960x600 confirmed
 four taps, green toggle, ready state, retained marks and Clear. The tablet
 loaded the demo over USB. Physical user assessment pending.
+
+## 0.0.29 - visible selection
+
+8fd22d4915ea5d9ba0695cf274ae2bfbbfdd5d6a on Windows 11, Node 24,
+Chrome 159. On .28 a tap at 4 s recorded A without visible confirmation
+and selection shifted the sheet 26 px at 960x600. On .29 touch emulation
+showed A at 4 s, B at 5 s, zero shift, unchanged playback cursor, zoom
+and Clear passed. npm test passed 142 checks. Muted run_loop_browser.py,
+run_score_first_browser.py and run_browser.py passed. Physical review pending.

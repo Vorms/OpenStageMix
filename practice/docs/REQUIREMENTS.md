@@ -164,3 +164,7 @@ or change format, buffer, routing, recovery, clock or DSP policy.
 ## 0.0.28 quick loop
 
 Allow four score taps to arm a valid range without starting a prepared song. Provide a green pressed A/B control with a check mark. Toggle without losing marks and keep manual positions and Clear accessible.
+
+## 0.0.29 - visible score marks
+
+Show the selected A immediately, including before Play and without a B. Keep both labels visible on their displayed score lines when repetition is off.

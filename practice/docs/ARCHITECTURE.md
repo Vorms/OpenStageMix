@@ -497,3 +497,7 @@ No changes to the recovery budget, adaptive targets, codecs or worklet.
 ## 0.0.28 quick loop
 
 The panel keeps the score selection mode separate from the positions menu. Committing B calls the existing setLoop command. The pause flag permits edits. No new audio state or clock.
+
+## 0.0.29 - visible score marks
+
+ScoreViewer projects local draft marks through the existing cue and layout mapping. The overlays ignore pointer events. Selecting a mark leaves transport time unchanged.

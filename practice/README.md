@@ -1178,3 +1178,7 @@ each playhead mark, and Clear. Finish numeric B input by leaving the field.
 Pause before editing an active passage. A seek outside the range or Stop
 disables repetition. See [boundary measurements](docs/VALIDATION_027.md)
 for the unchanged transport and its audible restart gap.
+
+## 0.0.29 - visible score marks
+
+A blue A and orange B identify the selected notes before Play. The yellow highlight remains the playback position. Toggle preserves both marks. Clear removes them.

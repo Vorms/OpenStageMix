@@ -618,3 +618,7 @@ resource limits with the existing suite. No physical test while unattended.
 ## 0.0.28 quick loop
 
 Run tests/run_loop_browser.py against the isolated demo and smooth fixtures. Check automatic B activation, toggle twice before Play, paused note editing, clear, network cancellation and score returns. Check touch at 960x600 without opening the menu.
+
+## 0.0.29 - visible score marks
+
+In the linked demo, select A then a note before Play. Verify unchanged sheet position, visible A, then B, zoom and clear. Repeat in WAV and AAC with and without DSP.
