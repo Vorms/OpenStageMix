@@ -1167,3 +1167,14 @@ and [validation evidence](docs/VALIDATION_025.md).
 See [Windows evidence and safe replay](docs/VALIDATION_026.md) and
 [DSP audit and private HTTPS proposal](docs/AUDIT_026.md).
 The origin proof is isolated from the HTTP service. No Wi-Fi upgrade.
+
+## Practice 0.0.27 - A/B rehearsal (#10)
+
+Open **A/B** by the playback position. Enter original song seconds, choose
+**Here** at the playhead or choose **Note** and tap a note on the associated
+demo score. The tapped note sets the selected mark without seeking.
+Choose **Enable** then **Play** if prepared. During playback Enable jumps
+to A. B is excluded. A short silence occurs on each return while the player
+reloads. Disable continues from the current position using a seek. Clear
+also removes the marks. Seek outside the range or Stop to exit. Marks are
+local to this song and tab. See [validation](docs/VALIDATION_027.md).

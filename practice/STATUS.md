@@ -1061,3 +1061,13 @@ See [validation](docs/VALIDATION_026.md) for the regression matrix,
 baseline retry and limits. The [origin experiment](docs/AUDIT_026.md)
 is isolated. Trusted TLS and physical device checks remain pending.
 No change to the .23 Wi-Fi reference or .25 playback behavior.
+
+## 2026-12-30 - Practice 0.0.27 local A/B preview (#10)
+
+Tested source 4c0211736a2482bad15c54e86982e7125cf7bcb6, branch
+feature/practice-loop-027. Reference b978980 preserved and backed up.
+Windows 11 10.0.26300, Node 24.24.0, Python 3.11.9, Chrome
+159.0.8154.113. 142 JS, 50 Python, 3 capture checks. The final muted
+regression matrix and A/B measurements are in [validation](docs/VALIDATION_027.md).
+A/B rebuilds have a real gap (390-625 ms over 16 final boundaries).
+Physical listening and touch review pending. Infrastructure unchanged.

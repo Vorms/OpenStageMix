@@ -465,3 +465,31 @@ change to network eligibility, retries, scheduling or the processing graph.
 [Signal path, clock and deployment design](AUDIT_026.md) documents the
 unchanged engine. Only the synthetic test imports the standalone HTTPS
 policy. This avoids enabling a proxy trust path without a TLS boundary.
+
+## Practice 0.0.27 - transport extension (#10)
+
+loop-panel owns two local draft fields and a one-tap selection mode.
+Changing the song manifest clears the draft. The existing score hit test
+passes source seconds to the app. Returning false for a mark prevents a
+false seek event. No UI timer schedules music.
+
+BlockEngine.setLoop({a,b}) validates with loopRange in source seconds,
+freezes the rounded range and arms an idle prepared song or rebuilds at A.
+setLoop(null) releases the range and uses the existing seek path from
+elapsed position to replace sources that already have a scheduled cutoff.
+Manual seek inside keeps B. Seek to B or beyond, or before A, exits.
+Stop deactivates and aborts outstanding work. Suspension freezes the same
+context. Re-enabling while recovering is refused. Disabling while waiting
+lets recovery finish without another wrap. Stop wins over any late callback.
+
+The last eligible block index is ceil(B/5)-1. Source offsets and the
+common stop at run start + B/rate use the same mapping as ordinary seek.
+No source begins at B. The final source event waits for the existing
+bus delay on the audio clock before initiating a rebuild. The timeout
+only polls for tail completion. WSOLA grain overlap can extend the measured
+output envelope slightly. Elapsed time is clamped at B. A partial block
+does not count as a completed endurance block. Each return cancels the
+old run and waits for pending work before reserving the next bounded set.
+Rebuilding avoids a second concurrent graph or a passage cache. It costs
+the existing startup lead, loading, dispatch and any new DSP priming.
+No changes to the recovery budget, adaptive targets, codecs or worklet.

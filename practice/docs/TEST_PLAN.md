@@ -602,3 +602,15 @@ Use [isolated Windows commands](VALIDATION_026.md) and the
 [origin matrix and deferred physical checks](AUDIT_026.md).
 Analyze each report directory separately and keep intentional error
 injection and partial checkpoints distinct from completed playback.
+
+## #10 - A/B
+
+See [0.0.27 evidence](VALIDATION_027.md). Exercise invalid marks and
+frame rounding, end boundary, paused seek, repeated wrap, commands in
+flight, song replacement, network loss and Stop. On a muted loopback
+test server with generated smooth blocks and the public score run
+python tests/run_loop_browser.py --url $url where $url ends in /blocks.html.
+The test-only parallel meter receives the final node and emits silence.
+Measure frame indices only. Report digital gaps separately from device
+listening. Confirm subsequent ordinary playback, mix, routing, score and
+resource limits with the existing suite. No physical test while unattended.

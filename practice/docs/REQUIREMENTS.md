@@ -150,3 +150,13 @@ Preserve the direct neutral graph, playback and HTTP defaults. Compare
 muted, matched Windows samples. Reject ambiguous header sets in the isolated
 HTTPS proof. Require authenticated trusted-device checks before any
 deployment. See [acceptance evidence](VALIDATION_026.md).
+
+## #10 - optional local A/B loop
+
+Select finite original seconds in [0, duration] and require A < B after
+48 kHz quantization. Minimum span is 0.1875 source seconds, one existing
+150 ms startup lead at the fastest 1.25x rate. This is a usability floor,
+not a claim of continuous repetition. Keep mark selection silent, keep
+ordinary note navigation outside selection mode, preserve pause, release
+old resources and measure the real repeat gap. Do not cache the passage
+or change format, buffer, routing, recovery, clock or DSP policy.
