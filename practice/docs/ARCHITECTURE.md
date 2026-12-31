@@ -501,3 +501,7 @@ The panel keeps the score selection mode separate from the positions menu. Commi
 ## 0.0.29 - visible score marks
 
 ScoreViewer projects local draft marks through the existing cue and layout mapping. The overlays ignore pointer events. Selecting a mark leaves transport time unchanged.
+
+## 0.0.30 - Start at A
+
+The panel supplies source seconds for a standalone A. The ready view previews that position without changing the audio clock. On Play, a nonzero start uses the existing seek rebuild before scheduling any source. An active loop takes precedence. A disabled pair supplies no start override.

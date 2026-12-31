@@ -168,3 +168,7 @@ Allow four score taps to arm a valid range without starting a prepared song. Pro
 ## 0.0.29 - visible score marks
 
 Show the selected A immediately, including before Play and without a B. Keep both labels visible on their displayed score lines when repetition is off.
+
+## 0.0.30 - Start at A
+
+With B empty, a valid A selects the start while ready. The score and timeline preview A silently. Play starts all tracks together at A and playback ends normally.

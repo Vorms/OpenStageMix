@@ -622,3 +622,7 @@ Run tests/run_loop_browser.py against the isolated demo and smooth fixtures. Che
 ## 0.0.29 - visible score marks
 
 In the linked demo, select A then a note before Play. Verify unchanged sheet position, visible A, then B, zoom and clear. Repeat in WAV and AAC with and without DSP.
+
+## 0.0.30 - Start at A
+
+Run npm test for invalid positions and a 6.25 s start through natural end. Run run_loop_browser.py for touch selection at 4 s, silent preview, 16 first offsets and progression beyond 5 s in WAV at unity and AAC at 125% with +3 semitones. Repeat on Android.

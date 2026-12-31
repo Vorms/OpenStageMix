@@ -1089,3 +1089,12 @@ and selection shifted the sheet 26 px at 960x600. On .29 touch emulation
 showed A at 4 s, B at 5 s, zero shift, unchanged playback cursor, zoom
 and Clear passed. npm test passed 142 checks. Muted run_loop_browser.py,
 run_score_first_browser.py and run_browser.py passed. Physical review pending.
+
+## 0.0.30 - Start at A
+
+5595dda47f9a28cb1fe9398a39bffedcfd829179 on Windows 11, Node 24,
+Python 3.11 and Chrome 159. Passed 143 JS and 50 + 3 Python checks.
+Muted run_loop_browser.py, run_score_first_browser.py and run_browser.py
+passed, including touch emulation and first offsets on 16 tracks.
+analyze_logs.py scanned 28 reports across 19 runs, zero invalid reports.
+These short checks include intentional stops. Android verification pending.

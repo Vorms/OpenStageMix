@@ -1182,3 +1182,7 @@ for the unchanged transport and its audible restart gap.
 ## 0.0.29 - visible score marks
 
 A blue A and orange B identify the selected notes before Play. The yellow highlight remains the playback position. Toggle preserves both marks. Clear removes them.
+
+## 0.0.30 - Start at A
+
+Before Play, tap A and then a note. With B empty, Play starts at the marked note and continues to the end. Add B for a loop. Clear removes both marks.
