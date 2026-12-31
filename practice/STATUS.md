@@ -1110,4 +1110,4 @@ before the stopped-state addition. analyze_logs.py scanned 29 reports from
 
 ## 0.0.32 - Automatic preparation after Stop
 
-a6b7a1a Windows 11, Chrome 159. Passed 143 JS, 53 Python, muted loop, score-first and browser suites. analyze_logs.py found 34 valid reports. Mpad14 verified ready at 15 s with B at 29 s. Physical playback retest pending.
+a6b7a1a Windows 11, Chrome 159. Passed 143 JS, 53 Python, muted loop, score-first and browser suites. analyze_logs.py found 34 valid reports. Mpad14 verified ready at 15 s with B at 29 s. The user confirmed successful operation on the physical tablet after the wireless debugging connection was restored. The selected 14 to 29 s loop was retained and Play was enabled. The local test setup still depends on an active ADB tunnel. Next, validate a deployment independent of Android debugging.
