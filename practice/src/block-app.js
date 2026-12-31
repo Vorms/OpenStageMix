@@ -39,7 +39,7 @@ const clientId = getClientId(storage);
 const forcedFormat = testConfig.format;
 let startupTrack = null, scrubbing = false;
 const checkpointMillis = 120000;
-let lastReportAt = 0, finalQueued = false, formats = [], autoPrepareRequested = false;
+let lastReportAt = 0, finalQueued = false, formats = [], autoPrepareRequested = false, prepareAfterStop = false;
 $('duration-label').hidden = !forcedFormat;
 let playbackManifest = null, trackNames = null, namesPending = false, namesRequest;
 const log = {write(message) {
@@ -156,14 +156,20 @@ function refresh() {
   else if (!busy && s.state==='playing' && !transport?.paused &&
       s.residentBlocks===s.capacity && s.elapsed%5 < 1)
     void deliverReports(true);
+  // Only rearm after the stopped run has been archived. The next refresh
+  // waits for any in-flight upload before starting a silent preparation.
+  if (prepareAfterStop && finalQueued && s.state==='stopped') {
+    prepareAfterStop=false;
+    autoPrepareRequested=true;
+  }
   // flushOne sets pending synchronously. Reflect it in this same UI turn.
   $('reconnect').disabled=busy || queue.pending;
-  $('start').disabled = (active && s.state!=='ready') || busy || queue.pending || namesPending || !formats.length;
+  $('start').disabled = prepareAfterStop || autoPrepareRequested || (active && s.state!=='ready') || busy || queue.pending || namesPending || !formats.length;
   const state = s.state === 'playing' && transport?.paused ? 'paused' : s.state;
   $('start').dataset.state = s.networkWaiting ? 'reconnecting' : state;
   $('pause').disabled = (s.state !== 'playing' && !recovering) || Boolean(transport?.pending);
   $('pause').textContent = transport?.paused && active ? 'Resume' : 'Pause';
-  $('start').textContent = s.networkWaiting ? 'Reconnecting…' : state === 'paused' ? 'Paused' : state === 'playing' ? 'Playing' : state === 'ready' ? 'Play' : state === 'buffering' ? (recovering ? 'Reconnecting' : 'Preparing…') : 'Prepare again';
+  $('start').textContent = (prepareAfterStop || autoPrepareRequested) ? 'Preparing...' : s.networkWaiting ? 'Reconnecting…' : state === 'paused' ? 'Paused' : state === 'playing' ? 'Playing' : state === 'ready' ? 'Play' : state === 'buffering' ? (recovering ? 'Reconnecting' : 'Preparing…') : 'Prepare again';
   $('audio-diagnostics').disabled = !debug || (active && state!=='ready') || busy;
   $('stop').disabled = !active;
   $('duration').disabled = (active && state!=='ready') || busy;
@@ -406,7 +412,15 @@ $('reconnect').onclick = async () => {
   catch(error){log.write('Reconnect rejected: '+String(error.message??error));}
   finally {refresh();}
 };
-$('stop').onclick = () => {autoPrepareRequested=false;scrubbing=false; engine?.stop(); log.write('Stop requested.'); refresh();};
+$('stop').onclick = () => {
+  // Stop during preparation or network recovery remains a cancellation.
+  prepareAfterStop=Boolean(score?.associated && engine?.state==='playing' && !engine.snapshot().networkWaiting);
+  autoPrepareRequested=false;
+  scrubbing=false;
+  engine?.stop();
+  log.write('Stop requested.');
+  refresh();
+};
 setInterval(refresh,250);
 void refreshTrackNames();
 window.addEventListener('online',()=>{connectivity?.event('online');queue.nextRetry=0;refresh();});

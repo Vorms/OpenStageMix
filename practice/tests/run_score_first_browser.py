@@ -66,9 +66,8 @@ def check_pending_report(page, url):
         for request in held:
             request.continue_()
         page.unroute('**/api/diagnostics')
-    expect(start).to_be_enabled(timeout=15000)
-    start.click()
     expect(start).to_have_attribute('data-state', 'ready', timeout=60000)
+    expect(start).to_be_enabled()
 
 
 def check_clients(browser, url):
