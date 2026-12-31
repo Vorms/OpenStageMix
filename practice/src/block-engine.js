@@ -177,13 +177,16 @@ export class BlockEngine {
     });
   }
   /** Resume directly from Play's user gesture, then schedule prepared data. */
-  playPrepared(tempo=100,semitones=0) {
+  playPrepared(tempo=100,semitones=0,startSeconds=0) {
     const r=this.run;
     if (!r || this.state!=='ready' || this.pending) throw new Error('Music not prepared.');
+    const position=Math.round(startSeconds*BLOCK_RATE)/BLOCK_RATE;
+    if (!Number.isFinite(startSeconds) || startSeconds<0 || position>=this.totalBlocks*BLOCK_SECONDS)
+      throw new RangeError('Invalid start position.');
     let resumed;
     try {resumed=this.context.resume();}
     catch (error) {this.fail(r,error);return Promise.resolve();}
-    let initialLoop;
+    let initialRebuild;
     const playing=this.launch(r,async()=>{
       await resumed;
       if (!this.current(r)) return;
@@ -199,10 +202,14 @@ export class BlockEngine {
         this.write('Rehearsal: '+tempo+'%, '+semitones+' st, delay '+bus.latency+' s.');
       }
       // A rebuild waits for this launch to settle. Never await it inside the launch.
-      if (this.loop) initialLoop=this.rebuild(r,this.loop.a,'loop');
-      else this.beginPlayback(r);
+      if (this.loop) initialRebuild=this.rebuild(r,this.loop.a,'loop');
+      else if (position>0) {
+        this.seekCount++;
+        this.write('Starting at '+position.toFixed(3)+' s.');
+        initialRebuild=this.rebuild(r,position,'seek');
+      } else this.beginPlayback(r);
     });
-    return playing.then(()=>initialLoop);
+    return playing.then(()=>initialRebuild);
   }
   /** Arm before Play or jump to A now. Null restores ordinary playback.
    * Source seconds, independent of speed. Marks belong to the calling view. */

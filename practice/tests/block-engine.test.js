@@ -780,3 +780,20 @@ test('loop recovery rebuilds at A, cancellation aborts the incident without rest
     engine.stop();
   }
 });
+
+test('prepared start inside a later block plays once to the end',async()=>{
+  const {context,sources}=fakeContext();
+  const engine=new BlockEngine(context,{tracks:1,totalBlocks:3,loadBlock:async()=>fakeBlock(1)});
+  await engine.prepare();
+  for(const invalid of [-1,NaN,Infinity,15])
+    assert.throws(()=>engine.playPrepared(100,0,invalid),RangeError);
+  assert.equal(sources.length,0);
+  await engine.playPrepared(100,0,6.25);
+  assert.equal(engine.loop,null);
+  assert.equal(sources[0].offset,1.25);
+  endBlock(sources,0,1);
+  await settle(engine);
+  endBlock(sources,1,1);
+  assert.equal(engine.state,'ended');
+  assert.equal(sources.length,2);
+});

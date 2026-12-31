@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {loopRange} from './block-engine.js';
 
-/** Draft marks belong to this view. Only a valid pair reaches the transport. */
+/** Draft marks belong to this view. A alone selects a start. Only a valid pair can loop. */
 export function mountLoopPanel(get, current, refresh) {
   const panel=get('loop-panel');
   if (!panel) return null;
@@ -75,6 +75,10 @@ export function mountLoopPanel(get, current, refresh) {
   panel.ontoggle=()=>{if(panel.open){pick=null;refresh();}};
   el('toggle').onclick=()=>apply(!current()?.loop);
   el('clear').onclick=()=>{reset();apply(false);};
-  return {render,marks:()=>[el('a').valueAsNumber,el('b').valueAsNumber],selecting:()=>Boolean(pick),
+  function startPosition(duration) {
+    const a=el('a').valueAsNumber;
+    return el('b').value==='' && a>=0 && a<duration ? a : 0;
+  }
+  return {render,startPosition,marks:()=>[el('a').valueAsNumber,el('b').valueAsNumber],selecting:()=>Boolean(pick),
     mark(seconds){if(pick)assign(pick,seconds);}};
 }

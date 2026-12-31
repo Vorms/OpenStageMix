@@ -53,7 +53,7 @@ AudioBufferSourceNode.prototype.start=function(at,offset,...rest){
 """
 
 
-def tap_note(page, seconds):
+def tap_note(page, seconds, touch=False):
     point = page.evaluate("""async seconds=>{
         const {SCORE_MAP}=await import('./src/score-map.js');
         const {groupRect,layoutForNote}=await import('./src/score-layout.js');
@@ -65,7 +65,36 @@ def tap_note(page, seconds):
         const img=sheet.querySelector('img');
         return {x:(x+w/2)*img.width,y:(y+h/2)*img.height};
     }""", seconds)
-    page.locator('#score-sheet img').click(position=point)
+    img=page.locator('#score-sheet img')
+    (img.tap if touch else img.click)(position=point)
+
+
+def check_start(browser, url, fmt):
+    page = browser.new_page(viewport=dict(width=1100, height=800), has_touch=True)
+    page.add_init_script(WATCH)
+    page.goto(url + f'?test={fmt}&parallel=8&buffer=auto&debug=1&dsp=1&demo=old-100th')
+    el = page.locator
+    start = el('#start')
+    expect(start).to_have_attribute('data-state', 'ready', timeout=60000)
+    if fmt == 'm4a':
+        el('#rehearsal-panel summary').tap()
+        el('#tempo-percent').select_option('125')
+        el('#pitch-steps').select_option('3')
+        el('#rehearsal-panel summary').tap()
+    el('#loop-a-note').tap()
+    tap_note(page, 4, touch=True)
+    expect(el('#score-markA')).to_be_visible()
+    expect(el('#progress')).to_have_value('4')
+    expect(el('#loop-toggle')).to_have_attribute('aria-pressed','false')
+    assert page.evaluate('traceAB.starts.length') == 0
+    start.tap()
+    expect(start).to_have_attribute('data-state','playing',timeout=30000)
+    first = page.evaluate('traceAB.starts.slice(0,16)')
+    assert len(first)==16 and all(row[1]==4 for row in first), first
+    page.wait_for_function("document.querySelector('#progress').valueAsNumber > 5", timeout=10000)
+    el('#stop').tap()
+    page.close()
+    print('PASS touch A only', fmt)
 
 
 def check(browser, url, fmt, dsp, demo):
@@ -234,6 +263,8 @@ if __name__=='__main__':
     assert urlsplit(url).hostname=='127.0.0.1'
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel='chrome',args=['--mute-audio'])
+        for fmt in ('wav','m4a'):
+            check_start(browser,url,fmt)
         for demo in (False,True):
             for fmt in ('wav','m4a'):
                 for dsp in (False,True):

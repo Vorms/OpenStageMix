@@ -92,7 +92,9 @@ function refresh() {
   loopPanel?.render(s,Boolean(transport?.pending),Boolean(score?.associated),playbackManifest,Boolean(transport?.paused));
   score?.setSeekEnabled(canScoreSeek(s)||Boolean(loopPanel?.selecting()));
   if(loopPanel) score?.setMarks(...loopPanel.marks());
-  score?.update(s?.elapsed??0);
+  const displaySeconds=s?.state==='ready'
+    ? (s.loop?.a ?? loopPanel?.startPosition(s.duration) ?? 0) : (s?.elapsed??0);
+  score?.update(displaySeconds);
   const active = Boolean(s && ['playing','buffering','ready'].includes(s.state));
   const busy = Boolean(s?.busy || transport?.pending);
   // A metadata completion may coincide with a pending report upload. Wait
@@ -159,10 +161,10 @@ function refresh() {
   $('stop').disabled = !active;
   $('duration').disabled = (active && state!=='ready') || busy;
   $('progress').max = s.duration;
-  if (!scrubbing) $('progress').value = s.elapsed;
+  if (!scrubbing) $('progress').value = displaySeconds;
   if (state === 'playing' && !transport?.pending) audioDiagnostics?.poll();
   else if (!active) audioDiagnostics?.dispose();
-  if (!starting) $('status').textContent = state==='ready' ? `Ready · ${s.capacity*5} s buffered` : `${s.networkWaiting ? 'Reconnecting · '+s.remainingAudio.toFixed(1)+' s buffered · ' : state==='playing' ? s.remainingAudio.toFixed(1)+' s buffered · ' : ''}${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
+  if (!starting) $('status').textContent = state==='ready' ? `Ready · ${s.capacity*5} s buffered${displaySeconds>0 ? " / Start at "+displaySeconds.toFixed(2)+" s" : ""}` : `${s.networkWaiting ? 'Reconnecting · '+s.remainingAudio.toFixed(1)+' s buffered · ' : state==='playing' ? s.remainingAudio.toFixed(1)+' s buffered · ' : ''}${state} · ${s.elapsed.toFixed(1)} / ${s.duration} s${s.error ? ' · '+s.error : ''}`;
   if (debug) $('diagnostic-status').textContent = `${state} · format=${runInfo?.initialTarget ? runInfo.format.toUpperCase() : 'pending'} · buffer=${s.capacity}${s.adaptiveBuffer ? ' (auto target '+s.bufferTarget+')' : ''} · HTTP parallel=${testConfig.parallel} · context=${s.contextState} · ${s.elapsed.toFixed(1)}/${s.duration} s · ${s.completed} blocks complete · reserved PCM ${(s.reservedPcmBytes/1048576).toFixed(2)} MiB · peak reserved ${(s.peakPcmBytes/1048576).toFixed(2)} MiB · underruns ${s.underruns} · recoveries ${s.recoveries}/${s.recoveryAttempts} · attempts available ${s.recoveryAttemptsRemaining} · rearms ${s.recoveryRearms} · network incidents ${s.networkIncidents} · probes ${s.networkProbes} · seamless ${s.networkSeamless} · drains ${s.networkDrains} · HTTP retries ${runInfo?.httpRetries ?? 0}${s.error ? ' · '+s.error : ''}`;
 }
 /** Prefetch metadata before Play; no HTTP metadata work during audio runs. */
@@ -337,7 +339,7 @@ $('start').onclick = async () => {
     try {
       const {tempo,pitch}=rehearsal?.read()??{tempo:100,pitch:0};
       if(rehearsal) Object.assign(runInfo,{tempoPercent:tempo,pitchSemitones:pitch});
-      const pending=engine.playPrepared(tempo,pitch);
+      const pending=engine.playPrepared(tempo,pitch,loopPanel?.startPosition(engine.snapshot().duration)??0);
       refresh();
       await pending;
       if (engine?.state==='playing' && !finalQueued) enqueueReport('start',engine.snapshot());
