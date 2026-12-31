@@ -1,4 +1,5 @@
 """Run the browser integration page against a local HTTP server."""
+import os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,7 +11,9 @@ server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler,
 Thread(target=server.serve_forever, daemon=True).start()
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        channel = os.environ.get("PRACTICE_BROWSER_CHANNEL")
+        browser = p.chromium.launch(headless=True, channel=channel)
+        print("Browser", channel or "bundled chromium", browser.version)
         try:
             page = browser.new_page()
             page.goto(f"http://127.0.0.1:{server.server_port}/tests/browser.html")

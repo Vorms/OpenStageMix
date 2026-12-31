@@ -42,6 +42,8 @@ jobs:
           python tools/generate_test_audio.py --rate 44100 --output fixtures/44100 --m4a
           python tools/generate_test_audio.py --rate 48000 --output fixtures/48000 --m4a
       - run: python tests/run_browser.py
+        env:
+          PRACTICE_BROWSER_CHANNEL: chrome
 
   block-browser:
     runs-on: ubuntu-24.04
