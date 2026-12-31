@@ -241,7 +241,57 @@ export class BlockEngine {
     return {controller: new AbortController(), blocks: new Map(), next: firstIndex,
       nextScheduled: firstIndex, firstIndex, position, startTime: null};
   }
-  beginPlayback(r) {
+  /** Reuse the probed loader, release the startup blocks before seeking.
+   * Called only after local Arm has resumed this context. */
+  prepareGroup(frame, tempo, pitch) {
+    if (!Number.isSafeInteger(frame) || frame<0 || frame>=this.totalBlocks*BLOCK_SECONDS*BLOCK_RATE)
+      throw new RangeError('Invalid source frame');
+    if (this.context.state!=='running' || this.state!=='ready' || this.loop || this.pending)
+      throw new Error('Not ready to arm');
+    const old=this.run;
+    const position=frame/BLOCK_RATE;
+    let r=old;
+    if (position!==old.position) {
+      this.stopRun(old,'buffering');
+      r=this.run=this.newRun(position);
+      r.initialCapacityKnown=true;
+    }
+    this.state='buffering';
+    this.bus=null;
+    return this.launch(r,async()=>{
+      const limit=Math.min(this.totalBlocks,r.firstIndex+this.capacity);
+      while(r.next<limit) {
+        await this.reserveAndLoad(r);
+        if(!this.current(r))return;
+      }
+      if(tempo!==100 || pitch!==0) {
+        const {prepareBus}=await import('./practice-bus.js');
+        if(!this.current(r))return;
+        const bus=await prepareBus(this.context,this.outputRouter,tempo,pitch);
+        if(!this.current(r))return;
+        this.bus=bus;
+      }
+      if(this.context.state!=='running')throw new Error('Audio clock suspended');
+      r.groupPrepared=true;
+      this.state='ready';
+    });
+  }
+  /** Absolute first-source deadline on this context, in seconds. */
+  startGroupAt(deadline) {
+    const r=this.run;
+    if(!r?.groupPrepared || this.state!=='ready' || this.pending || this.loop ||
+       this.context.state!=='running' || !Number.isFinite(deadline) ||
+       deadline-this.context.currentTime<MIN_LEAD_SECONDS)
+      throw new Error('Invalid or late group start');
+    try {
+      this.beginPlayback(r,deadline);
+      this.pump(r);
+    } catch(error) {
+      this.stop();
+      throw error;
+    }
+  }
+  beginPlayback(r,deadline) {
     // Position and seek offsets are musical seconds. Deadlines, buffer
     // lead and network budgets always use the unscaled audio clock.
     r.rate=this.bus?.rate??1;
@@ -250,7 +300,9 @@ export class BlockEngine {
     if(this.bus) r.release=this.bus.connect(()=>{
       if(this.current(r)) this.fail(r,new Error('Stereo processing failed. Reset to normal playback.'));
     });
-    r.startTime = this.context.currentTime + LEAD_SECONDS - r.firstTime;
+    r.startTime = deadline===undefined
+      ? this.context.currentTime + LEAD_SECONDS - r.firstTime
+      : deadline - r.firstTime;
     for (const entry of r.blocks.values()) this.schedule(r, entry);
     this.state = 'playing';
     this.recoveryBudget.playbackStarted(r.startTime+r.firstTime);

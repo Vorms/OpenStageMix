@@ -797,3 +797,44 @@ test('prepared start inside a later block plays once to the end',async()=>{
   assert.equal(engine.state,'ended');
   assert.equal(sources.length,2);
 });
+
+test('group preparation bounds position, absolute deadline and cancellation',async()=>{
+  const {context,sources}=fakeContext(),loads=[];
+  const e=new BlockEngine(context,{tracks:1,totalBlocks:6,loadBlock:async i=>{
+    loads.push(i);return fakeBlock(1);
+  }});
+  await e.prepare();
+  for(const f of [-1,0.1,30*BLOCK_RATE])assert.throws(()=>e.prepareGroup(f,100,0));
+  await e.prepareGroup(6.25*BLOCK_RATE,100,0);
+  assert.deepEqual(loads,[0,1,1,2]);
+  assert.equal(sources.length,0);
+  assert.equal(e.bus,null);
+  for(const t of [NaN,Infinity,0.01])assert.throws(()=>e.startGroupAt(t));
+  context.state='suspended';
+  assert.throws(()=>e.startGroupAt(2));
+  context.state='running';
+  e.startGroupAt(2);
+  assert.equal(sources[0].when,2);
+  assert.equal(sources[0].offset,1.25);
+  assert.equal(sources[1].when,5.75);
+  assert.throws(()=>e.startGroupAt(3));
+  e.stop();
+  assert.ok(sources.every(s=>s.stopped && s.disconnected));
+  assert.equal(e.run,null);
+});
+
+test('disarm during group preload invalidates unfinished work',async()=>{
+  const {context,sources}=fakeContext();
+  let resolve;
+  const e=new BlockEngine(context,{tracks:1,totalBlocks:6,loadBlock:async i=>
+    i<2?fakeBlock(1):new Promise(done=>{resolve=done})});
+  await e.prepare();
+  const pending=e.prepareGroup(12*BLOCK_RATE,100,0);
+  await Promise.resolve();
+  e.stop();
+  resolve(fakeBlock(1));
+  await pending;
+  assert.equal(e.state,'stopped');
+  assert.equal(sources.length,0);
+  assert.throws(()=>e.startGroupAt(2));
+});
