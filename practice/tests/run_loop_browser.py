@@ -81,7 +81,16 @@ def check_start(browser, url, fmt):
         el('#tempo-percent').select_option('125')
         el('#pitch-steps').select_option('3')
         el('#rehearsal-panel summary').tap()
-    el('#loop-a-note').tap()
+    expect(el('#loop-tools')).to_be_hidden()
+    expect(el('#loop-panel')).to_be_hidden()
+    for t in (2,4,5):
+        tap_note(page,t,touch=True)
+    expect(el('#loop-b')).to_have_value('5')
+    tap_note(page,5,touch=True)
+    expect(el('#score-markB')).to_be_hidden()
+    tap_note(page,2,touch=True)
+    expect(el('#score-markA')).to_be_hidden()
+    tap_note(page,5,touch=True)
     tap_note(page, 4, touch=True)
     expect(el('#score-markA')).to_be_visible()
     expect(el('#progress')).to_have_value('4')
@@ -92,7 +101,17 @@ def check_start(browser, url, fmt):
     first = page.evaluate('traceAB.starts.slice(0,16)')
     assert len(first)==16 and all(row[1]==4 for row in first), first
     page.wait_for_function("document.querySelector('#progress').valueAsNumber > 5", timeout=10000)
+    tap_note(page,2,touch=True)
+    expect(start).to_have_attribute('data-state','playing',timeout=30000)
+    expect(el('#loop-a')).to_have_value('4')
+    page.wait_for_function('traceAB.starts.some(row=>row[1]===2)')
     el('#stop').tap()
+    expect(start).to_have_attribute('data-state','stopped')
+    tap_note(page,5,touch=True)
+    expect(el('#score-markB')).to_be_visible()
+    start.tap()
+    expect(start).to_have_attribute('data-state','ready',timeout=60000)
+    expect(el('#loop-toggle')).to_have_attribute('aria-pressed','true')
     page.close()
     print('PASS touch A only', fmt)
 
@@ -116,7 +135,6 @@ def check(browser, url, fmt, dsp, demo):
     if demo:
         for key, seconds in [('a', 2), ('b', 4)]:
             top = el('#score-sheet').bounding_box()['y']
-            el('#loop-'+key+'-note').click()
             assert el('#score-sheet').bounding_box()['y'] == top
             tap_note(page, seconds)
             expect(el('#score-mark'+key.upper())).to_be_visible()
@@ -129,11 +147,12 @@ def check(browser, url, fmt, dsp, demo):
         el('#loop-panel summary').click()
     expect(el('#loop-toggle')).to_have_attribute('aria-pressed','true')
     assert page.evaluate('traceAB.starts.length') == 0
-    expect(el('#loop-toggle')).to_have_css('background-color','rgb(23, 107, 56)')
-    el('#loop-toggle').click()
-    expect(el('#loop-toggle')).to_have_attribute('aria-pressed','false')
-    el('#loop-toggle').click()
-    expect(el('#loop-toggle')).to_have_attribute('aria-pressed','true')
+    if not demo:
+        expect(el('#loop-toggle')).to_have_css('background-color','rgb(23, 107, 56)')
+        el('#loop-toggle').click()
+        expect(el('#loop-toggle')).to_have_attribute('aria-pressed','false')
+        el('#loop-toggle').click()
+        expect(el('#loop-toggle')).to_have_attribute('aria-pressed','true')
     start.click()
     expect(start).to_have_attribute('data-state','playing',timeout=30000)
     rate = 1.25 if dsp else 1
@@ -184,17 +203,19 @@ def check(browser, url, fmt, dsp, demo):
     el('#pause').click()
     expect(start).to_have_attribute('data-state','paused')
     if demo:
-        el('#loop-b-note').click()
         tap_note(page, 5)
         expect(start).to_have_attribute('data-state','paused')
         expect(el('#loop-b')).to_have_value('5')
-    el('#loop-panel summary').click()
-    el('#loop-toggle').click()
-    expect(start).to_have_attribute('data-state','paused')
-    el('#loop-a-here').click()
-    assert float(el('#loop-a').input_value())>=0
-    el('#loop-clear').click()
-    expect(el('#loop-a')).to_have_value('')
+        tap_note(page, 2)
+        expect(start).to_have_attribute('data-state','paused')
+    else:
+        el('#loop-panel summary').click()
+        el('#loop-toggle').click()
+        expect(start).to_have_attribute('data-state','paused')
+        el('#loop-a-here').click()
+        assert float(el('#loop-a').input_value())>=0
+        el('#loop-clear').click()
+        expect(el('#loop-a')).to_have_value('')
     expect(el('#score-markA')).to_be_hidden()
     expect(el('#score-markB')).to_be_hidden()
     el('#pause').click()

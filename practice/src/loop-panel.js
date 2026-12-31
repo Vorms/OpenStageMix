@@ -6,10 +6,9 @@ export function mountLoopPanel(get, current, refresh) {
   const panel=get('loop-panel');
   if (!panel) return null;
   const el=id=>get('loop-'+id);
-  let pick=null, song, message='';
+  let song, message='';
   function reset() {
     el('a').value=el('b').value='';
-    pick=null;
     message='';
   }
   function render(s,locked,scoreAvailable,identity,paused=false) {
@@ -18,27 +17,42 @@ export function mountLoopPanel(get, current, refresh) {
     const available=!locked && !s?.networkWaiting &&
       (s?.state==='playing' || (s?.state==='ready' && !s.busy));
     const editable=available && (!active || paused || s.state==='ready');
-    if (!editable || !scoreAvailable) pick=null;
+    get('loop-tools').hidden=panel.hidden=scoreAvailable;
     for (const key of ['a','b']) {
       el(key).disabled=!editable;
       el(key+'-here').disabled=!editable;
-      const note=el(key+'-note');
-      note.hidden=!scoreAvailable;
-      note.disabled=!editable;
-      note.setAttribute('aria-pressed',String(key===pick));
     }
     const toggle=el('toggle');
     toggle.disabled=!active && !available;
     toggle.setAttribute('aria-pressed',String(active));
     const label=active?'A/B \u2713':'A/B';
     if(toggle.textContent!==label)toggle.textContent=label;
-    const hint=pick?'Tap a note for '+pick.toUpperCase():message;
-    if (el('hint').textContent!==hint) el('hint').textContent=hint;
-    el('hint').hidden=!hint;
-    el('hint').className=pick?'picking':'';
+    if (el('hint').textContent!==message) el('hint').textContent=message;
+    el('hint').hidden=!message;
   }
+  // Only score gestures use this path. Numeric controls remain for audio-only songs.
+  function mark(seconds,paused) {
+    const engine=current();
+    const {duration,state}=engine.snapshot();
+    if(!Number.isFinite(seconds) || seconds<0 || seconds>=duration)return;
+    const [a,b]=marks();
+    const same=value=>Math.abs(value-seconds)<0.000001;
+    const start=same(a) ? null : !Number.isFinite(a) || seconds<a ? seconds : a;
+    const end=start!==null && seconds>start && !same(b) ? seconds : null;
+    try {
+      const range=end===null ? null : loopRange(start,end,duration);
+      const pending=['stopped','ended'].includes(state) ? null : engine.setLoop(range);
+      message='';
+      el('a').value=start===null ? '' : String(start);
+      el('b').value=end===null ? '' : String(end);
+      pending?.finally(refresh);
+      if(paused && !range)engine.seek(start??0).finally(refresh);
+    } catch(error) {message=error.message;}
+    refresh();
+  }
+  function marks() {return [el('a').valueAsNumber,el('b').valueAsNumber];}
   function apply(turnOn) {
-    pick=null;message='';
+    message='';
     const engine=current();
     if(engine) {
       try {
@@ -54,7 +68,7 @@ export function mountLoopPanel(get, current, refresh) {
     refresh();
   }
   function commit(key) {
-    pick=null;message='';
+    message='';
     if(key==='b' || current()?.loop)apply(true);
     else refresh();
   }
@@ -65,20 +79,17 @@ export function mountLoopPanel(get, current, refresh) {
   for(const key of ['a','b']) {
     el(key).onchange=()=>commit(key);
     el(key+'-here').onclick=()=>assign(key,current().snapshot().elapsed);
-    el(key+'-note').onclick=()=>{
-      panel.open=false;
-      pick=pick===key?null:key;
-      message='';
-      refresh();
-    };
   }
-  panel.ontoggle=()=>{if(panel.open){pick=null;refresh();}};
   el('toggle').onclick=()=>apply(!current()?.loop);
   el('clear').onclick=()=>{reset();apply(false);};
   function startPosition(duration) {
     const a=el('a').valueAsNumber;
     return el('b').value==='' && a>=0 && a<duration ? a : 0;
   }
-  return {render,startPosition,marks:()=>[el('a').valueAsNumber,el('b').valueAsNumber],selecting:()=>Boolean(pick),
-    mark(seconds){if(pick)assign(pick,seconds);}};
+  function restore() {
+    const [a,b]=marks();
+    if(a>=current().snapshot().duration)reset();
+    else if(Number.isFinite(b))apply(true);
+  }
+  return {render,marks,reset,startPosition,mark,restore};
 }

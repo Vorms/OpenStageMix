@@ -3,29 +3,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mountLoopPanel} from '../src/loop-panel.js';
 
-test('draft marks are local and song changes discard both marks and selection',()=>{
+test('score gestures move B, remove marks and respect song boundaries',()=>{
   const controls=new Map();
   function get(id) {
-    if (!controls.has(id)) controls.set(id,{setAttribute(){},value:''});
+    if(!controls.has(id))controls.set(id,{setAttribute(){},value:'',
+      get valueAsNumber(){return this.value==='' ? NaN : Number(this.value);}});
     return controls.get(id);
   }
-  const panel=mountLoopPanel(get,()=>null,()=>{});
-  get('loop-panel').open=true;
-  const ready={state:'ready'};
-  panel.render(ready,false,true,'first');
-  get('loop-a-note').onclick();
-  assert.ok(panel.selecting());
-  panel.mark(3);
-  assert.equal(get('loop-a').value,'3');
-  get('loop-b-note').onclick();
-  panel.mark(7);
-  panel.render({state:'stopped'},false,true,'first');
-  assert.equal(get('loop-b').value,'7');
-  panel.render(ready,false,true,'first');
-  get('loop-a-note').onclick();
-  panel.render(ready,false,false,'second');
-  assert.equal(panel.selecting(),false);
-  assert.equal(get('loop-a').value,'');
-  assert.equal(get('loop-b').value,'');
-  assert.equal(get('loop-a-note').hidden,true);
+  const engine={snapshot:()=>({duration:20}),setLoop(range){this.loop=range;return Promise.resolve();}};
+  const panel=mountLoopPanel(get,()=>engine,()=>{});
+  panel.render({state:'ready'},false,true,'one');
+  assert.ok(get('loop-tools').hidden && get('loop-panel').hidden);
+  function tap(t,a,b=NaN) {
+    panel.mark(t,false);
+    assert.deepEqual(panel.marks(),[a,b]);
+    assert.deepEqual(engine.loop,Number.isFinite(b)?{a,b}:null);
+  }
+  tap(3,3);tap(7,3,7);tap(5,3,5);tap(3.1,3,5);
+  tap(5,3);tap(6,3,6);tap(2,2);tap(2,NaN);
+  tap(0,0);tap(4,0,4);tap(0,NaN);tap(3,3);
+  panel.render({state:'ready'},false,false,'two');
+  assert.deepEqual(panel.marks(),[NaN,NaN]);
+  assert.equal(get('loop-panel').hidden,false);
 });

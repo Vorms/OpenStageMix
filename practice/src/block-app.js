@@ -51,7 +51,10 @@ const score = mountScoreViewer((action,page,zoom,seconds)=>{
   if(runInfo && !finalQueued) scoreActivity.record(action,page,zoom,seconds??engine?.snapshot().elapsed??0);
 },{storage,onSeek:seconds=>{
   const s=engine?.snapshot();
-  if(loopPanel?.selecting()) {loopPanel.mark(seconds);return false;}
+  if(canSelectNote(s)) {
+    loopPanel.mark(seconds,s.state==='playing');
+    return false;
+  }
   if(!canScoreSeek(s)||$('progress').disabled||!Number.isFinite(seconds)||seconds<0||seconds>=s.duration)return false;
   void seekTo(seconds);
   return true;
@@ -84,15 +87,19 @@ async function deliverReports(active = false) {
   if (result) $('report-status').textContent = result.error ?
     'Report retained; automatic retry: '+result.error : 'Saved on server: '+result.id+'.json';
 }
+function canSelectNote(s) {
+  return Boolean(loopPanel && score?.associated && !transport?.pending && !s?.networkWaiting &&
+    ((['ready','stopped','ended'].includes(s?.state) && !s.busy) || (s?.state==='playing' && transport?.paused)));
+}
 function canScoreSeek(snapshot) {
   return Boolean(snapshot?.state==='playing'&&!snapshot.networkWaiting&&!transport?.pending);
 }
 function refresh() {
   const s = engine?.check();
   loopPanel?.render(s,Boolean(transport?.pending),Boolean(score?.associated),playbackManifest,Boolean(transport?.paused));
-  score?.setSeekEnabled(canScoreSeek(s)||Boolean(loopPanel?.selecting()));
+  score?.setSeekEnabled(canScoreSeek(s)||canSelectNote(s));
   if(loopPanel) score?.setMarks(...loopPanel.marks());
-  const displaySeconds=s?.state==='ready'
+  const displaySeconds=s?.state==='ready' || (canSelectNote(s) && s.state!=='playing')
     ? (s.loop?.a ?? loopPanel?.startPosition(s.duration) ?? 0) : (s?.elapsed??0);
   score?.update(displaySeconds);
   const active = Boolean(s && ['playing','buffering','ready'].includes(s.state));
@@ -324,6 +331,7 @@ async function prepareMusic() {
     const pending = engine.prepare();
     refresh();
     await pending;
+    if(score?.associated && engine.state==='ready')loopPanel?.restore();
     refresh();
   } catch (e) {
     engine?.stop();
@@ -380,7 +388,9 @@ async function seekTo(position) {
   if ($('progress').disabled || transport?.pending || !engine) return;
   startupTrack = null;
   try {
+    const hadLoop=Boolean(engine.loop);
     const pending = engine.seek(position);
+    if(hadLoop && !engine.loop && score?.associated) loopPanel.reset();
     refresh();
     await pending;
   } catch (e) { log.write('Seek rejected: '+String(e.message??e)); }

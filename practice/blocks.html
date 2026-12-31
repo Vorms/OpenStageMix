@@ -44,13 +44,13 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 .timeline:has(#loop-panel[open]),.timeline:has(#loop-hint:not([hidden])){flex-wrap:wrap}
 #loop-panel[open],#loop-hint{flex-basis:100%}
 #loop-hint{order:3;color:#1558a0}
-#loop-hint.picking{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.score-mark{position:absolute;box-sizing:border-box;pointer-events:none;color:#1558a0;
-  background:#1558a015;border-top:3px solid;border-left:3px solid}
-#score-markB{color:#a63612;background:#a6361212;border-left:0;border-right:3px solid}
-.score-mark span{position:absolute;top:-3px;left:-3px;background:#1558a0;color:white;
+[hidden]#loop-tools,[hidden]#loop-panel{display:none}
+.score-mark{position:absolute;box-sizing:border-box;pointer-events:none;color:#176b38;
+  background:#176b3815;border-top:3px solid;border-left:3px solid}
+#score-markB{color:#b42318;background:#b4231812;border-left:0;border-right:3px solid}
+.score-mark span{position:absolute;top:-3px;left:-3px;background:#176b38;color:white;
   font:bold 13px/18px system-ui;text-align:center;width:18px;border-radius:4px}
-#score-markB span{left:auto;right:-3px;background:#a63612}
+#score-markB span{left:auto;right:-3px;background:#b42318}
 #loop-panel input{width:6em;max-width:32vw}
 #loop-panel button{padding:.38rem .55rem;margin:.15rem}
 @media(max-width:650px){.timeline #status{order:-1}}
@@ -85,8 +85,6 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 </div>
 <div class="timeline">
 <div id="loop-tools" role="group" aria-label="Practice loop">
-<button id="loop-a-note" aria-label="Pick A on score" aria-pressed="false" hidden>A</button>
-<button id="loop-b-note" aria-label="Pick B on score" aria-pressed="false" hidden>B</button>
 <button id="loop-toggle" aria-label="Toggle A/B loop" disabled aria-pressed="false">A/B</button>
 </div>
 <details id="loop-panel">
