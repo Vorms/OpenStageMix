@@ -21,7 +21,21 @@ $('practice-version').textContent = PRACTICE_VERSION_LABEL;
 const testConfig = parseTestConfig(window.location?.search??'');
 const debug = testConfig.debug;
 const demo = scoreDemoRequested(window.location?.search??'');
-const audioFetch = demo ? scoreDemoFetcher((...args)=>fetch(...args)) : (...args)=>fetch(...args);
+const groupMode=new URLSearchParams(window.location.search).get('group')==='1' &&
+  window.location.hostname==='127.0.0.1' && !demo && Boolean(testConfig.format);
+let groupSong;
+async function groupFetch(...args) {
+  const response=await fetch(...args);
+  if(response.ok) {
+    const digest=response.headers.get('X-Group-Song');
+    if(!/^[a-f0-9]{64}$/.test(digest) || (groupSong && groupSong!==digest))
+      throw new Error('Unexpected group song');
+    groupSong=digest;
+  }
+  return response;
+}
+const audioFetch = groupMode ? groupFetch :
+  demo ? scoreDemoFetcher((...args)=>fetch(...args)) : (...args)=>fetch(...args);
 const scoreActivity = new ScoreActivity();
 $('diagnostics').hidden = !debug;
 const archive = new ReportLog();
@@ -422,6 +436,16 @@ $('stop').onclick = () => {
   refresh();
 };
 setInterval(refresh,250);
+if(groupMode) {
+  for(const id of ['start','stop','pause','reconnect','duration-label','loop-panel','loop-tools','progress','diagnostics']){
+    $(id).inert=true;
+    $(id).style.display='none';
+  }
+  import('./group-client.js').then(({mountGroup})=>mountGroup({
+    player:()=>({context,engine}),settings:()=>rehearsal?.read()??{tempo:100,pitch:0},
+    format:forcedFormat,song:()=>groupSong,refresh
+  })).catch(()=>{$('metadata-status').textContent='Group controls unavailable';});
+}
 void refreshTrackNames();
 window.addEventListener('online',()=>{connectivity?.event('online');queue.nextRetry=0;refresh();});
 window.addEventListener('offline',()=>{connectivity?.event('offline');refresh();});

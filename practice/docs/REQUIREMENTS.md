@@ -180,3 +180,7 @@ Linked scores use direct note selection while ready, stopped, ended or paused. R
 ## 0.0.32 - Automatic preparation after Stop
 
 Stop during linked playback or pause must return to Play silently with the same marks. Stop during preparation or network recovery remains a cancellation.
+
+## 0.0.33 - Collective start prototype
+
+Issue #14 limits collective rehearsal to 2-8 locally armed members, one fixed synthetic six-block song, identical source frames and settings, independent local controls and a single future start. No late starts or replay. The target is <=50 ms scheduled and source spread. Individual <1 ms offline assertions remain unchanged. No physical phase synchronization claim.

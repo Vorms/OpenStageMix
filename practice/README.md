@@ -1183,3 +1183,7 @@ See [boundary measurements](docs/VALIDATION_027.md) for the existing restart gap
 ## 0.0.32 - Automatic preparation after Stop
 
 On a linked score, Stop during playback or pause prepares the song again automatically. Wait for Play. A and B remain selected.
+
+## 0.0.33 - Collective start prototype
+
+[Collective start prototype](docs/COLLECTIVE_START.md) is opt-in and limited to one synthetic 30-second session on loopback. Regular playback has no group connection.

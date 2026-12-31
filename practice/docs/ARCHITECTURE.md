@@ -513,3 +513,7 @@ The view dispatches note events by transport state. Score marks use source secon
 ## 0.0.32 - Automatic preparation after Stop
 
 The UI requests a single preparation after queuing the final report. The existing idle gate waits for upload settlement before loading. No audio engine changes.
+
+## 0.0.33 - Collective start prototype
+
+[Group protocol and clock mapping](COLLECTIVE_START.md) are isolated from the individual path. Only group preparation and the optional absolute first-source deadline extend the engine. The prepared run owns the existing bus until Stop or failure. No change to the DSP algorithm.

@@ -634,3 +634,7 @@ Run npm test and run_loop_browser.py for empty, A-only, moved B, invalid range, 
 ## 0.0.32 - Automatic preparation after Stop
 
 Exercise Stop during playback and pause, retained A/B, no new sources and a delayed report upload in the loop and score-first browser suites.
+
+## 0.0.33 - Collective start prototype
+
+Follow [the two group matrices](COLLECTIVE_START.md). Run npm test, Python unittest discovery, mixed Chrome, individual block, loop, score, adaptive and DSP checks. Check authorization, roster, duplicate and stale messages, clock expiry, lost ACK, delays, disarm, processor cleanup, and absence of implicit starts. Count every aborted launch as unsuccessful.
