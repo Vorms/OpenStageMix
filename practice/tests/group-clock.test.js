@@ -32,3 +32,19 @@ test('render clock stalls prevent readiness and invalidate planned starts',()=>{
   assert.equal(projectionValid(plan,1000,2),true);
   assert.equal(projectionValid(plan,1000,1.95),false);
 });
+
+test('diagnostics distinguish short windows, slope alone and phase steps',async()=>{
+  const {describeMapping}=await import('../src/group-clock.js');
+  assert.deepEqual(describeMapping([]).reasons,['coverage']);
+  const points=Array.from({length:7},(_,i)=>({at:i*100,audio:i/10}));
+  assert.deepEqual(describeMapping(points).reasons,[]);
+  points[6].audio=.587;
+  assert.deepEqual(describeMapping(points).reasons,['slope']);
+  points[6].audio=.6;
+  points[3].audio=.26;
+  const info=describeMapping(points);
+  assert.deepEqual(info.reasons,['phase']);
+  assert.equal(info.maxGap,100);
+  assert.ok(info.phaseStep>39);
+  assert.equal(stableMapping(points),false);
+});

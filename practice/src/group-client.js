@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import {sample,estimate,deadline,stableMapping,projectionValid,mappingRange} from './group-clock.js';
+import {sample,estimate,deadline,stableMapping,projectionValid,mappingRange,describeMapping} from './group-clock.js';
 import {PRACTICE_VERSION} from './version.js';
 
 const get=id=>document.getElementById('group-'+id);
@@ -26,8 +26,20 @@ export function mountGroup({player,settings,format,song,refresh}) {
   const send=(body,keepalive=false)=>fetch('/group',{method:'POST',body,keepalive,
     headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(700)});
 
+  let armAt,bufferAt,readyAt,firstScheduleAt,maxLeaseAge=0,lastGap=0;
+  function recordClock(stage) {
+    const at=now(),{context}=player();
+    const sampleAge=observations.length ? at-observations.at(-1).at : null;
+    panel.dataset.clockReport=JSON.stringify({
+      stage,at,phase,context:context?.state, ...describeMapping(observations),sampleAge,
+      armAt,bufferAt,readyAt,firstScheduleAt,lastGap,maxLeaseAge,
+      leaseAge:lastReply ? at-lastReply : null,
+      projection:scheduled ? at+scheduled.offset+(scheduled.when-context.currentTime)*1000-scheduled.target : null
+    });
+  }
   function leave(reason,type='abort') {
     if(ended)return;
+    if(!scheduled || !committed || reason==='Audio clock shifted')recordClock('exit');
     ended=true;
     clearInterval(watchdog);
     if(generation && type)void send(envelope(type),true).catch(()=>{});
@@ -51,6 +63,7 @@ export function mountGroup({player,settings,format,song,refresh}) {
   const observations=[];
   function observeClock(context) {
     const at=now();
+    lastGap=observations.length ? at-observations.at(-1).at : 0;
     observations.push({at,audio:context.currentTime});
     while(observations.length>12 || at-observations[0].at>1100)observations.shift();
     return stableMapping(observations);
@@ -91,6 +104,7 @@ export function mountGroup({player,settings,format,song,refresh}) {
     }
     requireState(generation===r.generation && role===r.role &&
       JSON.stringify(options)===JSON.stringify(r.settings),'Stale session');
+    if(lastReply)maxLeaseAge=Math.max(maxLeaseAge,t3-lastReply);
     lastReply=t3;
     revision=r.revision;
     phase=r.phase;
@@ -112,9 +126,11 @@ export function mountGroup({player,settings,format,song,refresh}) {
       const {context,engine}=verify();
       requireState(observeClock(context),'Unstable audio mapping');
       const clock=deadline(samples,r.target,now(),context.currentTime);
+      firstScheduleAt=now();
       engine.startGroupAt(clock.when);
       scheduled={...clock,target:r.target,mapping:mappingRange(observations)};
       panel.dataset.timing=JSON.stringify(scheduled);
+      recordClock('scheduled');
       refresh();
       await exchange('ack');
       return;
@@ -155,6 +171,7 @@ export function mountGroup({player,settings,format,song,refresh}) {
   };
   get('arm').onclick=async event=>{
     if(!event.isTrusted || ended || armed || arming)return;
+    armAt=now();
     arming=true;
     get('arm').disabled=true;
     const {context,engine}=player();
@@ -163,12 +180,14 @@ export function mountGroup({player,settings,format,song,refresh}) {
       armed=true;
       verify();
       await engine.prepareGroup(options.frame,options.tempo,options.pitch);
+      bufferAt=now();
       const until=now()+6000;
       while(!observeClock(context)) {
         verify();
         requireState(now()<until,'Audio clock did not stabilize');
         await new Promise(resolve=>setTimeout(resolve,100));
       }
+      readyAt=now();
       prepared=true;
       verify();
       action='ready';

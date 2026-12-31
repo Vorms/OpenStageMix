@@ -69,7 +69,7 @@ AudioBufferSourceNode.prototype.start=function(at,offset,...a){
 };
 """
 
-async def trial(browser,files,song,fmt,n,dsp,mode='normal',loaded=False):
+async def trial(browser,files,song,fmt,n,dsp,mode='normal',loaded=False,evidence=None):
     tempo,pitch=(90,2) if dsp else (100,0)
     group=Session(n,settings(song,fmt,300000,tempo,pitch))
     server=GroupServer(group,files)
@@ -79,6 +79,18 @@ async def trial(browser,files,song,fmt,n,dsp,mode='normal',loaded=False):
         p=await browser.new_page()
         pages.append(p)
         await p.add_init_script('window.loaded='+str(int(loaded))+';window.delay='+str(i%4)+';'+WATCH)
+        if evidence is not None:
+            await p.add_init_script("""
+              window.longTasks=[];
+              if(PerformanceObserver.supportedEntryTypes.includes('longtask')){
+                new PerformanceObserver(list=>{
+                  for(const entry of list.getEntries()){
+                    longTasks.push([entry.startTime,entry.duration]);
+                    if(longTasks.length>128)longTasks.shift();
+                  }
+                }).observe({type:'longtask'});
+              }
+            """)
         await p.goto('http://'+server.host+'/blocks.html?group=1&dsp=1&test='+fmt+'&parallel=8&buffer=auto')
         el=p.locator
         await expect(el('#start')).to_have_attribute('data-state','ready',timeout=60000)
@@ -157,6 +169,15 @@ async def trial(browser,files,song,fmt,n,dsp,mode='normal',loaded=False):
                 print(await p.locator('#group-state').all_text_contents(),await p.locator('#status').all_text_contents())
         raise
     finally:
+        if evidence is not None:
+            for p in pages:
+                if not p.is_closed():
+                    evidence.append(await p.evaluate("""()=>{
+                      const report=JSON.parse(document.querySelector('[data-clock-report]')?.dataset.clockReport||'{}');
+                      const tasks=(window.longTasks||[]).filter(([t,d])=>t+d>=report.armAt && t<=report.at);
+                      return {...report,longTasks:tasks.length,maxTask:Math.max(0,...tasks.map(t=>t[1])),
+                        label:document.querySelector('#group-state')?.textContent,starts:window.starts?.length};
+                    }"""))
         for p in pages:
             await p.close()
         server.shutdown()
