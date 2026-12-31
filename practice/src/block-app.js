@@ -1,6 +1,7 @@
 import {mountRehearsal} from './rehearsal-panel.js';
 import {ConnectivityTrace} from './server-availability.js';
 import {TRACK_ROUTES} from './track-output-router.js';
+import {mountLoopPanel} from './loop-panel.js';
 import {BlockEngine} from './block-engine.js';
 import {loadWavBlock} from './block-loader.js';
 import {createM4aLoader} from './m4a-block-loader.js';
@@ -45,10 +46,12 @@ const log = {write(message) {
   panelLog.write(message);
   archive.append(panelLog.lines.at(-1));
 }};
+const loopPanel=mountLoopPanel($,()=>engine,refresh);
 const score = mountScoreViewer((action,page,zoom,seconds)=>{
   if(runInfo && !finalQueued) scoreActivity.record(action,page,zoom,seconds??engine?.snapshot().elapsed??0);
 },{storage,onSeek:seconds=>{
   const s=engine?.snapshot();
+  if(loopPanel?.selecting()) {loopPanel.mark(seconds);return false;}
   if(!canScoreSeek(s)||$('progress').disabled||!Number.isFinite(seconds)||seconds<0||seconds>=s.duration)return false;
   void seekTo(seconds);
   return true;
@@ -86,7 +89,8 @@ function canScoreSeek(snapshot) {
 }
 function refresh() {
   const s = engine?.check();
-  score?.setSeekEnabled(canScoreSeek(s));
+  loopPanel?.render(s,Boolean(transport?.pending),Boolean(score?.associated),playbackManifest);
+  score?.setSeekEnabled(canScoreSeek(s)||Boolean(loopPanel?.selecting()));
   score?.update(s?.elapsed??0);
   const active = Boolean(s && ['playing','buffering','ready'].includes(s.state));
   const busy = Boolean(s?.busy || transport?.pending);
