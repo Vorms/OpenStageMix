@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read-only static Practice library. One process per private cache."""
 import argparse
+import base64
 import hashlib
 import http.client
 import ipaddress
+import os
 import re
 import socket
 import ssl
@@ -11,7 +13,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
 from library_server import (INVALID, PRACTICE_ROOT, activation, caption, catalogue, grid,
@@ -33,6 +35,8 @@ def sha(raw):
 
 
 class Source:
+    revalidate = False
+
     def __init__(self, base, address, test_http=False):
         url = urlsplit(base)
         ip = ipaddress.ip_address(address)
@@ -44,7 +48,7 @@ class Source:
         self.prefix = url.path.removesuffix('/')+'/'
         self.base = base
         self.host = url.hostname
-        self.authority = url.netloc
+        self.headers = {'Host': url.netloc}
         self.context = None
         if url.scheme == 'https':
             self.context = ssl.create_default_context()
@@ -69,7 +73,7 @@ class Source:
             timer = threading.Timer(min(15, max(0, deadline-time.monotonic())), cancel)
             timer.start()
             try:
-                conn.request('GET', self.prefix+relative(path), headers={'Host': self.authority})
+                conn.request('GET', self.prefix+relative(path), headers=self.headers)
                 with conn.getresponse() as response:
                     lengths = response.headers.get_all('Content-Length', [])
                     require(response.status == 200 and len(lengths) == 1
@@ -86,6 +90,28 @@ class Source:
                 conn.close()
 
 
+def dav_segment(value):
+    """Encode one raw operator segment. Never decode index or manifest paths."""
+    require(value and value.isprintable() and value.strip() == value and value not in ('.', '..')
+            and not any(c in value for c in '/\\%?#'))
+    return quote(value, safe='')
+
+
+class Nextcloud(Source):
+    """Authenticated GET below one service account's published folder."""
+    revalidate = True
+
+    def __init__(self, base, address, user, folder, password):
+        super().__init__(base, address)
+        require(':' not in user and password and password.isprintable())
+        parts = [user, *folder.split('/')]
+        self.prefix += 'remote.php/dav/files/'+'/'.join(map(dav_segment, parts))+'/'
+        self.base = 'https://'+self.headers['Host']+self.prefix
+        token = base64.b64encode((user+':'+password).encode('utf8')).decode('ascii')
+        self.headers['Authorization'] = 'Basic '+token
+        self.headers['Cache-Control'] = 'no-cache'
+
+
 class Remote:
     def __init__(self, source, cache, budget):
         self.source = source
@@ -98,11 +124,25 @@ class Remote:
         cache.mkdir(mode=0o700, parents=True, exist_ok=True)
         local(cache)
         deadline = time.monotonic()+60
-        index = parse_metadata(source.get('index.json', 262144, deadline))
+        links = []
+        for row in self.index(deadline):
+            path, digest = row['path'], row['bundle_sha256']
+            raw = self.entry(row, deadline)
+            song = parse_metadata(raw)
+            key = published_id(song)
+            require(key == row['id'] and label(song['revision']) == row['revision'])
+            token = sha((source.base+'\0'+path+'\0'+sha(raw)+digest).encode())
+            page = f'/{key}/{uuid4().hex}/blocks.html'
+            self.entries[page] = (row, song, cache/token)
+            links.append(f'<li><a href="{page}">{caption(song)}</a></li>')
+        self.routes = {'/': catalogue(links)}
+
+    def index(self, deadline):
+        index = parse_metadata(self.source.get('index.json', 262144, deadline))
         songs = index['songs']
         require(type(index['version']) is int and index['version'] == 1
                 and isinstance(songs, list) and len(songs) <= 256)
-        links, ids, paths = [], set(), set()
+        ids, paths = set(), set()
         for row in songs:
             path = relative(row['path'])
             require(path not in paths and row['id'] not in ids)
@@ -110,16 +150,19 @@ class Remote:
             ids.add(row['id'])
             digest = row['bundle_sha256']
             require(re.fullmatch('[a-f0-9]{64}', digest))
-            raw = source.get(path+'/song.json', 4096, deadline)
-            require(sha(raw) == row['song_sha256'])
-            song = parse_metadata(raw)
-            key = published_id(song)
-            require(key == row['id'] and label(song['revision']) == row['revision'])
-            token = sha((source.base+'\0'+path+'\0'+sha(raw)+digest).encode())
-            page = f'/{key}/{uuid4().hex}/blocks.html'
-            self.entries[page] = (path, song, digest, cache/token)
-            links.append(f'<li><a href="{page}">{caption(song)}</a></li>')
-        self.routes = {'/': catalogue(links)}
+            require(re.fullmatch('[a-f0-9]{64}', row['song_sha256']))
+        return songs
+
+    def entry(self, row, deadline):
+        raw = self.source.get(row['path']+'/song.json', 4096, deadline)
+        require(sha(raw) == row['song_sha256'])
+        return raw
+
+    def check_access(self, row):
+        if self.source.revalidate:
+            deadline = time.monotonic()+30
+            require(row in self.index(deadline))
+            self.entry(row, deadline)
 
     def download(self, stage, path, song):
         remaining = self.budget - sum(p.stat().st_size for p in self.cache.rglob('*') if p.is_file())
@@ -141,23 +184,26 @@ class Remote:
             fetch('audio-analysis.json', 512*1024)
 
     def activate(self, page, routes):
-        if page in routes:
+        if page in routes and not self.source.revalidate:
             return True
         if not self.lock.acquire(blocking=False):
             return False
         try:
-            if page in routes:
-                return True
             if page in self.failed:
                 return False
-            path, song, digest, target = self.entries[page]
-            if target.exists():
+            row, song, target = self.entries[page]
+            path, digest = row['path'], row['bundle_sha256']
+            if page in routes or target.exists():
+                self.check_access(row)
+                if page in routes:
+                    return True
                 names, pin = snapshot(local(target), song, target/'bundle', digest)
             else:
                 with tempfile.TemporaryDirectory(dir=self.cache) as tmp:
                     stage = Path(tmp)
                     self.download(stage, path, song)
                     names, pin = snapshot(stage, song, stage/'bundle', digest)
+                    self.check_access(row)
                     stage.rename(target)
             routes.update(activation(page.removesuffix('blocks.html'), target/'bundle', names, pin))
             return True
@@ -173,14 +219,24 @@ if __name__ == '__main__':
     server_options(parser)
     parser.add_argument('--base', required=True)
     parser.add_argument('--address', required=True)
-    parser.add_argument('--test-http', action='store_true')
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument('--test-http', action='store_true')
+    profile.add_argument('--nextcloud', action='store_true')
     parser.add_argument('--cache', type=Path, required=True)
     parser.add_argument('--cache-gib', type=int, default=5)
     args = parser.parse_args()
     cache, logs = args.cache.absolute(), args.logs.absolute()
     require(not cache.resolve().is_relative_to(logs.resolve())
             and not logs.resolve().is_relative_to(cache.resolve()))
-    remote = Remote(Source(args.base, args.address, args.test_http), cache, args.cache_gib*GIB)
+    try:
+        if args.nextcloud:
+            source = Nextcloud(args.base, args.address, os.environ['PRACTICE_DAV_USER'],
+                               os.environ['PRACTICE_DAV_FOLDER'], os.environ['PRACTICE_DAV_PASSWORD'])
+        else:
+            source = Source(args.base, args.address, args.test_http)
+        remote = Remote(source, cache, args.cache_gib*GIB)
+    except INVALID + (http.client.HTTPException,):
+        parser.error('Cannot open library. Check configuration, access and publication.')
     with serve(remote.routes, logs, args.port, remote=remote, bind=args.bind,
                origin=args.origin, proxy=args.proxy) as server:
         print(args.origin or f'http://127.0.0.1:{server.server_port}/', flush=True)

@@ -1313,3 +1313,14 @@ publisher contract and deployment assumptions before any separate pilot.
 
 Initial CI on c59ce08 found the group advertisement still at 0.0.37. Updated
 only its version literal. Targeted advertised-version test passed on Windows.
+
+## 2027-01-01 - Practice 0.0.39 / #26
+
+Base c7d24403c46265b007e455079a3c7ea59f3cc63c. Implementation
+e0b8ca89ea2f18eda9983e4cbaa979a4f2e6f964. Windows PC, Python 3.13, Node 24.
+Two synthetic authenticated TLS tests passed including anonymous HTTPS,
+revocation, pinned publication changes and denial after cached activation.
+Eight local/HTTP library cases passed, Windows skipped symlink creation.
+Both version checks passed. No DSP, device, deployment or real service tests.
+Review the optional profile and session limits before separately authorizing
+a disposable compatibility test against an actual Nextcloud implementation.
