@@ -1142,3 +1142,53 @@ unexplained. Await review. Individual end-highlight checks previously
 failed at run_score_browser.py:68 on both the CI-fix baseline and connector
 with the same synthetic inputs, blocking later checks in that runner.
 No individual UI change. See [draft CI](https://github.com/Vorms/OpenStageMix/actions/runs/53031713803).
+
+## 2026-12-31 - Practice v0.0.34, conditional score display (#16)
+
+Implementation tested at `aac49d00658f27ec4b13c2ce706270633ced58b8`.
+Parent `f3fd76c4d7028348b2394320d75d9b547c5c6fea` remains the frozen
+v0.0.33 experiment (#15). The earlier v0.0.32 milestone (#14) is unchanged.
+No merge or deployment. Scope ends at score visibility.
+
+Windows, Node 24.14.1, Python 3.12.14, Playwright 1.66.1, Chrome
+159.0.8154.113, FFmpeg 9.1. Only generated test signals and the public
+demo. Browser checks used loopback servers and simulated viewports.
+No physical audio or tablet validation.
+
+- Baseline: 150 Node tests passed. Chrome showed Old 100th on a synthetic
+  WAV page without a demo parameter. The baseline WAV score suite failed
+  its end highlight check at run_score_browser.py line 68.
+- `npm test` passed 151/151. With PYTHONUTF8=1,
+  `python -m unittest discover -s tests -p "test_*.py"` passed 55/55.
+  Without UTF-8 mode the existing accented filename round trip failed
+  under the Windows default encoding.
+- See docs/TEST_PLAN.md 0.0.34 for fixture and browser commands.
+  Conditional score WAV and M4A passed, including unavailable viewer,
+  image error, rejected association, mobile mixer, reload and keyboard.
+  Score-first layouts and five contexts passed. Both block suites passed
+  playback, pause/seek, outage and missing-file scenarios.
+- With the workflow's generated 44100/48000 test sets and
+  PRACTICE_BROWSER_CHANNEL=chrome, `python tests/run_browser.py` passed.
+  Also passed `python tests/run_bypass_browser.py --url "$URL"`,
+  `python tests/run_dsp_browser.py --url "$URL"` and
+  `python tests/run_dsp_recovery.py --url "$URL"`. The adaptive suite
+  used the installed Chrome channel via an in-memory launcher override
+  because bundled Chromium was unavailable. Its original assertions passed
+  at `?test=m4a&buffer=auto&parallel=8`.
+- `python tests/run_group_browser.py --smoke` initially rejected the stale
+  0.0.33 version literal. After updating only the advertised version and
+  adding a metadata regression test, two local clients passed. No changes
+  to group synchronization or version validation. No full group campaign.
+- The first two loop suite runs timed out at Connecting before the first
+  demo loop after the numeric cases. A standalone demo loaded. Repeating
+  the complete unchanged suite with the test server's Python
+  ThreadingHTTPServer.request_queue_size set to 64 in memory before startup
+  passed both codecs, numeric and note selection, DSP on/off and recovery.
+  Cause of the intermittent startup failure remains unconfirmed. No server
+  queue configuration change is included.
+
+Known failure kept separate: run_score_browser.py still fails at line 68
+on both WAV and M4A after playback ends. The highlight remains visible
+instead of hiding. Later assertions in that script were not reached.
+No change to the assertion or highlight behavior. Review separately before
+any correction. Check the draft PR for Actions results and maintainer review.

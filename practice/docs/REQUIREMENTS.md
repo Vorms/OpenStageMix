@@ -184,3 +184,12 @@ Stop during linked playback or pause must return to Play silently with the same 
 ## 0.0.33 - Collective start prototype
 
 Issue #14 limits collective rehearsal to 2-8 locally armed members, one fixed synthetic six-block song, identical source frames and settings, independent local controls and a single future start. No late starts or replay. The target is <=50 ms scheduled and source spread. Individual <1 ms offline assertions remain unchanged. No physical phase synchronization claim.
+
+## 0.0.34 - Conditional score display (#16)
+
+Start on Mixeur for ordinary v1/v2 manifests and scoreless test fixtures.
+Hide Partition from pointer and keyboard navigation and avoid requesting
+demo assets. Keep numeric A/B controls, routing and transport available.
+Only a single explicit Old 100th selection with matching isolated metadata
+can activate the score. Failed notation leaves valid audio usable.
+Discard the previous presentation on navigation or reload.

@@ -1079,8 +1079,8 @@ python tests/run_score_browser.py --url http://localhost:8080/blocks.html --form
 
 ### v0.0.21 — Score-first musician views
 
-On opening blocks.html, Partition is selected and the first score page
-loads automatically, including in regular (unassociated) display mode.
+Since v0.0.34, only the validated demo opens directly on Partition.
+Ordinary playback opens on Mixeur.
 Mixeur reveals the existing track controls without recreating them or
 altering the underlying transport. The common Play/Pause/Stop, reconnect,
 progress, status and version are above both tabs. The header stays visible
@@ -1096,8 +1096,7 @@ application expands to available browser width instead. Both views
 and shared transport remain available. Fullscreen does not affect audio.
 
 Use the same v0.0.20 isolated demo fixture bundle; no regeneration is
-necessary if already prepared and valid. The default unrelated score is
-still clearly marked as a display test. Browser checks now include
+necessary if already prepared and valid. Browser checks include
 switching tabs and preserving a mute/routing setting, returning to the
 score after a page boundary and testing fullscreen/expanded presentation.
 
@@ -1187,3 +1186,12 @@ On a linked score, Stop during playback or pause prepares the song again automat
 ## 0.0.33 - Collective start prototype
 
 [Collective start prototype](docs/COLLECTIVE_START.md) is opt-in and limited to one synthetic 30-second session on loopback. Regular playback has no group connection.
+
+## 0.0.34 - Conditional score display
+
+Open `blocks.html` for the mixer, transport and numeric A/B controls.
+Existing songs require no regeneration. The Partition tab appears only
+with `blocks.html?demo=old-100th` and matching isolated demo metadata.
+A failed score load leaves the mixer and valid audio available. An
+invalid demo identity never redirects playback to an ordinary song.
+See docs/TEST_PLAN.md for local Chrome checks.

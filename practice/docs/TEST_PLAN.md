@@ -638,3 +638,32 @@ Exercise Stop during playback and pause, retained A/B, no new sources and a dela
 ## 0.0.33 - Collective start prototype
 
 Follow [the two group matrices](COLLECTIVE_START.md). Run npm test, Python unittest discovery, mixed Chrome, individual block, loop, score, adaptive and DSP checks. Check authorization, roster, duplicate and stale messages, clock expiry, lost ACK, delays, disarm, processor cleanup, and absence of implicit starts. Count every aborted launch as unsuccessful.
+
+## 0.0.34 - Conditional score acceptance
+
+Use a clean test checkout with FFmpeg, Chrome and Playwright. From practice
+generate only the synthetic blocks and public demo, then run the loopback
+diagnostic server. Run the browser commands in another terminal with URL
+set to the local blocks.html page.
+
+```sh
+python tools/generate_block_fixtures.py --mode smooth --seconds 30
+python tools/generate_m4a_blocks.py --seconds 30
+python tools/prepare_score_demo.py
+python tools/diagnostic_server.py --bind 127.0.0.1 --port 18034
+# In the second terminal
+URL=http://127.0.0.1:18034/blocks.html
+python tests/run_conditional_score_browser.py --url "$URL"
+python tests/run_score_first_browser.py --url "$URL"
+python tests/run_loop_browser.py --url "$URL"
+for fmt in wav m4a; do
+  python tests/run_block_browser.py --url "$URL" --channel chrome --format "$fmt"
+  python tests/run_score_browser.py --url "$URL" --channel chrome --format "$fmt"
+done
+```
+
+Check schema versions 1 and 2 at 390 x 844, reload, demo-to-mixer navigation,
+keyboard isolation, zero demo requests, rejected association, failed notation
+import and image error. Verify demo navigation, zoom and follow, numeric A/B
+without a score and note A/B with the demo. Report the existing end-of-score
+highlight assertion separately and keep it enabled.

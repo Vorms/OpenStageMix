@@ -55,8 +55,8 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             wait_ready()
             page.locator("#duration").select_option(str(blocks))
             wait_ready()
-            expect(page.locator("#score-panel")).to_be_visible()
-            expect(page.locator("#mixer-panel")).to_be_hidden()
+            expect(page.locator("#tab-score")).to_be_hidden()
+            expect(page.locator("#mixer-panel")).to_be_visible()
             page.locator("#tab-mixer").click()
             expect(page.locator(".track-route")).to_have_count(16)
             expect(page.locator(".track-route").first).to_have_value("centre")
@@ -70,22 +70,8 @@ def run(url, blocks, fixture_format="wav", channel=None, send_report=False, buff
             if fixture_format == "m4a":
                 expect(page.locator("#log")).to_contain_text("M4A alignment probe passed")
             expect(page.locator("#tracks .track")).to_have_count(16)
-            # Score navigation is an independent UI action during playback.
-            expect(page.locator("#score-panel")).to_be_hidden()
-            page.locator("#tab-score").click()
-            expect(page.locator("#score-panel")).to_be_visible()
-            expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
-            expect(page.locator("#score-sheet")).to_have_attribute("data-start-system","0")
-            if page.locator("#score-next").is_enabled():
-                page.locator("#score-next").click()
-                assert int(page.locator("#score-sheet").get_attribute("data-start-system"))>0
-            expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
-            page.locator("#score-zoomIn").click()
-            expect(page.locator("#score-zoom")).to_have_text("125%")
-            if page.locator("#score-previous").is_enabled():
-                page.locator("#score-previous").click()
-            expect(page.locator("#score-viewport img")).to_be_visible(timeout=10000)
-            page.locator("#tab-mixer").click()
+            # Navigation and zoom are exercised on the explicitly linked demo.
+            expect(page.locator("#score-sheet img")).to_have_count(0)
             expect(page.locator("#score-panel")).to_be_hidden()
             expect(page.locator("#start")).to_have_attribute("data-state", "playing")
             page.locator("#tracks input[type=checkbox]").first.check()

@@ -13,8 +13,8 @@ import {AutomaticBlockLoader, availableFormats} from './automatic-block-loader.j
 import {ReportQueue, getClientId, randomId} from './report-queue.js';
 import {PauseTransport} from './pause-transport.js';
 import {parseTestConfig} from './test-config.js';
-import {mountScoreViewer} from './score-app.js';
-import {scoreDemoRequested,scoreDemoFetcher,matchesScoreDemo,ScoreActivity} from './score-timing.js';
+import {PracticeTabs} from './practice-tabs.js';
+import {scoreDemoRequested,scoreDemoFetcher,matchesScoreDemo,ScoreActivity} from './score-mode.js';
 import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
 $('practice-version').textContent = PRACTICE_VERSION_LABEL;
@@ -61,18 +61,46 @@ const log = {write(message) {
   archive.append(panelLog.lines.at(-1));
 }};
 const loopPanel=mountLoopPanel($,()=>engine,refresh);
-const score = mountScoreViewer((action,page,zoom,seconds)=>{
-  if(runInfo && !finalQueued) scoreActivity.record(action,page,zoom,seconds??engine?.snapshot().elapsed??0);
-},{storage,onSeek:seconds=>{
-  const s=engine?.snapshot();
-  if(canSelectNote(s)) {
-    loopPanel.mark(seconds,s.state==='playing');
-    return false;
+const tabs = new PracticeTabs({
+  scoreTab:$('tab-score'), mixerTab:$('tab-mixer'), mixerPanel:$('mixer-panel'),
+  main:$('practice-main'), expand:$('expand-view')
+}, null);
+let score = null;
+
+function scoreUnavailable() {
+  tabs.setScore(null);
+  score?.associate(false);
+  score = null;
+  $('score-imageSlot').replaceChildren();
+  $('metadata-status').textContent = 'Score unavailable. Use the mixer.';
+}
+
+// Resolve notation only after the isolated demo manifest matches. Audio
+// preparation can proceed even if the optional viewer fails to load.
+async function showDemoScore(request) {
+  try {
+    const {mountScoreViewer} = await import('./score-app.js');
+    if (request !== namesRequest) return;
+    score = mountScoreViewer((action,page,zoom,seconds)=>{
+      if (action === 'error') scoreUnavailable();
+      if(runInfo && !finalQueued) scoreActivity.record(action,page,zoom,seconds??engine?.snapshot().elapsed??0);
+    },{storage,onSeek:seconds=>{
+      const s=engine?.snapshot();
+      if(canSelectNote(s)) {
+        loopPanel.mark(seconds,s.state==='playing');
+        return false;
+      }
+      if(!canScoreSeek(s)||$('progress').disabled||!Number.isFinite(seconds)||seconds<0||seconds>=s.duration)return false;
+      void seekTo(seconds);
+      return true;
+    }});
+    score.associate(true);
+    tabs.setScore(score);
+  } catch {
+    if (request === namesRequest) scoreUnavailable();
   }
-  if(!canScoreSeek(s)||$('progress').disabled||!Number.isFinite(seconds)||seconds<0||seconds>=s.duration)return false;
-  void seekTo(seconds);
-  return true;
-}});
+}
+
 const rehearsal = new URLSearchParams(window.location?.search??'').get('dsp')==='1'
   ? mountRehearsal($('rehearsal-panel'), percent=>score?.setTempoPercent(percent),
       Boolean(window.AudioWorkletNode && window.isSecureContext))
@@ -154,7 +182,7 @@ function refresh() {
   if (!s) {
     $('start').dataset.state='connecting';
     $('start').textContent=namesPending?'Connecting…':formats.length?'Preparing…':'Unavailable';
-    if (!namesPending) { if (formats.length) $('status').textContent = 'Preparing music…'; void deliverReports(); }
+    if (!namesPending) { $('status').textContent = formats.length ? 'Preparing music…' : 'Unavailable'; void deliverReports(); }
     return;
   }
   if (!active && !busy && runInfo && !finalQueued) {
@@ -216,7 +244,7 @@ async function refreshTrackNames() {
     formats = forcedFormat ? [forcedFormat] : availableFormats(wav,m4a);
     if (demo) formats = formats.filter(f=>matchesScoreDemo(f==='wav'?wav:m4a));
     playbackManifest = formats[0] ? (formats[0]==='wav' ? wav : m4a) : null;
-    score?.associate(demo && matchesScoreDemo(playbackManifest));
+    if (demo && playbackManifest) void showDemoScore(request);
     const names = trackNames = playbackManifest?.tracks ?? null;
     setDurationOptions();
     $('metadata-status').textContent = names ?

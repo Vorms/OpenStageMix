@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 for (const debug of [false,true]) test(`block UI reports automatically and retries final report (debug=${debug})`, async()=>{
-  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label','startup-progress','reconnect','routing-status'];
-  const element=()=>({dataset:{},children:[],textContent:'',
+  const ids=['practice-version','log','clear','send-log','report-status','start','stop','duration','format','progress','status','tracks','audio-diagnostics','metadata-status','pause','diagnostics','diagnostic-status','duration-full','duration-6','duration-60','duration-120','duration-label','startup-progress','reconnect','routing-status',
+    'tab-score','tab-mixer','mixer-panel','practice-main','expand-view'];
+  const element=()=>({dataset:{},classList:{toggle(){}},children:[],textContent:'',
     append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]},setAttribute(){},removeAttribute(key){delete this[key]}});
   const ui=Object.fromEntries(ids.map(id=>[id,element()]));
   ui.duration.value='6'; ui.format.value='wav'; ui['audio-diagnostics'].checked=true;

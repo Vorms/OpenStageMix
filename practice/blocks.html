@@ -62,8 +62,8 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 <div class="title-row"><h1>OpenStageMix Practice <span id="score-tempo" hidden></span></h1><small id="practice-version">Version unavailable</small>
 <small class="safety">Start at low volume</small>
 <div class="tabs" role="tablist" aria-label="Practice views">
-<button id="tab-score" type="button" role="tab" aria-selected="true" aria-controls="score-panel">Partition</button>
-<button id="tab-mixer" type="button" role="tab" aria-selected="false" aria-controls="mixer-panel" tabindex="-1">Mixeur</button>
+<button id="tab-score" hidden tabindex="-1" type="button" role="tab" aria-selected="false" aria-controls="score-panel">Partition</button>
+<button id="tab-mixer" type="button" role="tab" aria-selected="true" aria-controls="mixer-panel">Mixeur</button>
 </div>
 </div>
 
@@ -102,7 +102,7 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 
 </div>
 </header>
-<section id="score-panel" role="tabpanel" aria-labelledby="tab-score">
+<section hidden id="score-panel" role="tabpanel" aria-labelledby="tab-score">
 <div class="score-controls">
 <label id="score-followLabel" hidden><input id="score-follow" type="checkbox"> Follow playback</label>
 <div class="paging">
@@ -127,11 +127,11 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 <p><a href="./examples/score/old-100th.pdf" target="_blank" rel="noopener">Open PDF</a></p>
 </div>
 </section>
-<section id="mixer-panel" role="tabpanel" aria-labelledby="tab-mixer" hidden>
+<section id="mixer-panel" role="tabpanel" aria-labelledby="tab-mixer">
 <p id="routing-status" role="status"></p>
 <section id="tracks" aria-label="Track controls"></section>
-</section>
 <p id="metadata-status" role="status"></p>
+</section>
 <p><small>Technical reports are saved automatically on the local server.</small></p>
 <details id="diagnostics" hidden><summary>Diagnostics</summary>
 <p id="diagnostic-status"></p>
