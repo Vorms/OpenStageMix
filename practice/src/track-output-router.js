@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {setSmooth} from './mixer-law.js';
 export const TRACK_ROUTES = Object.freeze(['left','centre','right']);
 
 /** Persistent post-gain stereo output routing for mono tracks.
@@ -9,9 +10,10 @@ export const TRACK_ROUTES = Object.freeze(['left','centre','right']);
 export class TrackOutputRouter {
   constructor(context, gains, destination=context.destination) {
     this.context=context;
+    this.destination=destination;
     this.gains=gains;
     this.routes=gains.map(()=> 'centre');
-    this.stereo=destination.channelCount>=2 && typeof context.createChannelMerger==='function';
+    this.stereo=context.destination.channelCount>=2 && typeof context.createChannelMerger==='function';
     this.branches=[];
     this.merger=null;
     if (!this.stereo) {
@@ -24,8 +26,8 @@ export class TrackOutputRouter {
         const left=context.createGain(),right=context.createGain();
         this.branches.push({gain,left,right});
         const now=context.currentTime;
-        left.gain.setValueAtTime(1,now);
-        right.gain.setValueAtTime(1,now);
+        setSmooth(left.gain,1,context,now);
+        setSmooth(right.gain,1,context,now);
         gain.connect(left);gain.connect(right);
         left.connect(this.merger,0,0);
         right.connect(this.merger,0,1);
@@ -45,13 +47,7 @@ export class TrackOutputRouter {
     if(!this.stereo)return;
     const {left,right}=this.branches[index];
     const now=this.context.currentTime;
-    const apply=(param,value)=>{
-      param.cancelScheduledValues(now);
-      // No automation delay while prepared/paused. Smooth audible changes
-      // over a few ms to avoid discontinuities in a running waveform.
-      if(this.context.state==='running')param.setTargetAtTime(value,now,.005);
-      else param.setValueAtTime(value,now);
-    };
+    const apply=(param,value)=>setSmooth(param,value,this.context,now);
     apply(left.gain,route==='right'?0:1);
     apply(right.gain,route==='left'?0:1);
   }

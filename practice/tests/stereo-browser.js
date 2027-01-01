@@ -36,14 +36,14 @@ export async function checkStereoOutput() {
       throw new Error(label+' unexpected channel values: '+JSON.stringify(actual));
   };
   const centre=await render(['centre','centre']);
-  check('centre',centre,[.1875,.1875]);
+  check('centre',centre,[.75,.75]);
   check('previous direct graph',await render(['centre','centre'],{direct:true}),centre[0]);
-  check('split',await render(['left','right']),[.0625,.125]);
-  check('reverse split',await render(['right','left']),[.125,.0625]);
-  check('left only',await render(['left','left']),[.1875,0]);
-  check('right only',await render(['right','right']),[0,.1875]);
-  check('mute',await render(['left','right'],{muted:[true,false]}),[0,.125]);
-  check('solo',await render(['left','right'],{solo:[true,false]}),[.0625,0]);
-  check('mono fallback',await render(['centre','centre'],{channels:1}),[.1875]);
+  check('split',await render(['left','right']),[.25,.5]);
+  check('reverse split',await render(['right','left']),[.5,.25]);
+  check('left only',await render(['left','left']),[.75,0]);
+  check('right only',await render(['right','right']),[0,.75]);
+  check('mute',await render(['left','right'],{muted:[true,false]}),[0,.5]);
+  check('solo',await render(['left','right'],{solo:[true,false]}),[.25,0]);
+  check('mono fallback',await render(['centre','centre'],{channels:1}),[.75]);
   return {cases:9,centre:centre[0]};
 }

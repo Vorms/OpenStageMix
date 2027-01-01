@@ -4,7 +4,16 @@ import {DiagnosticLog, PlaybackMonitor, firstSecondLevels} from './diagnostics.j
 import {PRACTICE_VERSION_LABEL} from './version.js';
 const $ = id => document.getElementById(id);
 $('practice-version').textContent = PRACTICE_VERSION_LABEL;
-let context, engine, playRequest = 0;
+import {createOutput,channelControl,outputStatus} from './master.js';
+let context, engine, output, playRequest = 0;
+function outputFailure(error){
+  playRequest++;
+  monitor.stop();
+  engine?.dispose();
+  engine=undefined;
+  $('start').disabled=$('stop').disabled=true;
+  outputStatus(error.message,true);
+}
 const diagnostics = new DiagnosticLog(text => {
   const panel = $('diagnostic-log');
   const atBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 24;
@@ -33,6 +42,7 @@ async function loadTracks(getFiles, label) {
   const loadStart = performance.now();
   $('tracks').replaceChildren();
   engine?.dispose(); engine = undefined;
+  output?.dispose(); output=undefined; outputStatus('');
   try {
     $('status').textContent = 'Loading…';
     const files = await getFiles();
@@ -55,7 +65,8 @@ async function loadTracks(getFiles, label) {
       const levels = firstSecondLevels(b);
       log(`Decoded ${f.name}: ${b.length} frames, ${b.numberOfChannels} ch, ${b.sampleRate} Hz; first-second peak=${levels.peak.toFixed(5)}, RMS=${levels.rms.toFixed(5)}`);
     }
-    engine = new PracticeEngine(context,buffers,context.destination,{log});
+    output=await createOutput(context,false,outputFailure);
+    engine = new PracticeEngine(context,buffers,output.input,{log});
     $('status').textContent = `${files.length} tracks · ${context.sampleRate} Hz · ${engine.duration.toFixed(2)} s · ${(pcmBytes/1048576).toFixed(1)} MiB PCM · ${((performance.now()-loadStart)/1000).toFixed(1)} s load/decode`;
     log($('status').textContent);
     log(`Mixer ready: initial AudioParam.value per track=${engine.gains[0].gain.value.toFixed(5)}.`);
@@ -63,8 +74,7 @@ async function loadTracks(getFiles, label) {
       const row=document.createElement('div'); row.className='track';
       const name=document.createElement('span'); name.textContent=f.name;
       const gain=document.createElement('input'); gain.type='range'; gain.min='0'; gain.max='1'; gain.step='.01'; gain.value='.5'; gain.setAttribute('aria-label','Level '+f.name);
-      gain.oninput=()=>engine.setLevel(i,Number(gain.value));
-      row.append(name,gain);
+      row.append(name,channelControl(gain,value=>engine.setLevel(i,value)));
       for(const [label, setter] of [['Mute','setMute'],['Solo','setSolo']]){
         const el=document.createElement('label'), box=document.createElement('input');box.type='checkbox';box.onchange=()=>engine[setter](i,box.checked);
         el.append(box,label);row.append(el);
@@ -72,7 +82,7 @@ async function loadTracks(getFiles, label) {
       $('tracks').append(row);
     });
     $('start').disabled=false;$('stop').disabled=false;
-  } catch(e) { $('status').textContent=String(e.message??e); log('Load error: '+$('status').textContent); }
+  } catch(e) { output?.dispose(); $('status').textContent=String(e.message??e); log('Load error: '+$('status').textContent); }
   finally { setLoading(false); }
 }
 $('files').addEventListener('change', () => loadTracks(() => [...$('files').files], 'local files'));

@@ -1,5 +1,45 @@
 # Practice — validation and handoff
 
+## 2026-12-31 - Practice 0.0.36, #20, draft for review
+
+Implementation 9802cf3c957059536322f26c624c952fbe45ebaa on frozen b54a216.
+Windows, Chrome 159.0.8154.113 headless, Node 24, Python 3.12, FFmpeg 9.1.
+Generated signals and public demo only. Local loopback diagnostic server with
+a test-only request queue of 64. No preprocessor or transport changes.
+
+- npm test passed 159. Python unittest discovery passed 68.
+- run_master_browser.py with the synthetic bundle in TEST_PLAN passed.
+  Both codecs started at unity. Bad pin selected -30.1 dB. Boost triggered
+  the latch, reset and Master mute worked. Missing worklet blocked playback.
+  Mono and stereo at 44100 and 48000 preserved marker indices and limited
+  from the first overloaded frame. One second rendered in 5.6 to 12.6 ms.
+  Chrome trace for dry WAV, 992 handler calls, wall time median 6 us,
+  p99 71 us, max 309 us. The separate kernel benchmark p99 was 4.69 us
+  per quantum averaged in batches of 64. These observations exclude device
+  latency and do not establish a sustained CPU guarantee.
+- run_browser.py passed both codecs, 16 markers, maximum error 0.023 ms
+  at 44100 and zero at 48000. run_block_browser.py passed both formats,
+  six blocks each with zero underruns, peak reserved PCM 29.30 MiB,
+  two 18 s outages and missing files. Nine offline routing cases passed.
+- run_bypass_browser.py, run_dsp_browser.py and run_loop_browser.py passed.
+  A/B onset relative to scheduled A was 0 ms dry and 53.35 ms with DSP.
+  Loop restart gaps remain measurable. No gapless playback claim.
+- run_group_browser.py --smoke and --loaded passed. Loaded WAV and M4A
+  with 2, 5 and 8 clients, dry and DSP, yielded 60 observations. Maximum
+  software spread 14.467 ms against 50 ms, maximum 3 s drift 5.633 ms.
+  Output timestamp estimates reached 51.241 ms. Acoustic alignment,
+  tablet listening over trusted HTTPS and sustained device load remain open.
+- run_conditional_score_browser.py passed both formats. run_score_first_browser.py
+  passed nine viewports and five independent contexts.
+- run_dsp_recovery.py passed both formats at 10 s. run_adaptive_browser.py
+  passed M4A with target 2 to 3 on installed Chrome.
+- Open baseline failure in run_score_browser.py line 68 for WAV and M4A.
+  Highlight still visible after natural end. Later assertions did not run.
+  Track separately. No score fix or relaxed threshold in this change.
+
+Next step is maintainer review before any integration or deployment.
+
+
 ## 2026-12-27 — consolidation checkpoint
 
 Prototype reference: `a385c04850b77a13f5196b38979259d642595fbb`

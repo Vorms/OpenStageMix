@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Phase 0: decoded-buffer reference implementation, not a streaming engine.
+import {fader,setSmooth} from './mixer-law.js';
 import {EngineDiagnostics} from './engine-diagnostics.js';
 export const MAX_TRACKS = 16;
 
@@ -19,17 +20,18 @@ export function validateBuffers(buffers) {
 
 export function effectiveGains(levels, muted, solo) {
   const anySolo = solo.some(Boolean);
-  return levels.map((v, i) => (muted[i] || (anySolo && !solo[i])) ? 0 : v / levels.length);
+  return levels.map((v, i) => (muted[i] || (anySolo && !solo[i])) ? 0 : fader(v));
 }
 
 /**
  * All source nodes are started against one AudioContext clock.
  * Optional fourth argument {log} enables diagnostic messages and a mix tap.
- * The destination, gain policy and scheduling remain unchanged.
+ * Supply a protected master input. Without a sink the graph stays disconnected.
  */
 export class PracticeEngine {
-  constructor(context, buffers, destination = context.destination, {log} = {}) {
+  constructor(context, buffers, destination = context.createGain(), {log} = {}) {
     this.duration = validateBuffers(buffers);
+    if (buffers.some(b=>b.numberOfChannels>2)) throw new Error('Only mono or stereo files are supported');
     this.context = context;
     this.buffers = [...buffers];
     this.levels = buffers.map(() => 0.5);
@@ -43,13 +45,14 @@ export class PracticeEngine {
     this.sources = [];
     this.generation = 0;
     this.diagnostics = typeof log === 'function' ? new EngineDiagnostics(context, this.gains, log) : undefined;
-    this.diagnostics?.write(`Created ${this.gains.length} gain nodes connected directly to destination; context=${context.state}; duration=${this.duration.toFixed(2)} s.`);
+    this.diagnostics?.write(`Created ${this.gains.length} channel gains feeding the mix bus; context=${context.state}; duration=${this.duration.toFixed(2)} s.`);
     this.updateGains();
   }
   updateGains() {
     const values = effectiveGains(this.levels, this.muted, this.solo);
+    const now=this.context.currentTime;
     values.forEach((v, i) => {
-      this.gains[i].gain.setValueAtTime(v, this.context.currentTime);
+      setSmooth(this.gains[i].gain,v,this.context,now);
     });
     this.diagnostics?.write(`Effective gains: ${values.map(v => v.toFixed(5)).join(', ')}`);
   }

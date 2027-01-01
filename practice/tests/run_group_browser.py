@@ -35,8 +35,10 @@ window.work=0;
 window.busCount=0;
 window.released=0;
 const link=AudioWorkletNode.prototype.connect,unlink=AudioWorkletNode.prototype.disconnect;
-AudioWorkletNode.prototype.connect=function(...args){busCount++;return link.apply(this,args)};
-AudioWorkletNode.prototype.disconnect=function(...args){released++;return unlink.apply(this,args)};
+const dspNodes=new WeakSet();
+AudioWorkletNode.prototype.connect=function(...args){
+  if(args[0]!==this.context.destination){busCount++;dspNodes.add(this)}return link.apply(this,args)};
+AudioWorkletNode.prototype.disconnect=function(...args){if(dspNodes.delete(this))released++;return unlink.apply(this,args)};
 if(window.loaded)setInterval(()=>{
   const begin=performance.now();
   while(performance.now()-begin<4){} // bounded competing main-thread work

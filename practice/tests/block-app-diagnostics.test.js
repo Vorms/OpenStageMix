@@ -37,8 +37,13 @@ for (const debug of [false,true]) test(`block UI reports automatically and retri
   };
   globalThis.setInterval=fn=>{tick=fn;return 0;};
   globalThis.window={location:{search:debug?'?test=wav&debug=1':''},addEventListener(type,fn){events[type]=fn;}};
+  window.isSecureContext=true;
+  globalThis.AudioWorkletNode=window.AudioWorkletNode=class {
+    constructor(){this.port={close(){},postMessage(){}};queueMicrotask(()=>this.port.onmessage?.({data:'ready'}))}
+    connect(){} disconnect(){}
+  };
   globalThis.AudioContext=class {
-    constructor(){this.sampleRate=48000;this.state='suspended';this.currentTime=0;this.destination={channelCount:2};}
+    constructor(){this.audioWorklet={addModule:async()=>{}};this.sampleRate=48000;this.state='suspended';this.currentTime=0;this.destination={channelCount:2};}
     addEventListener(){}
     resume(){resumes++;this.state='running';return Promise.resolve()}
     suspend(){this.state='suspended';return Promise.resolve()}
@@ -106,7 +111,7 @@ for (const debug of [false,true]) test(`block UI reports automatically and retri
     await new Promise(r=>setTimeout(r,0));
     assert.equal(posts[0].reportKind,'start');
     fail=true;
-    const slider=ui.tracks.children[0].children[1];
+    const slider=ui.tracks.children[0].children[1].children[0];
     slider.value='0';slider.oninput();slider.onchange();
     if (debug) assert.match(ui.log.textContent,/Control: track 1 level=0/);
     else assert.equal(ui.log.textContent,'');
@@ -139,7 +144,7 @@ for (const debug of [false,true]) test(`block UI reports automatically and retri
   } finally {
     ui.stop.onclick?.();
     globalThis.fetch=originalFetch; globalThis.setInterval=originalTimer;
-    delete globalThis.document;delete globalThis.window;delete globalThis.AudioContext;
+    delete globalThis.document;delete globalThis.window;delete globalThis.AudioWorkletNode;delete globalThis.AudioContext;
   }
 });
 

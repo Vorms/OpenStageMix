@@ -23,18 +23,19 @@ export async function prepareBus(context,router,tempo,semitones) {
       });
       node.onprocessorerror=onError;
       const merger=router.merger;
+      const destination=router.destination;
       const release=()=>{
         node.onprocessorerror=null;
         node.port.postMessage('dispose');
         node.port.close();
         node.disconnect();
         merger.disconnect();
-        merger.connect(context.destination);
+        merger.connect(destination);
       };
       try {
-        merger.disconnect(context.destination);
+        merger.disconnect(destination);
         merger.connect(node);
-        node.connect(context.destination);
+        node.connect(destination);
       } catch(error) {release();throw error;}
       return release;
     }

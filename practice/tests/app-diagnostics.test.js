@@ -14,8 +14,14 @@ test('UI logs decoding, Play, audio-clock monitoring, Stop and rejected input', 
   const ui = Object.fromEntries(ids.map(id => [id, element()]));
   globalThis.document = {getElementById: id => ui[id], createElement: element};
   let resolveResume;
+  globalThis.window={};
+  window.isSecureContext=true;
+  globalThis.AudioWorkletNode=window.AudioWorkletNode=class {
+    constructor(){this.port={close(){},postMessage(){}};queueMicrotask(()=>this.port.onmessage?.({data:'ready'}))}
+    connect(){} disconnect(){}
+  };
   globalThis.AudioContext = class {
-    constructor() {this.state = 'suspended'; this.currentTime = 0; this.sampleRate = 4; this.destination = {channelCount: 2};}
+    constructor() {this.audioWorklet={addModule:async()=>{}};this.state = 'suspended'; this.currentTime = 0; this.sampleRate = 4; this.destination = {channelCount: 2};}
     addEventListener() {}
     decodeAudioData() {
       return Promise.resolve({length: 4, numberOfChannels: 1, sampleRate: 4, getChannelData: () => Float32Array.of(0, .5, 0, 0)});
@@ -58,7 +64,7 @@ test('UI logs decoding, Play, audio-clock monitoring, Stop and rejected input', 
     assert.equal(ui['diagnostic-log'].textContent, '');
   } finally {
     ui.stop.onclick?.();
-    delete globalThis.document;
+    delete globalThis.window;delete globalThis.AudioWorkletNode;delete globalThis.document;
     delete globalThis.AudioContext;
   }
 });

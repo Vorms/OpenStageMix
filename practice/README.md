@@ -3,6 +3,22 @@
 Experimental local multitrack rehearsal module. It is separate from the
 existing live monitoring firmware and server. Not production-ready.
 
+## Mixer in 0.0.36
+
+Use localhost or trusted HTTPS. Plain HTTP on a LAN address cannot start
+protected playback. Start with a low hardware volume. Each channel starts
+at unity in the middle. Its dB button restores unity. The left endpoint
+mutes and the right endpoint adds 6 dB. Master ranges from mute to 0 dB.
+It starts at -30.1 dB for ordinary files, demos, groups and unverified sets.
+A verified prepared set starts at 0 dB. Changing the Master is manual.
+
+Read the two output rows as held peak and RMS in dBFS. In shows requested
+peak and GR shows linked gain reduction. If LIMIT lights up, lower the Master
+and clear the indicator. Clearing never switches off protection. The ceiling
+covers samples and cannot guarantee acoustic safety or intersample headroom.
+See [activation and output](docs/ARCHITECTURE.md#protected-output-0036)
+before preparing a private local instance. No instance is activated here.
+
 ## Run
 Requires Node 24 for unit tests, Python 3 for generation and a modern browser.
 From the repository root:

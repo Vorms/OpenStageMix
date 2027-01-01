@@ -2,6 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="practice-activation" content="">
 <title>OpenStageMix Practice · block playback test</title>
 <style>
 body{font:16px system-ui,sans-serif;max-width:1200px;margin:1rem auto;padding:0 1rem;color:#18283a;background:#f6f8fa}
@@ -55,11 +56,23 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 #loop-panel button{padding:.38rem .55rem;margin:.15rem}
 @media(max-width:650px){.timeline #status{order:-1}}
 @media(max-height:460px){#loop-tools button,#loop-panel summary{min-height:22px;font-size:.78rem;padding-block:0}}
+#master-panel{background:#f3f7fb;border:1px solid #c7d6e4;border-radius:.6rem;padding:.6rem;margin:.5rem 0;font-variant-numeric:tabular-nums}
+.master-row,.meter-row:not([hidden]){display:flex;align-items:center;gap:.4rem}
+.master-row{flex-wrap:wrap;justify-content:space-between}
+.master-row input,.meter-row meter{min-width:4rem;flex:1}
+.meter-row b{min-width:1rem}
+.meter-row .reading{font:13px monospace;min-width:15ch;text-align:right}
+.meter-row meter{height:1.2rem}
+#guard-status{color:#16613a;font-size:.8rem}
+#guard-status.warning{background:#9c2517;color:white;padding:.15rem .35rem;border-radius:.25rem}
+.channel-level{display:flex;align-items:center;min-width:0;gap:.2rem;flex-wrap:wrap}
+.channel-level input{min-width:3rem;flex:1;width:100%}
+.channel-level button{min-width:6em;font-size:.8rem;font-variant-numeric:tabular-nums}
 </style>
 <link rel="stylesheet" href="./score-first.css">
 <main id="practice-main">
 <header class="practice-header">
-<div class="title-row"><h1>OpenStageMix Practice <span id="score-tempo" hidden></span></h1><small id="practice-version">Version unavailable</small>
+<div class="title-row"><h1>OpenStageMix Practice <span id="score-tempo" hidden></span></h1><small id="guard-status" role="status"></small> <small id="practice-version">Version unavailable</small>
 <small class="safety">Start at low volume</small>
 <div class="tabs" role="tablist" aria-label="Practice views">
 <button id="tab-score" hidden tabindex="-1" type="button" role="tab" aria-selected="false" aria-controls="score-panel">Partition</button>
@@ -129,6 +142,18 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 </section>
 <section id="mixer-panel" role="tabpanel" aria-labelledby="tab-mixer">
 <p id="routing-status" role="status"></p>
+<section id="master-panel" hidden aria-label="Master output">
+  <div class="master-row">
+    <label for="master-level">Master</label>
+    <input id="master-level" type="range" min="-60.1" max="0" step="0.1" disabled>
+    <output for="master-level"></output>
+    <small class="origin"></small>
+  </div>
+  <small>Output &middot; peak hold / RMS (dBFS)</small>
+  <div class="meter-row"><b>L</b><meter aria-label="Left or mono output" min="-60" max="0" value="-60"></meter><span class="reading"></span></div>
+  <div class="meter-row"><b>R</b><meter aria-label="Right output" min="-60" max="0" value="-60"></meter><span class="reading"></span></div>
+  <div class="master-row"><small class="reduction"></small><button type="button">Clear LIMIT</button></div>
+</section>
 <section id="tracks" aria-label="Track controls"></section>
 <p id="metadata-status" role="status"></p>
 </section>

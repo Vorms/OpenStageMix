@@ -10,7 +10,7 @@ async function run(format, rate) {
     if(!response.ok) throw new Error('Generate fixtures first: '+response.status);
     return ctx.decodeAudioData(await response.arrayBuffer());
   }));
-  const engine=new PracticeEngine(ctx,buffers);
+  const engine=new PracticeEngine(ctx,buffers,ctx.destination);
   for(let i=0;i<16;i++)engine.setLevel(i,1);
   const start=engine.start(0,.1);
   const rendered=await ctx.startRendering();
