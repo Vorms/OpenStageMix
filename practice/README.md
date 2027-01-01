@@ -14,7 +14,9 @@ A verified prepared set starts at 0 dB. Changing the Master is manual.
 
 Read the two output rows as held peak and RMS in dBFS. In shows requested
 peak and GR shows linked gain reduction. If LIMIT lights up, lower the Master
-and clear the indicator. Clearing never switches off protection. The ceiling
+and wait three seconds after the last intervention or clear the indicator.
+Protection stays on. Without a score the numeric A/B controls are hidden
+except in diagnostic mode with a forced test format and debug=1. The ceiling
 covers samples and cannot guarantee acoustic safety or intersample headroom.
 See [activation and output](docs/ARCHITECTURE.md#protected-output-0036)
 before preparing a private local instance. No instance is activated here.
@@ -1220,3 +1222,23 @@ with `blocks.html?demo=old-100th` and matching isolated demo metadata.
 A failed score load leaves the mixer and valid audio available. An
 invalid demo identity never redirects playback to an ordinary song.
 See docs/TEST_PLAN.md for local Chrome checks.
+
+## Individual library (0.0.37)
+
+Run `python tools/library_server.py PUBLISHED --logs REPORTS` from practice.
+Open http://127.0.0.1:18037/ on this PC. Choose a title and use Library
+to return. Keep both directories private and outside Git. Stop with Ctrl+C.
+The existing standalone demo server remains separate.
+
+Each direct child of PUBLISHED contains a complete prepared bundle/ directory
+and a sibling song.json such as
+
+```json
+{"version":1,"id":"ec578368-f16a-4c1c-bb7d-153d615bb99e","title":"Example","published":true}
+```
+
+Use a permanent unique canonical UUID. Artist and revision are optional
+strings named artist and revision. For verified playback add analysis_sha256
+from the trusted publisher's SHA-256 of the exact verified audio-analysis.json
+bytes. Never accept the digest from an untrusted import. Without a pin,
+expect the conservative Legacy label and -30.1 dB. A bad pin excludes the song.

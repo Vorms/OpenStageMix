@@ -1,5 +1,31 @@
 # Practice — validation and handoff
 
+## 2026-12-31 - Practice 0.0.37 / #22
+
+Frozen de90cf0, library e716d44, UI cd634bd55039656f5ab457d4d817d0ed5538e984.
+Windows, Python 3.12, Node 24 and Chrome 159 on loopback. Synthetic only.
+
+- python -B -m unittest discover -s tests -p test_library.py passed three.
+  Windows skipped symlink creation. Check the Linux unit job for coverage.
+- node --test tests/loop-panel.test.js tests/block-app-diagnostics.test.js
+  tests/sample-guard.test.js tests/version.test.js passed nine.
+- python -B tests/run_library_browser.py SYNTHETIC passed with the existing
+  verified WAV/AAC tone, a legacy copy and an invalid entry. Two selections,
+  distinct labels, verified to legacy to verified, protected output, active
+  meters, no stale score or numeric controls, LIMIT cleared after about 3 s.
+  The automatic selection check does not force both codecs separately.
+- Use existing #21 evidence for unchanged audio paths. No endurance rerun.
+  The earlier end-of-score highlight issue remains outside scope.
+
+Tablet pending. No trusted LAN HTTPS route confirmed. USB device and reverse
+queries did not respond. No network changes. On an authorized synthetic
+origin in Chrome verify isSecureContext and AudioWorkletNode, then open
+blocks.html?test=wav&debug=1 and blocks.html?test=m4a&debug=1 separately.
+Record USB or Wi-Fi, device, browser, Master, meters, limiter, continuity,
+underruns and responsiveness. Keep private listening separate. No acoustic
+sync claim. Await maintainer review before integration.
+
+
 ## 2026-12-31 - Practice 0.0.36, #20, draft for review
 
 Implementation 9802cf3c957059536322f26c624c952fbe45ebaa on frozen b54a216.

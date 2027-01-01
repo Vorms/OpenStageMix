@@ -200,3 +200,9 @@ Require unity at midpoint regardless of populated slots, +6 dB maximum,
 manual Master, visible stereo metering and persistent overload indication.
 Never reapply a prepared scalar. Fail silent without protected mono or stereo
 output. Preserve scheduling, PCM budgets, transport, group and DSP semantics.
+
+## Individual discovery 0.0.37
+
+Offer only explicitly published, complete schema-2 local entries. Reject
+duplicate IDs, malformed or oversized metadata, unsafe paths and failed pins.
+Open each selection in a fresh protected player without carrying a score over.
