@@ -1242,3 +1242,60 @@ strings named artist and revision. For verified playback add analysis_sha256
 from the trusted publisher's SHA-256 of the exact verified audio-analysis.json
 bytes. Never accept the digest from an untrusted import. Without a pin,
 expect the conservative Legacy label and -30.1 dB. A bad pin excludes the song.
+
+## Static HTTP(S) library and existing HTTPS proxy (0.0.38, prototype)
+
+From practice/, use Python 3.12+ standard library. No Node, FFmpeg or browser
+automation dependency at runtime. Select either the existing local server or
+`python tools/http_library.py --base https://storage.example.test/published/ --address 192.0.2.1 --cache CACHE --logs REPORTS`.
+These are documentation placeholders. Use dedicated private absolute directories
+outside the checkout, separate from each other and from inputs and preparation.
+The storage operator explicitly approves the URL and numeric destination IP.
+Dial only that address with the URL hostname for Host, SNI and certificate
+verification. No ambient proxy, URL credentials, redirects or browser URL input.
+For synthetic PC fixtures only, `--test-http` permits literal loopback HTTP
+with matching address. Serve static responses with Content-Length and no
+compression. Never expose unpublished material on a public storage origin.
+
+Publish index.json last, after fully writing immutable entries. Example shape
+(replace placeholders with lowercase digests and a canonical UUID):
+
+```json
+{"version":1,"songs":[{"id":"<uuid>","revision":"r1","path":"items/r1",
+"song_sha256":"<64 hex>","bundle_sha256":"<64 hex>"}]}
+```
+
+Each path uses slash-separated ASCII letters, digits, underscores, dots and
+hyphens, without leading dots. It contains the 0.0.37 song.json (published,
+matching id and mandatory revision string) and bundle/. Hash exact song.json
+bytes. For the bundle, hash the concatenation, in sorted relative filename
+order, of each UTF-8 grid name, a zero byte and its raw SHA-256. Include root
+and format manifests, probe and all blocks. Exclude audio-analysis.json;
+its separate song.analysis_sha256 pin and internal bundle digest must match
+before activation. Unpinned entries retain fallback behavior. No score
+association is defined by the local contract. The publisher is trusted;
+hashes cannot prevent replay of an old valid index.
+
+Startup reads only the index (256 KiB, 256 entries) and song metadata (4 KiB
+each, 60 s total). Invalid discovery aborts startup. Restart to refresh or
+revoke. Selection stages one revision at a time (300 s, 5 s socket timeout,
+15 s response deadline, 1 MiB per block, 120 blocks per track). Use a single
+process per exclusive cache. Verify before same-volume rename and again on
+first cache use after restart. Cache identity covers source URL, entry path,
+song bytes including UUID/revision and bundle digest. Busy selection returns
+503; retry later. Failed revisions stay unavailable until restart. No automatic
+eviction or stale fallback. Reserve a volume quota including filesystem
+overhead; `--cache-gib` bounds cached file bytes including staging (default 5,
+maximum 10). Stop before manual cleanup of obsolete or corrupt cache entries.
+
+Both servers default to loopback. Proxy mode requires `--origin` (canonical
+HTTPS DNS origin without path), `--proxy` (exact peer IPv4) and, for separate
+containers, `--bind` (specific private interface IPv4). Preserve canonical Host,
+pass browser Origin unchanged and strip Forwarded and X-Forwarded-* entirely.
+Use a dedicated origin at / for all routes including modules and diagnostics.
+No public backend port. Existing proxy handles TLS, authorization and VPN-only
+access for IPv4 and IPv6. Confirm content rights separately. Before any pilot,
+review restricted bridge connectivity, explicit storage egress, private log
+and cache quotas, unprivileged runtime and proxy timeouts for cold selection.
+No deployment configuration is included. A synthetic pilot could start with
+1 vCPU and 512 MiB, subject to measurement and separate approval.
