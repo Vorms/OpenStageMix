@@ -1299,3 +1299,43 @@ review restricted bridge connectivity, explicit storage egress, private log
 and cache quotas, unprivileged runtime and proxy timeouts for cold selection.
 No deployment configuration is included. A synthetic pilot could start with
 1 vCPU and 512 MiB, subject to measurement and separate approval.
+
+## Optional Nextcloud source (Practice 0.0.39)
+
+Use the static library command above with `--nextcloud`. Set `--base` to
+the approved HTTPS installation root (including any simple installation
+prefix), excluding the DAV path, user and credentials. Keep the pinned
+`--address`. Inject these variables through a protected runtime environment
+available only to the service. Never put their values in URLs, command
+arguments, diagnostics, tracked files or browser configuration.
+
+- `PRACTICE_DAV_USER` is the service login and DAV user segment.
+- `PRACTICE_DAV_FOLDER` is the published folder relative to that user's root.
+  Use raw names separated by / with no leading or trailing slash. Spaces and
+  Unicode are encoded once. Escapes, dot segments and URL delimiters are rejected.
+- `PRACTICE_DAV_PASSWORD` is a dedicated revocable app password.
+
+The server uses [Nextcloud WebDAV GET](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/WebDAV/basic.html)
+under `remote.php/dav/files/{user}/{folder}/` with Basic authentication over
+verified TLS only. The same static response requirements and strict relative
+index paths apply. Missing credentials or failed discovery stop startup.
+Anonymous HTTP(S) and local configurations remain independent.
+
+Restrict the dedicated account to read-only published content using folder
+permissions. An app password grants no read-only guarantee. Keep editor-only
+deposits, independent preprocessing workspace, approved immutable publication
+(index last) and disposable private cache separate. Never mount Nextcloud
+internal storage. Authenticate musicians separately before any private pilot.
+
+Each new player page request checks the current authenticated index row and
+exact pinned song metadata, including cached and previously opened selections.
+Cold transfers recheck before publication. A denial, source outage or changed
+publication blocks that selection with 503 until restart. Refresh the catalogue
+by restarting. Existing media routes can still serve previously activated
+sessions until shutdown. Revocation cannot retract delivered bytes or erase
+the cache. Stop the service to invalidate active routes and apply the separate
+private cache retention policy. Do not assume instant revocation.
+
+For isolated tests run `python -B -m unittest discover -s tests -p test_nextcloud.py`
+from practice/. Only this fixture needs the OpenSSL CLI to issue a temporary
+loopback certificate. No OS trust or actual Nextcloud account is required.
