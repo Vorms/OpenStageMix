@@ -65,7 +65,7 @@ const log = {write(message) {
   panelLog.write(message);
   archive.append(panelLog.lines.at(-1));
 }};
-const loopPanel=mountLoopPanel($,()=>engine,refresh);
+const loopPanel=mountLoopPanel($,()=>engine,refresh,debug && Boolean(forcedFormat));
 const tabs = new PracticeTabs({
   scoreTab:$('tab-score'), mixerTab:$('tab-mixer'), mixerPanel:$('mixer-panel'),
   main:$('practice-main'), expand:$('expand-view')

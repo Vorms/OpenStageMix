@@ -24,5 +24,8 @@ test('score gestures move B, remove marks and respect song boundaries',()=>{
   tap(0,0);tap(4,0,4);tap(0,NaN);tap(3,3);
   panel.render({state:'ready'},false,false,'two');
   assert.deepEqual(panel.marks(),[NaN,NaN]);
+  assert.ok(get('loop-tools').hidden && get('loop-panel').hidden);
+  const numeric=mountLoopPanel(get,()=>engine,()=>{},true);
+  numeric.render({state:'ready'},false,false,'test');
   assert.equal(get('loop-panel').hidden,false);
 });

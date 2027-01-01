@@ -2,7 +2,7 @@
 import {loopRange} from './block-engine.js';
 
 /** Draft marks belong to this view. A alone selects a start. Only a valid pair can loop. */
-export function mountLoopPanel(get, current, refresh) {
+export function mountLoopPanel(get, current, refresh, numericTest=false) {
   const panel=get('loop-panel');
   if (!panel) return null;
   const el=id=>get('loop-'+id);
@@ -17,7 +17,7 @@ export function mountLoopPanel(get, current, refresh) {
     const available=!locked && !s?.networkWaiting &&
       (s?.state==='playing' || (s?.state==='ready' && !s.busy));
     const editable=available && (!active || paused || s.state==='ready');
-    get('loop-tools').hidden=panel.hidden=scoreAvailable;
+    get('loop-tools').hidden=panel.hidden=scoreAvailable || !numericTest;
     for (const key of ['a','b']) {
       el(key).disabled=!editable;
       el(key+'-here').disabled=!editable;

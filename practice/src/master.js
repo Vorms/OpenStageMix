@@ -55,9 +55,9 @@ function controls(context, master, verified, channels) {
   bars[0].parentElement.querySelector('b').textContent=channels===1?'Mono':'L';
   panel.hidden=false;
   const peaks=[0,0], until=[0,0], history=[];
-  let latched=false;
+  let latchTimer;
   function resetLatch() {
-    latched=false;
+    clearTimeout(latchTimer);
     outputStatus('Protected');
   }
   reset.onclick=resetLatch;
@@ -73,8 +73,11 @@ function controls(context, master, verified, channels) {
   }
   clear();
   return {clear,update(m) {
-    if (m.intervened) latched=true;
-    if (latched) outputStatus('LIMIT - check Master',true);
+    if (m.intervened) {
+      outputStatus('LIMIT - check Master',true);
+      clearTimeout(latchTimer);
+      latchTimer=setTimeout(resetLatch,3000);
+    }
     if (context.state!=='running'||context.currentTime-m.time>.25) return clear();
     history.push(m);
     if(history.length>6)history.shift();
@@ -91,6 +94,7 @@ function controls(context, master, verified, channels) {
     }
     reduction.textContent='In '+db(m.demand)+' dBFS - GR '+Math.abs(Number(db(m.minimum))).toFixed(1)+' dB';
   },dispose(){
+    clearTimeout(latchTimer);
     slider.disabled=true;
     slider.oninput=reset.onclick=null;
     panel.hidden=true;

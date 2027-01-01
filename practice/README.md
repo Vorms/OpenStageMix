@@ -14,7 +14,9 @@ A verified prepared set starts at 0 dB. Changing the Master is manual.
 
 Read the two output rows as held peak and RMS in dBFS. In shows requested
 peak and GR shows linked gain reduction. If LIMIT lights up, lower the Master
-and clear the indicator. Clearing never switches off protection. The ceiling
+and wait three seconds after the last intervention or clear the indicator.
+Protection stays on. Without a score the numeric A/B controls are hidden
+except in diagnostic mode with a forced test format and debug=1. The ceiling
 covers samples and cannot guarantee acoustic safety or intersample headroom.
 See [activation and output](docs/ARCHITECTURE.md#protected-output-0036)
 before preparing a private local instance. No instance is activated here.

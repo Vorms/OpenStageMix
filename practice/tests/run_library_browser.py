@@ -45,12 +45,23 @@ def check(browser, url):
         expect(page.locator('#start')).to_have_attribute('data-state','ready',timeout=30000)
         expect(page.locator('#master-panel input')).to_have_value(db)
         expect(page.locator('#tab-score')).to_be_hidden()
+        expect(page.locator('#loop-tools')).to_be_hidden()
+        expect(page.locator('#loop-panel')).to_be_hidden()
         expect(page.locator('#tracks')).to_contain_text('Alternate' if title=='Legacy' else '1 ')
         if title=='Prepared':
             expect(page.locator('#tracks')).not_to_contain_text('Alternate')
         expect(page.locator('#guard-status')).to_have_text('Protected')
         page.locator('#start').click()
         page.wait_for_function("document.querySelector('#master-panel meter').value > -60")
+        if title == 'Prepared':
+            badge = page.locator('#guard-status')
+            page.locator('.channel-level input').first.evaluate(
+                "(el)=>{el.value=1;el.dispatchEvent(new Event('input'))}")
+            expect(badge).to_contain_text('LIMIT')
+            page.locator('.channel-level button').first.click()
+            page.wait_for_timeout(1500)
+            expect(badge).to_contain_text('LIMIT', timeout=200)
+            expect(badge).to_have_text('Protected', timeout=2500)
         page.locator('#stop').click()
         page.get_by_role('link',name='Library').click()
     print('Protected selection and reload passed')
