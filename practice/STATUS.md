@@ -1296,3 +1296,20 @@ integer conversion. Explicit float resampling preserves the overshoot.
 Limits: estimated true peaks, heuristic review flags, FFmpeg-only decoder
 measurements and synthetic coverage. No listening claim, private song
 processing, browser output calibration or physical tests. Stop for review.
+
+## 2027-01-01 - Practice 0.0.38 / #24
+
+Base 024ee7fa97b764caf66a778142493bd2fc4be05b. Implementation
+256fe1808407867bdc5ec678c518ae2e73f27c2a including shared adapter 4ee0cd3.
+Windows PC, Python 3.13 and Node 24.14.1. Targeted checks during development:
+five synthetic HTTP library cases passed (discovery, cache, integrity, local
+selection, proxy and diagnostic policy), three existing library tests passed,
+symlink creation skipped on Windows. Standalone HTTP origin regression and
+version test passed. Internal loopback with simulated canonical headers only.
+No real TLS endpoint, device, NUC, deployment or acoustic validation. No new
+audio campaign. Proposed standing policy: select checks by changed interface
+and reuse accepted evidence for untouched playback paths. Review the static
+publisher contract and deployment assumptions before any separate pilot.
+
+Initial CI on c59ce08 found the group advertisement still at 0.0.37. Updated
+only its version literal. Targeted advertised-version test passed on Windows.

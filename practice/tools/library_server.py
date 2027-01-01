@@ -5,15 +5,16 @@ import hashlib
 import html
 import json
 import re
-import shutil
 import tempfile
 from collections import Counter
 from functools import partial
 from http.server import ThreadingHTTPServer
 from io import BytesIO
+from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from diagnostic_origin_proof import OriginProof
 from diagnostic_server import DiagnosticHandler, PRACTICE_ROOT, ReportStore
 
 
@@ -38,6 +39,10 @@ def metadata(path, limit=65536):
     with path.open('rb') as stream:
         raw = stream.read(limit + 1)
     require(len(raw) <= limit)
+    return parse_metadata(raw)
+
+
+def parse_metadata(raw):
     obj = json.loads(raw.decode('utf8'), object_pairs_hook=unique)
     require(isinstance(obj, dict))
     return obj
@@ -48,8 +53,7 @@ def label(value):
     return value
 
 
-def files(root):
-    m = metadata(root/'manifest.json')
+def grid(m):
     n, frames = m['block_count'], m['source_frames']
     require(type(n) is int and 2 <= n <= 120 and type(frames) is int and 0 < frames < 2**53)
     require(type(m['channels']) is int and type(m['played_source_frames']) is int)
@@ -72,22 +76,34 @@ def files(root):
     for fmt in formats:
         directory = 'blocks' if fmt == 'wav' else 'blocks-m4a'
         require(formats[fmt]['directory'] == directory)
-        folder = local(root/directory)
-        require(metadata(folder/'manifest.json') == m and
-                (folder/'manifest.json').read_bytes() == (root/'manifest.json').read_bytes())
         yield directory+'/manifest.json'
         if fmt == 'm4a':
             yield directory+'/probe.m4a'
         for b in range(n):
-            block = local(folder/f'block-{b:03}')
             for i in range(1, 17):
-                yield f'{directory}/{block.name}/track-{i:02}.{fmt}'
+                yield f'{directory}/block-{b:03}/track-{i:02}.{fmt}'
 
 
-def snapshot(entry, song, target):
+def files(root):
+    manifest = root/'manifest.json'
+    checked = set()
+    for name in grid(metadata(manifest)):
+        path = root/name
+        if path.parent not in checked:
+            local(path.parent)
+            checked.add(path.parent)
+        if name.endswith('/manifest.json'):
+            metadata(path)
+            require(path.read_bytes() == manifest.read_bytes())
+        yield name
+
+
+def snapshot(entry, song, target, expected=None):
     root = local(entry/'bundle')
     names = sorted(files(root))
-    target.mkdir()
+    copying = root != target
+    if copying:
+        target.mkdir()
     digest = hashlib.sha256()
     hashes = {}
     for name in names:
@@ -101,12 +117,16 @@ def snapshot(entry, song, target):
         if name.endswith('.m4a'):
             require(data[4:8] == b'ftyp')
         dest = target/name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(data)
+        if copying:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
         h = hashlib.sha256(data)
         digest.update(name.encode()+b'\0'+h.digest())
         hashes[name] = h.hexdigest()
-    require(sorted(files(target)) == names)
+    if copying:
+        require(sorted(files(target)) == names)
+    if expected is not None:
+        require(digest.hexdigest() == expected)
     formats = metadata(target/'manifest.json')['formats']
     for fmt, info in formats.items():
         size = sum((target/name).stat().st_size for name in names if name.endswith('.'+fmt))
@@ -120,7 +140,8 @@ def snapshot(entry, song, target):
         require(report['bundle_sha256'] == digest.hexdigest())
         pin = dict(bundle=digest.hexdigest(), analysis=song['analysis_sha256'],
                    wav=hashes['blocks/manifest.json'], m4a=hashes['blocks-m4a/manifest.json'])
-        (target/'audio-analysis.json').write_bytes(raw)
+        if copying:
+            (target/'audio-analysis.json').write_bytes(raw)
         names.append('audio-analysis.json')
     return names, pin
 
@@ -128,57 +149,101 @@ def snapshot(entry, song, target):
 INVALID = (ValueError, KeyError, TypeError, OSError, RecursionError, OverflowError)
 
 
+def published_id(song):
+    key = song['id']
+    require(isinstance(key, str) and str(UUID(key)) == key)
+    require(type(song['version']) is int and song['version'] == 1 and song['published'] is True)
+    return key
+
+
+def caption(song):
+    title = html.escape(label(song['title']))
+    if 'artist' in song:
+        title += ' &mdash; '+html.escape(label(song['artist']))
+    if 'revision' in song:
+        label(song['revision'])
+    return title
+
+
+def activation(prefix, target, names, pin):
+    routes = {}
+    template = (PRACTICE_ROOT/'blocks.html').read_text(encoding='utf8')
+    page = template.replace('<h1>OpenStageMix Practice ', '<h1><a href="/">Library</a> ')
+    media = prefix+'fixtures/'
+    if pin:
+        media += pin['bundle']+'/'
+        page = page.replace('name="practice-activation" content=""',
+                            "name=\"practice-activation\" content='"+json.dumps(pin)+"'")
+    routes[prefix+'blocks.html'] = page.encode()
+    routes.update({media+name: target/name for name in names})
+    return routes
+
+
 def discover(root, cache):
     candidates = []
     for entry in local(root).iterdir():
         try:
             song = metadata(local(entry)/'song.json', 4096)
-            key = song['id']
-            require(isinstance(key, str) and str(UUID(key)) == key)
-            require(type(song['version']) is int and song['version'] == 1 and song['published'] is True)
+            key = published_id(song)
             candidates.append((key, song, entry))
         except INVALID:
             continue
     counts = Counter(k for k, _, _ in candidates)
     routes, links = {}, []
-    template = (PRACTICE_ROOT/'blocks.html').read_text(encoding='utf8')
     for key, song, entry in candidates:
         try:
             require(counts[key] == 1)
-            title = html.escape(label(song['title']))
-            if 'artist' in song:
-                title += ' &mdash; '+html.escape(label(song['artist']))
-            if 'revision' in song:
-                label(song['revision'])
+            title = caption(song)
             target = cache/key
             names, pin = snapshot(entry, song, target)
         except INVALID:
             continue
         prefix = '/'+key+'/'+uuid4().hex+'/'
-        page = template.replace('<h1>OpenStageMix Practice ', '<h1><a href="/">Library</a> ')
-        media = prefix+'fixtures/'
-        if pin:
-            media += pin['bundle']+'/'
-            page = page.replace('name="practice-activation" content=""',
-                                "name=\"practice-activation\" content='"+json.dumps(pin)+"'")
-        routes[prefix+'blocks.html'] = page.encode()
-        routes.update({media+name: target/name for name in names})
+        routes.update(activation(prefix, target, names, pin))
         links.append(f'<li><a href="{prefix}blocks.html">{title}</a></li>')
-    routes['/'] = ('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width">'
-                   '<title>Practice library</title><style>body{font:18px system-ui;max-width:42rem;'
-                   'margin:2rem auto;padding:1rem}a{display:block;padding:1rem;color:#145780}</style>'
-                   '<h1>Practice library</h1><ul>'+''.join(sorted(links))+'</ul>').encode()
+    routes['/'] = catalogue(links)
     return routes
 
 
+def catalogue(links):
+    return ('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width">'
+                   '<title>Practice library</title><style>body{font:18px system-ui;max-width:42rem;'
+                   'margin:2rem auto;padding:1rem}a{display:block;padding:1rem;color:#145780}</style>'
+                   '<h1>Practice library</h1><ul>'+''.join(sorted(links))+'</ul>').encode()
+
+
+def private_address(value):
+    ip = IPv4Address(value)
+    require(ip.is_loopback or any(ip in IPv4Network(net) for net in
+                                  ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
+    return str(ip)
+
+
+def endpoint(bind, origin, proxy):
+    if origin is None:
+        require(bind == '127.0.0.1' and proxy is None)
+        return None
+    require(proxy and private_address(proxy) and private_address(bind))
+    return OriginProof(origin).origin.removeprefix('https://')
+
+
 class LibraryHandler(DiagnosticHandler):
+    def expected_origin(self, host):
+        return self.server.origin or super().expected_origin(host)
+
     def log_message(self, *args):
         pass
 
     def parse_request(self):
         if not super().parse_request():
             return False
-        if self.headers.get('Host') != '127.0.0.1:'+str(self.server.server_port):
+        host = self.server.canonical or '127.0.0.1:'+str(self.server.server_port)
+        origins = self.headers.get_all('Origin', [])
+        if (self.headers.get_all('Host') != [host]
+                or origins and origins != [self.expected_origin(host)]
+                or self.server.proxy and self.client_address[0] != self.server.proxy
+                or any(k.lower() == 'forwarded' or k.lower().startswith('x-forwarded-')
+                       for k in self.headers)):
             self.send_error(403)
             return False
         prefix = '/'.join(self.path.split('/')[:3])+'/'
@@ -190,6 +255,10 @@ class LibraryHandler(DiagnosticHandler):
 
     def send_head(self):
         path = self.path.partition('?')[0]
+        if self.server.remote and path in self.server.remote.entries:
+            if not self.server.remote.activate(path, self.server.routes):
+                self.send_error(503)
+                return None
         item = self.server.routes.get(path)
         if item is None:
             self.send_error(404)
@@ -204,26 +273,40 @@ class LibraryHandler(DiagnosticHandler):
         return BytesIO(data)
 
 
-def make_server(root, cache, logs, port):
+def make_server(root, cache, logs, port, **options):
     require(not cache.resolve().is_relative_to(root.resolve()))
     require(not logs.resolve().is_relative_to(root.resolve()) and not root.resolve().is_relative_to(logs.resolve()))
-    routes = discover(root, cache)
+    return serve(discover(root, cache), logs, port, **options)
+
+
+def serve(routes, logs, port, *, bind='127.0.0.1', origin=None, proxy=None, remote=None):
+    canonical = endpoint(bind, origin, proxy)
     for path in [PRACTICE_ROOT/'score-first.css', PRACTICE_ROOT/'connectivity.txt',
                  *(PRACTICE_ROOT/'src').glob('*.js')]:
         routes['/'+path.relative_to(PRACTICE_ROOT).as_posix()] = path
-    server = ThreadingHTTPServer(('127.0.0.1', port), partial(
+    server = ThreadingHTTPServer((bind, port), partial(
         LibraryHandler, store=ReportStore(logs), directory=PRACTICE_ROOT))
+    server.canonical, server.origin, server.proxy = canonical, origin, proxy
+    server.remote = remote
     server.routes = routes
     return server
+
+
+def server_options(parser):
+    parser.add_argument('--bind', default='127.0.0.1')
+    parser.add_argument('--origin')
+    parser.add_argument('--proxy')
+    parser.add_argument('--logs', type=Path, required=True)
+    parser.add_argument('--port', type=int, default=18037)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('library', type=Path)
-    parser.add_argument('--logs', type=Path, required=True)
-    parser.add_argument('--port', type=int, default=18037)
+    server_options(parser)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        with make_server(args.library.absolute(), Path(tmp), args.logs, args.port) as server:
-            print(f'http://127.0.0.1:{server.server_port}/', flush=True)
+        with make_server(args.library.absolute(), Path(tmp), args.logs, args.port,
+                         bind=args.bind, origin=args.origin, proxy=args.proxy) as server:
+            print(args.origin or f'http://127.0.0.1:{server.server_port}/', flush=True)
             server.serve_forever()

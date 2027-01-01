@@ -202,7 +202,7 @@ def fixtures(directory, fmt):
 def settings(song, fmt, frame, tempo, pitch):
     require(fmt in ('wav','m4a') and type(frame) is int and 0<=frame<30*48000)
     require(tempo in range(50,126,5) and pitch in range(-6,7))
-    return dict(song=song,format=fmt,version='0.0.37',frame=frame,tempo=tempo,pitch=pitch)
+    return dict(song=song,format=fmt,version='0.0.38',frame=frame,tempo=tempo,pitch=pitch)
 
 
 if __name__=='__main__':
