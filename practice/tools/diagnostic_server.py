@@ -159,13 +159,16 @@ class DiagnosticHandler(SimpleHTTPRequestHandler):
         if not self.serve_probe():
             super().do_HEAD()
 
+    def expected_origin(self, host):
+        return "http://" + host
+
     def do_POST(self):
         if self.path != "/api/diagnostics":
             self.reply(404, {"error": "Unknown endpoint"})
             return
         host = self.headers.get("Host")
-        if not host or self.headers.get("Origin") != "http://" + host:
-            self.reply(403, {"error": "Same-origin HTTP upload required"})
+        if not host or self.headers.get("Origin") != self.expected_origin(host):
+            self.reply(403, {"error": "Same-origin upload required"})
             return
         if self.headers.get_content_type() != "application/json":
             self.reply(415, {"error": "Expected application/json"})
