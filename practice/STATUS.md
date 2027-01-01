@@ -1192,3 +1192,41 @@ on both WAV and M4A after playback ends. The highlight remains visible
 instead of hiding. Later assertions in that script were not reached.
 No change to the assertion or highlight behavior. Review separately before
 any correction. Check the draft PR for Actions results and maintainer review.
+
+## 2026-12-31 - OpenStagePreprocessor 0.0.35 (#18), offline only
+
+Tested implementation `369b111944938026aacb72c09c85b127184e472b`,
+based on `c323d0993a17f64ffe066d727232e0a49d604b4d` (#17).
+The player remains at 0.0.34 including its previous attenuation.
+No player implementation, HMI, deployment, merge or directory migration.
+
+See [CLI and measurement contract](tools/preprocessor/README.md).
+Opt-in analysis and common-gain modes use the existing Python entry point.
+The optional private sidecar binds readback results to the delivered files.
+The gain has already been applied to the audio. Future playback must not
+apply it again. No playback protection for arbitrary changes is implied.
+
+Windows, Python 3.12.14 (PYTHONUTF8=1), FFmpeg/ffprobe 9.1 essentials,
+Node 24.14.1. From practice, with both media tools on PATH:
+
+- `python -B -m unittest discover -s tests -p "test_offline_levels.py" -v`
+  passed 13 tests with real FFmpeg enabled. These include a deterministic
+  injected post-encode failure as well as real AAC readback.
+- `python -B -m unittest discover -s tests -p "test_*.py"` passed 68/68.
+- `npm test` passed 151/151. Existing GitHub Actions run on the draft PR.
+  Codec integration requires FFmpeg; local evidence includes those cases.
+
+Only synthetic test inputs. In an additional encoder experiment, generate
+a mono WAV with `ffmpeg -f lavfi -i sine=frequency=1000:r=48000:d=5.4 -af volume=4 tone.wav`
+in an empty external test directory. Run the CLI with that input,
+`--full-song --apply-common-gain` and a different new output per trial.
+With `--reserve-db 0`, decoded AAC reached -2.834684 dBTP and preparation
+correctly refused publication. The default 0.5 dB reserve applied +2.52 dB,
+yielding -3.502893 dBTP WAV and -3.371794 dBTP decoded AAC. Different
+encoder builds may give different results. The meter test also checks
+an above-full-scale interpolated peak that was initially masked by implicit
+integer conversion. Explicit float resampling preserves the overshoot.
+
+Limits: estimated true peaks, heuristic review flags, FFmpeg-only decoder
+measurements and synthetic coverage. No listening claim, private song
+processing, browser output calibration or physical tests. Stop for review.

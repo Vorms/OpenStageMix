@@ -124,6 +124,31 @@ class FixtureWriter:
                 self.aac_bytes += encode(target, encoded, self.ffmpeg)
 
 
+def new_output(directory):
+    """Apply the same private destination policy to all CLI modes."""
+    requested_output = Path(directory)
+    if requested_output.is_symlink():
+        raise ValueError("Output must not be a symbolic link")
+    output = requested_output.resolve()
+    project = Path(__file__).resolve().parents[3]
+    private = project / "practice" / "fixtures"
+    if output.is_relative_to(project) and not output.is_relative_to(private):
+        raise ValueError("Repository-local imports must be under practice/fixtures")
+    if output.exists():
+        raise ValueError("Output exists; preserve or rename the previous bundle")
+    return output
+
+
+def write_manifest(stage, manifest):
+    manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+    # Keep each format's metadata beside its audio so activation moves
+    # them together; root copy remains the operator-facing manifest.
+    (stage / "manifest.json").write_text(manifest_text, encoding="utf-8")
+    for info in manifest["formats"].values():
+        (stage / info["directory"] / "manifest.json").write_text(
+            manifest_text, encoding="utf-8")
+
+
 class Preprocessor:
     """Create an all-or-nothing private import bundle from aligned stems.
 
@@ -138,16 +163,7 @@ class Preprocessor:
     def prepare(self, paths, output, seconds=30, with_aac=True, downmix_stereo=False):
         """Return the JSON manifest; publish output only after all tracks succeed."""
         paths = validate_inputs(paths, seconds)
-        requested_output = Path(output)
-        if requested_output.is_symlink():
-            raise ValueError("Output must not be a symbolic link")
-        output = requested_output.resolve()
-        project = Path(__file__).resolve().parents[3]
-        private = project / "practice" / "fixtures"
-        if output.is_relative_to(project) and not output.is_relative_to(private):
-            raise ValueError("Repository-local imports must be under practice/fixtures")
-        if output.exists():
-            raise ValueError("Output exists; preserve or rename the previous bundle")
+        output = new_output(output)
         stems = [self.converter.inspect(path) for path in paths]
         if not downmix_stereo and any(stem.channels == 2 for stem in stems):
             raise ValueError("Stereo stems require explicit --downmix-stereo consent")
@@ -178,13 +194,7 @@ class Preprocessor:
             for number in range(len(stems) + 1, TRACKS + 1):
                 writer.write_track(number)
             manifest = self._manifest(stems, expected_frames, seconds, writer)
-            manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
-            # Keep each format's metadata beside its audio so activation moves
-            # them together; root copy remains the operator-facing manifest.
-            (stage / "manifest.json").write_text(manifest_text, encoding="utf-8")
-            for info in manifest["formats"].values():
-                (stage / info["directory"] / "manifest.json").write_text(
-                    manifest_text, encoding="utf-8")
+            write_manifest(stage, manifest)
             if output.exists():
                 raise ValueError("Output appeared during import; refusing replacement")
             stage.rename(output)

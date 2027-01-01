@@ -358,6 +358,15 @@ python tests/run_block_browser.py --format m4a --channel chrome
 The first remains the default WAV CI test. The second requires the M4A
 fixtures and a locally installed Chrome; report AAC results separately.
 
+## OpenStagePreprocessor v0.0.35 - optional offline levels
+
+[Offline CLI, measurement method and private metadata](tools/preprocessor/README.md).
+Use `--full-song --analyze-only` to measure a song or explicitly opt into
+`--full-song --apply-common-gain` to create a new verified WAV/AAC bundle.
+Both modes use the existing Python entry point. Without a mode flag, the
+original preparation behavior applies. The player stays at v0.0.34. Its
+current attenuation is outside the offline acceptance measurement.
+
 ## Local music preprocessor (v0.0.4, approved isolated experiment)
 
 Download and extract authorized stems yourself, **outside the public repository**.
