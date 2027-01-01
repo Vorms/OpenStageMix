@@ -12,7 +12,7 @@ function fakeContext(channels=2) {
   const context={state:'suspended',currentTime:0,destination:{channelCount:channels},
     createGain(){const n=node();n.gain={value:1,calls:[],setValueAtTime(v,t){this.value=v;this.calls.push(['set',v,t]);},
       cancelScheduledValues(t){this.calls.push(['cancel',t]);},
-      setTargetAtTime(v,t,tau){this.value=v;this.calls.push(['target',v,t,tau]);}};return n;},
+      linearRampToValueAtTime(v,t){this.value=v;this.calls.push(['linear',v,t]);},setTargetAtTime(v,t,tau){this.value=v;this.calls.push(['target',v,t,tau]);}};return n;},
     createChannelMerger(n){assert.equal(n,2);return node();}};
   return {context,nodes};
 }
@@ -35,8 +35,8 @@ test('stereo graph uses one merger, centre unity, exclusive left/right and indep
   assert.equal(router.branches[1].right.gain.value,1);
   context.state='running';context.currentTime=2;
   router.setRoute(0,'right');
-  assert.deepEqual(left.gain.calls.at(-1),['target',0,2,.005]);
-  assert.deepEqual(right.gain.calls.at(-1),['target',1,2,.005]);
+  assert.deepEqual(left.gain.calls.at(-1),['linear',0,2.005]);
+  assert.deepEqual(right.gain.calls.at(-1),['linear',1,2.005]);
   assert.throws(()=>router.setRoute(0,'invalid'),RangeError);
   assert.throws(()=>router.setRoute(-1,'left'),RangeError);
   router.dispose();assert.ok(nodes.every(n=>n.connections.length===0));

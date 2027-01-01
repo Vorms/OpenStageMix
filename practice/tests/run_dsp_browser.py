@@ -9,7 +9,7 @@ async ([tempo,steps])=>{
  const c=new OfflineAudioContext(2,48000*12,48000);
  const merger=c.createChannelMerger(2);
  merger.connect(c.destination);
- const bus=await prepareBus(c,{merger},tempo,steps);
+ const bus=await prepareBus(c,{merger,destination:c.destination},tempo,steps);
  const release=bus.connect(()=>{throw Error('processor failed')});
  // Two contiguous five-second tone blocks on 16 aligned mono sources.
  for(let block=0;block<2;block++) {

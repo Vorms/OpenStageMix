@@ -3,11 +3,12 @@ import argparse
 from playwright.sync_api import sync_playwright, expect
 
 WATCH = """
-window.graph = {processors:0, modules:0, direct:0, rates:[]};
+window.graph = {guards:0, processors:0, modules:0, direct:0, rates:[]};
 const connect = AudioNode.prototype.connect;
 AudioNode.prototype.connect = function(dest,...args) {
-  if (dest === this.context.destination && this instanceof ChannelMergerNode) graph.direct++;
-  if (window.AudioWorkletNode && dest instanceof AudioWorkletNode) graph.processors++;
+  if (dest instanceof GainNode && this instanceof ChannelMergerNode) graph.direct++;
+  if (this instanceof AudioWorkletNode && dest === this.context.destination) graph.guards++;
+  if (this instanceof ChannelMergerNode && dest instanceof AudioWorkletNode) graph.processors++;
   return connect.call(this,dest,...args);
 };
 const start = AudioBufferSourceNode.prototype.start;
@@ -28,7 +29,7 @@ def check(page):
     page.locator('#start').click()
     expect(page.locator('#start')).to_have_attribute('data-state','playing')
     graph = page.evaluate('graph')
-    assert graph['direct'] == 1 and not graph['modules'] and not graph['processors'], graph
+    assert graph['direct'] == 1 and graph['guards'] == graph['modules'] == 1 and not graph['processors'], graph
     assert len(graph['rates']) >= 16 and set(graph['rates']) == {1}, graph
     page.locator('#stop').click()
 
@@ -45,7 +46,7 @@ if __name__ == '__main__':
             page.on('request',lambda req: paths.append(req.url))
             page.goto(args.url+'?test='+fmt+'&buffer=auto&parallel=8')
             check(page)
-            assert not any('worklet' in path or 'pitch' in path for path in paths)
+            assert not any('shift-worklet' in path or 'pitch' in path for path in paths)
             print(fmt, 'direct merger, unity rate, no DSP loaded')
             page.close()
         browser.close()

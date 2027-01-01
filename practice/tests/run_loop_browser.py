@@ -25,13 +25,12 @@ window.attachMeter=async()=>{
 };
 AudioNode.prototype.connect=function(dest,...rest) {
   const result=connect.call(this,dest,...rest);
-  if(dest===this.context.destination &&
-      (this instanceof ChannelMergerNode || this instanceof AudioWorkletNode)){
+  if(dest===this.context.destination && this instanceof AudioWorkletNode){
     output=this;
-    if(this instanceof AudioWorkletNode){
-      ab.created++;ab.peakDSP=Math.max(ab.peakDSP,++ab.dsp);
-    }
     if(tap)connect.call(this,tap);
+  }
+  if(this instanceof AudioWorkletNode && dest instanceof GainNode){
+    ab.created++;ab.peakDSP=Math.max(ab.peakDSP,++ab.dsp);
     active.add(this);
   }
   return result;
@@ -40,7 +39,7 @@ AudioNode.prototype.disconnect=function(...args) {
   if(active.delete(this)){
     if(this instanceof AudioBufferSourceNode)ab.live--;
     if(this instanceof AudioWorkletNode)ab.dsp--;
-    if(tap && args[0]===this.context.destination)disconnect.call(this,tap);
+
   }
   return disconnect.apply(this,args);
 };

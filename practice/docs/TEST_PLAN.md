@@ -667,3 +667,17 @@ keyboard isolation, zero demo requests, rejected association, failed notation
 import and image error. Verify demo navigation, zoom and follow, numeric A/B
 without a score and note A/B with the demo. Report the existing end-of-score
 highlight assertion separately and keep it enabled.
+
+## Protected player 0.0.36
+
+Run npm test and Python discovery. With the synthetic block server on loopback,
+run python tests/run_master_browser.py --url http://127.0.0.1:18034/blocks.html
+and optionally pass --synthetic with a fresh directory from preprocess_song.py
+--full-song --apply-common-gain on an 11 s mono 500 Hz sine at 48 kHz made
+by FFmpeg lavfi sine with default amplitude. Expect unity in both formats,
+linked overload at +6, working reset and mute, and -30.1 with a bad digest.
+Check first-frame and boundary impulses at both rates. Compare Chrome handler
+time to 128 frames, keeping offline throughput separate from wall times.
+Repeat bypass, DSP, block outages, score, loop and loaded group tests.
+Check physical latency, secure tablet support, listening and sustained CPU
+on target hardware before acceptance.

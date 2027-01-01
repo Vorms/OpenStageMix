@@ -23,14 +23,14 @@ test('all 16 nodes receive the same timestamp and offset', () => {
   assert.equal(e.start(.25,.125),10.125);
   assert.deepEqual(scheduled,Array.from({length:16},()=>[10.125,.25]));
 });
-test('gain normalization, mute and solo', () => {
-  assert.deepEqual(effectiveGains([1,.5],[false,false],[false,false]),[.5,.25]);
-  assert.deepEqual(effectiveGains([1,1],[true,false],[true,true]),[0,.5]);
-  assert.deepEqual(effectiveGains([1,1],[false,false],[true,false]),[.5,0]);
+test('independent gains, mute and solo', () => {
+  assert.deepEqual(effectiveGains([1,.5],[false,false],[false,false]),[10**.3,1]);
+  assert.deepEqual(effectiveGains([1,1],[true,false],[true,true]),[0,10**.3]);
+  assert.deepEqual(effectiveGains([1,1],[false,false],[true,false]),[10**.3,0]);
 });
 test('independent controls and input validation', () => {
   const {context}=fakeContext(); const e=new PracticeEngine(context,buffers);
-  e.setLevel(3,1); assert.equal(e.gains[3].gain.value,1/16);
+  e.setLevel(3,1); assert.equal(e.gains[3].gain.value,10**.3);
   e.setSolo(3,true); assert.equal(e.gains[4].gain.value,0);
   e.setMute(3,true); assert.equal(e.gains[3].gain.value,0);
   assert.throws(()=>e.setLevel(16,1)); assert.throws(()=>e.setLevel(0,NaN));
@@ -60,7 +60,7 @@ test('engine diagnostics tap does not modify original routing or scheduling', ()
   assert.equal(analyser.channelCount,1);
   assert.equal(engine.start(),10.1);
   assert.deepEqual(scheduled,[[10.1,0],[10.1,0]]);
-  assert.equal(engine.gains[0].gain.value,.25);
+  assert.equal(engine.gains[0].gain.value,1);
   assert.match(logs.find(s=>s.includes('Track 1:')), /start accepted/);
   const meter=engine.sampleOutput();
   assert.equal(meter.peak,.5);
@@ -69,7 +69,7 @@ test('engine diagnostics tap does not modify original routing or scheduling', ()
   assert.equal(meter.rms,Math.sqrt((.25**2+.5**2)/32768));
   assert.match(logs.at(-1), /Mix probe:.*nonzero=2\/32768/);
   engine.setMute(0,true);
-  assert.match(logs.at(-1), /Effective gains: 0.00000, 0.25000/);
+  assert.match(logs.at(-1), /Effective gains: 0.00000, 1.00000/);
   created[0].onended();
   assert.match(logs.at(-1), /Track 1 ended.*remaining=1/);
   engine.dispose();
@@ -104,4 +104,17 @@ test('failure connecting a diagnostic tap preserves destination connections', ()
   engine.start();
   assert.equal(scheduled.length,2);
   engine.dispose();
+});
+
+test('slot count, cancellation and selecting a subset never renormalize active channels',()=>{
+  for(const n of [1,11,16]){
+    const levels=Array(n).fill(.5), muted=Array(n).fill(false), solo=Array(n).fill(false);
+    const gains=effectiveGains(levels,muted,solo);
+    assert.deepEqual(gains,Array(n).fill(1));
+    if(n>1)assert.equal(gains[0]-gains[1],0);
+    solo[0]=true;
+    assert.deepEqual(effectiveGains(levels,muted,solo),[1,...Array(n-1).fill(0)]);
+    muted[0]=true;
+    assert.deepEqual(effectiveGains(levels,muted,solo),Array(n).fill(0));
+  }
 });

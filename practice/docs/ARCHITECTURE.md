@@ -3,8 +3,8 @@
 Phase 0 runs inside a browser served by a static HTTP server.
 Local File -> decodeAudioData -> synchronized AudioBufferSourceNode ->
 per-track GainNode -> shared output. Start uses one AudioContext timestamp
-and offset for all tracks. Gains are divided by track count for conservative
-headroom; solo does not amplify. Stop/restart creates fresh sources.
+and offset for all tracks. Channel gains are independent of track count.
+Solo does not amplify. Stop/restart creates fresh sources.
 
 Full decoding provides a reference for later chunked playback. Float32
 PCM memory is frames × channels × 4 bytes plus decoder/browser overhead.
@@ -531,3 +531,37 @@ identity and revision, and checked for resource availability and compatible
 timing before enabling follow or note seeking. Clear the prior association
 before switching songs. Absent or invalid links leave the mixer available.
 There is no filename inference, general link schema or importer in this stage.
+
+## Protected output 0.0.36
+
+Both pages feed one manual Master followed by one terminal AudioWorklet.
+Block playback routes mono stems to L, both or R before optional DSP.
+The dry path skips pitch processing but always uses the same protected sink.
+Local files retain native mono/stereo mixing. Engine probes are upstream
+diagnostics. Only the terminal processor supplies output meter values.
+No source clock, block size, DSP compensation or collective deadline changes.
+
+For slider x through 0.5, amplitude is (2x)^3. Above it the gain in dB is
+12(x - 0.5). Mute and solo gate channels without redistribution. Changed
+parameters ramp linearly over 5 ms during playback. The linked limiter uses
+the larger absolute sample to constrain both channels to -2 dBFS immediately.
+It holds for 10 ms then releases with a 100 ms time constant. It stores no
+future audio. The state survives block boundaries and transport operations.
+Packets at about 20 Hz carry peaks, energy and minimum gain. RMS spans up
+to six packets and peak hold lasts one second. A fault disconnects output.
+No insecure, unsupported or unprotected fallback is provided.
+
+### Private activation
+
+The trusted operator verifies the complete 0.0.35 bundle fingerprint offline,
+including media, then serves that immutable tree at fixtures/<bundle>/ on
+the same origin. In a private copy of blocks.html only, set the content of
+the practice-activation meta element to a JSON object with four lowercase
+64-digit hex strings. Use bundle for the verified bundle_sha256, analysis
+for the SHA-256 of raw audio-analysis.json bytes, wav for blocks/manifest.json
+and m4a for blocks-m4a/manifest.json. Use single quotes around the attribute.
+Never commit the descriptor, media or sidecar. Replace the revision atomically
+and reload the page for each change. The browser checks pinned metadata and
+all eligible manifests, without rehashing streamed audio. Mutable storage
+breaks this trust model. A missing or mismatched proof cannot grant unity.
+The applied scalar is checked for consistency and never enters the signal path.

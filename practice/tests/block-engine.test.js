@@ -99,10 +99,10 @@ test('wrong decoded block fails before scheduling; gain controls persist across 
   const engine=new BlockEngine(context,{tracks:2,totalBlocks:3,loadBlock:async()=>fakeBlock(2)});
   engine.setTrack(0,'level',1); engine.setTrack(1,'mute',true);
   await engine.start();
-  assert.equal(engine.gains[0].gain.value,.5);
+  assert.equal(engine.gains[0].gain.value,10**.3);
   assert.equal(engine.gains[1].gain.value,0);
   engine.setTrack(0,'solo',true);
-  assert.equal(engine.gains[0].gain.value,.5);
+  assert.equal(engine.gains[0].gain.value,10**.3);
   engine.dispose();
 });
 

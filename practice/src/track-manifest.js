@@ -50,30 +50,45 @@ export function validatePlaybackManifest(manifest, format) {
 }
 
 /** Metadata only, no audio; same format directory and bounded response size. */
-export async function loadTrackManifest(format, fetcher = fetch, signal) {
+export async function loadTrackManifest(format, fetcher = fetch, signal, pin = null) {
   if (!Object.hasOwn(DIRECTORY, format)) throw new Error('Unknown fixture format.');
   const response = await fetcher(`./fixtures/${DIRECTORY[format]}/manifest.json`,
     {cache:'no-store', signal});
   if (response.status === 404) return null; // existing synthetic fixture
   if (!response.ok) throw new Error(`Metadata HTTP ${response.status}`);
+  const raw=await readBounded(response, MAX_BYTES);
+  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
+  const manifest=validatePlaybackManifest(data,format);
+  if (pin) {
+    manifest.schema=data.schema_version;
+    manifest.digest=await sha256(raw).catch(()=>null);
+  }
+  return manifest;
+}
+
+export async function sha256(bytes) {
+  const hash=await crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+export async function readBounded(response, limit) {
   const length = response.headers.get('Content-Length');
-  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_BYTES))
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > limit))
     throw new Error('Manifest too large.');
   // Bound actual body too, including responses with missing Content-Length.
   const reader = response.body?.getReader();
   if (!reader) throw new Error('Missing manifest body.');
-  const decoder = new TextDecoder('utf-8', {fatal:true});
-  let bytes = 0, body = '';
+  const body=new Uint8Array(limit);
+  let bytes=0;
   try {
     while (true) {
       const {done,value} = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_BYTES) throw new Error('Manifest too large.');
-      body += decoder.decode(value,{stream:true});
+      if (bytes > limit) throw new Error('Manifest too large.');
+      body.set(value,bytes-value.byteLength);
     }
-    body += decoder.decode();
-    return validatePlaybackManifest(JSON.parse(body),format);
+    return body.subarray(0,bytes);
   } finally {
     try { await reader.cancel(); } catch { /* response already closed */ }
     reader.releaseLock();

@@ -2,6 +2,7 @@
 import {TransientHttpError, abortableDelay} from './http-recovery.js';
 import {RecoveryBudget, RECOVERY_STABLE_SECONDS} from './recovery-budget.js';
 import {NetworkWindow, NETWORK_WINDOW_MS, REBUILD_WINDOW_MS, NETWORK_PROBE_INTERVAL_MS} from './server-availability.js';
+import {setSmooth} from './mixer-law.js';
 import {effectiveGains} from './engine.js';
 import {TrackOutputRouter} from './track-output-router.js';
 import {AdaptiveBuffer} from './adaptive-buffer.js';
@@ -31,7 +32,7 @@ const SECOND_RECOVERY_BACKOFF = 10; // default 0.5 s, then 5 s
  * of all tracks and honor abort between asynchronous operations.
  */
 export class BlockEngine {
-  constructor(context, {tracks = 16, totalBlocks, loadBlock, initialTarget = () => MAX_BLOCKS_IN_MEMORY, log = () => {}, maxRecoveries = 0, recoveryDelayMs = 500, recoveryNow = ()=>performance.now(),
+  constructor(context, {destination = context.createGain(), tracks = 16, totalBlocks, loadBlock, initialTarget = () => MAX_BLOCKS_IN_MEMORY, log = () => {}, maxRecoveries = 0, recoveryDelayMs = 500, recoveryNow = ()=>performance.now(),
       probeServer = null, networkTimeoutMs = NETWORK_WINDOW_MS, networkRebuildMs = REBUILD_WINDOW_MS, probeIntervalMs = NETWORK_PROBE_INTERVAL_MS, adaptiveBuffer=false, loadNow=()=>performance.now()}) {
     if (context.sampleRate !== BLOCK_RATE || !Number.isInteger(tracks) || tracks < 1 || tracks > 16 ||
         !Number.isInteger(totalBlocks) || totalBlocks < 2 || totalBlocks > 120 ||
@@ -67,7 +68,7 @@ export class BlockEngine {
     this.muted = Array(tracks).fill(false);
     this.solo = Array(tracks).fill(false);
     this.gains = Array.from({length: tracks}, () => context.createGain());
-    this.outputRouter = new TrackOutputRouter(context,this.gains);
+    this.outputRouter = new TrackOutputRouter(context,this.gains,destination);
     this.updateGains();
     this.state = 'idle';
     this.run = null;
@@ -85,8 +86,9 @@ export class BlockEngine {
   }
   write(message) { try { this.log(message); } catch { /* diagnostics only */ } }
   updateGains() {
+    const now=this.context.currentTime;
     effectiveGains(this.levels, this.muted, this.solo).forEach((value, i) =>
-      this.gains[i].gain.setValueAtTime(value, this.context.currentTime));
+      setSmooth(this.gains[i].gain,value,this.context,now));
   }
   setTrack(i, property, value) {
     if (!Number.isInteger(i) || i < 0 || i >= this.tracks) throw new RangeError('Invalid track');

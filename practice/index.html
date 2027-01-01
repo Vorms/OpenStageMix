@@ -9,9 +9,21 @@ main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px
 #start[data-playback="active"]{background:#176b38;color:white;border:2px solid #11522b}
 #start[data-playback="waiting"]{background:#855900;color:white;border:2px solid #654400}
 #diagnostic-log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto;background:#17212d;color:#edf3fa;padding:.75rem;font:12px/1.5 ui-monospace,monospace}
+#master-panel{background:#f3f7fb;border:1px solid #c7d6e4;border-radius:.6rem;padding:.6rem;margin:.5rem 0;font-variant-numeric:tabular-nums}
+.master-row,.meter-row:not([hidden]){display:flex;align-items:center;gap:.4rem}
+.master-row{flex-wrap:wrap;justify-content:space-between}
+.master-row input,.meter-row meter{min-width:4rem;flex:1}
+.meter-row b{min-width:1rem}
+.meter-row .reading{font:13px monospace;min-width:15ch;text-align:right}
+.meter-row meter{height:1.2rem}
+#guard-status{color:#16613a;font-size:.8rem}
+#guard-status.warning{background:#9c2517;color:white;padding:.15rem .35rem;border-radius:.25rem}
+.channel-level{display:flex;align-items:center;min-width:0;gap:.2rem;flex-wrap:wrap}
+.channel-level input{min-width:3rem;flex:1;width:100%}
+.channel-level button{min-width:6em;font-size:.8rem;font-variant-numeric:tabular-nums}
 </style>
 <main><h1>Practice · Phase 0</h1>
-<p><small id="practice-version">Version unavailable</small></p>
+<p><small id="guard-status" role="status"></small> <small id="practice-version">Version unavailable</small></p>
 <p>Select 1–16 aligned local WAV or M4A files. Files remain on this device. Start at low listening volume.</p>
 <label>Audio files <input id="files" type="file" accept="audio/*,.wav,.m4a" multiple></label>
 <p><button id="demo" type="button">Load demo (3 tracks)</button></p>
@@ -20,6 +32,18 @@ main{background:white;border:1px solid #dce2e9;padding:1.5rem;border-radius:12px
 <p id="status" role="status">No files loaded.</p>
 <button id="start" disabled>Play</button> <button id="stop" disabled>Stop</button>
 <section aria-labelledby="diagnostics-title"><h2 id="diagnostics-title">Diagnostic log</h2><button id="clear-log" type="button">Clear log</button><pre id="diagnostic-log" tabindex="0" aria-label="Diagnostic messages"></pre></section>
+<section id="master-panel" hidden aria-label="Master output">
+  <div class="master-row">
+    <label for="master-level">Master</label>
+    <input id="master-level" type="range" min="-60.1" max="0" step="0.1" disabled>
+    <output for="master-level"></output>
+    <small class="origin"></small>
+  </div>
+  <small>Output &middot; peak hold / RMS (dBFS)</small>
+  <div class="meter-row"><b>L</b><meter aria-label="Left or mono output" min="-60" max="0" value="-60"></meter><span class="reading"></span></div>
+  <div class="meter-row"><b>R</b><meter aria-label="Right output" min="-60" max="0" value="-60"></meter><span class="reading"></span></div>
+  <div class="master-row"><small class="reduction"></small><button type="button">Clear LIMIT</button></div>
+</section>
 <section id="tracks" aria-label="Track controls"></section>
 </main>
 <script type="module" src="./src/app.js"></script>

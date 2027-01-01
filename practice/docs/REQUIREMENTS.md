@@ -193,3 +193,10 @@ demo assets. Keep numeric A/B controls, routing and transport available.
 Only a single explicit Old 100th selection with matching isolated metadata
 can activate the score. Failed notation leaves valid audio usable.
 Discard the previous presentation on navigation or reload.
+
+## Player 0.0.36
+
+Require unity at midpoint regardless of populated slots, +6 dB maximum,
+manual Master, visible stereo metering and persistent overload indication.
+Never reapply a prepared scalar. Fail silent without protected mono or stereo
+output. Preserve scheduling, PCM budgets, transport, group and DSP semantics.

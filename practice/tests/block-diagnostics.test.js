@@ -21,12 +21,12 @@ test('observer preserves gain routing and values, returns same PCM, polls and di
   const e=new BlockEngine(context,{tracks:2,totalBlocks:2,loadBlock:async()=>[]});
   const d=new BlockAudioDiagnostics(e,m=>log.push(m),()=>time);
   assert.deepEqual(e.gains[0].targets,[e.outputRouter.branches[0].left,e.outputRouter.branches[0].right,analyser]);
-  assert.equal(e.gains[0].gain.value,.25);
+  assert.equal(e.gains[0].gain.value,1);
   const buffers=[{getChannelData:()=>new Float32Array([0,.5,-.5,0])}];
   assert.equal(d.decoded(0,buffers),buffers);
   assert.ok(log.some(x=>x.includes('T1: peak=0.500000 RMS=0.353553')));
   e.setTrack(0,'mute',true); d.gains('mute');
-  assert.ok(log.some(x=>x.includes('targets=[0.00000, 0.25000]')));
+  assert.ok(log.some(x=>x.includes('targets=[0.00000, 1.00000]')));
   d.poll(); d.poll(); time=1000; d.poll();
   assert.equal(reads,2);
   d.dispose(); d.dispose();

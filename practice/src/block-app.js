@@ -8,11 +8,13 @@ import {createM4aLoader} from './m4a-block-loader.js';
 import {DiagnosticLog} from './diagnostics.js';
 import {BlockAudioDiagnostics, contextDetails} from './block-diagnostics.js';
 import {ReportLog, sendReport} from './report-log.js';
+import {activationPin, revisionFetch, loadAnalysis, verifiedReference} from './activation.js';
 import {loadTrackManifest} from './track-manifest.js';
 import {AutomaticBlockLoader, availableFormats} from './automatic-block-loader.js';
 import {ReportQueue, getClientId, randomId} from './report-queue.js';
 import {PauseTransport} from './pause-transport.js';
 import {parseTestConfig} from './test-config.js';
+import {createOutput,channelControl,outputStatus} from './master.js';
 import {PracticeTabs} from './practice-tabs.js';
 import {scoreDemoRequested,scoreDemoFetcher,matchesScoreDemo,ScoreActivity} from './score-mode.js';
 import {PRACTICE_VERSION_LABEL} from './version.js';
@@ -34,7 +36,10 @@ async function groupFetch(...args) {
   }
   return response;
 }
-const audioFetch = groupMode ? groupFetch :
+const pin = !groupMode && !demo && window.isSecureContext
+  ? activationPin(document.querySelector?.('meta[name="practice-activation"]')?.content) : null;
+let preparedUnity = false;
+const audioFetch = pin ? revisionFetch(pin,fetch) : groupMode ? groupFetch :
   demo ? scoreDemoFetcher((...args)=>fetch(...args)) : (...args)=>fetch(...args);
 const scoreActivity = new ScoreActivity();
 $('diagnostics').hidden = !debug;
@@ -137,6 +142,14 @@ function canScoreSeek(snapshot) {
   return Boolean(snapshot?.state==='playing'&&!snapshot.networkWaiting&&!transport?.pending);
 }
 function refresh() {
+  if(outputFault){
+    for(const id of ['start','pause','stop','reconnect','progress']) $(id).disabled=true;
+    $('start').textContent='Unavailable';
+    $('start').dataset.state='error';
+    $('startup-progress').hidden=true;
+    $('status').textContent='Output unavailable';
+    return;
+  }
   const s = engine?.check();
   loopPanel?.render(s,Boolean(transport?.pending),Boolean(score?.associated),playbackManifest,Boolean(transport?.paused));
   score?.setSeekEnabled(canScoreSeek(s)||canSelectNote(s));
@@ -231,6 +244,7 @@ async function refreshTrackNames() {
   namesRequest = request;
   formats = [];
   playbackManifest = null;
+  preparedUnity = false;
   trackNames = null;
   setDurationOptions();
   namesPending = true;
@@ -238,11 +252,13 @@ async function refreshTrackNames() {
   refresh();
   const timer = setTimeout(()=>request.abort(), 3000);
   try {
-    const get = format => loadTrackManifest(format,audioFetch,request.signal).catch(()=>null);
-    const [wav,m4a] = await Promise.all([get('wav'),get('m4a')]);
+    const get = format => loadTrackManifest(format,audioFetch,request.signal,pin).catch(()=>null);
+    const [wav,m4a,analysis] = await Promise.all([get('wav'),get('m4a'),
+      loadAnalysis(pin,audioFetch,request.signal)]);
     if (namesRequest !== request) return;
     formats = forcedFormat ? [forcedFormat] : availableFormats(wav,m4a);
     if (demo) formats = formats.filter(f=>matchesScoreDemo(f==='wav'?wav:m4a));
+    preparedUnity = !request.signal.aborted && verifiedReference(pin,analysis,formats,{wav,m4a});
     playbackManifest = formats[0] ? (formats[0]==='wav' ? wav : m4a) : null;
     if (demo && playbackManifest) void showDemoScore(request);
     const names = trackNames = playbackManifest?.tracks ?? null;
@@ -290,9 +306,8 @@ function buildControls() {
     const level = document.createElement('input'); level.type='range';
     level.min='0'; level.max='1'; level.step='.01'; level.value='.5';
     level.setAttribute('aria-label', `Level: ${name.textContent}`);
-    level.oninput = () => engine.setTrack(i,'level',Number(level.value));
     level.onchange = () => controlChanged(i, 'level', Number(level.value));
-    row.append(name,level);
+    row.append(name,channelControl(level,value=>engine.setTrack(i,'level',value)));
     for (const [caption,property] of [['Mute','mute'],['Solo','solo']]) {
       const label=document.createElement('label'), box=document.createElement('input');
       box.type='checkbox'; box.onchange=()=>{engine.setTrack(i,property,box.checked); controlChanged(i,property,box.checked);};
@@ -320,7 +335,16 @@ function controlChanged(i, property, value) {
   log.write(`Control: track ${i+1} ${property}=${value}; clock=${context.currentTime.toFixed(3)} s.`);
   audioDiagnostics?.gains(`track ${i+1} ${property}`);
 }
+let output, outputFault=false, outputPending=false;
+function outputFailure(error){
+  outputFault=true;
+  autoPrepareRequested=prepareAfterStop=false;
+  engine?.stop();
+  outputStatus(error.message,true);
+  refresh();
+}
 async function prepareMusic() {
+  if(outputPending||outputFault)return;
   try {
     if (namesPending || queue.pending || !formats.length || transport?.pending || engine?.snapshot().busy || ['playing','buffering','ready'].includes(engine?.state)) return;
     const format = formats[0];
@@ -351,6 +375,12 @@ async function prepareMusic() {
         log.write('AudioContext state change: ' + JSON.stringify(contextDetails(context)));
       });
     }
+    if(!output){
+      outputPending=true;
+      try { output=await createOutput(context,preparedUnity,outputFailure); }
+      catch(error){outputFailure(error);throw error;}
+      finally {outputPending=false;}
+    }
     log.write(`HTTP parallelism=${testConfig.parallel}; requested buffer=${testConfig.buffer ?? 'automatic'}.`);
     log.write(`Available compatible formats: ${formats.join(', ')}.`);
     log.write(`Track labels: ${trackNames ? 'manifest loaded' : 'numbered fallback'}.`);
@@ -365,7 +395,7 @@ async function prepareMusic() {
     // Engineering overrides are fixed for the run; normal playback remains automatic.
     const loadBlock = (index,signal)=>selector.load(index,signal);
     transport = new PauseTransport(context, message=>log.write(message));
-    engine = new BlockEngine(context,{totalBlocks,maxRecoveries:2,probeServer:signal=>connectivity.probe(signal),
+    engine = new BlockEngine(context,{destination:output.input,totalBlocks,maxRecoveries:2,probeServer:signal=>connectivity.probe(signal),
       initialTarget:()=>testConfig.buffer ?? selector.target,
       adaptiveBuffer:testConfig.buffer===null,
       loadBlock: async (index, signal) => {
@@ -390,7 +420,7 @@ async function prepareMusic() {
   }
 }
 $('start').onclick = async () => {
-  if (namesPending || queue.pending || engine?.snapshot().busy || transport?.pending) return;
+  if (outputFault || outputPending || namesPending || queue.pending || engine?.snapshot().busy || transport?.pending) return;
   if (engine?.state==='ready') {
     try {
       const {tempo,pitch}=rehearsal?.read()??{tempo:100,pitch:0};
@@ -470,7 +500,7 @@ if(groupMode) {
     $(id).style.display='none';
   }
   import('./group-client.js').then(({mountGroup})=>mountGroup({
-    player:()=>({context,engine}),settings:()=>rehearsal?.read()??{tempo:100,pitch:0},
+    player:()=>({context,engine:outputFault?null:engine}),settings:()=>rehearsal?.read()??{tempo:100,pitch:0},
     format:forcedFormat,song:()=>groupSong,refresh
   })).catch(()=>{$('metadata-status').textContent='Group controls unavailable';});
 }
@@ -482,6 +512,6 @@ window.addEventListener('pagehide',()=>{
     log.write('Page closed; report queued for next visit.');
     engine?.stop(); finalQueued=true; enqueueReport('final',engine?.snapshot());
   }
-  namesRequest?.abort(); audioDiagnostics?.dispose(); engine?.dispose(); context?.close().catch(()=>{});
+  namesRequest?.abort(); audioDiagnostics?.dispose(); engine?.dispose(); output?.dispose(); context?.close().catch(()=>{});
 });
 
