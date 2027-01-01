@@ -1310,3 +1310,6 @@ No real TLS endpoint, device, NUC, deployment or acoustic validation. No new
 audio campaign. Proposed standing policy: select checks by changed interface
 and reuse accepted evidence for untouched playback paths. Review the static
 publisher contract and deployment assumptions before any separate pilot.
+
+Initial CI on c59ce08 found the group advertisement still at 0.0.37. Updated
+only its version literal. Targeted advertised-version test passed on Windows.
