@@ -565,3 +565,18 @@ and reload the page for each change. The browser checks pinned metadata and
 all eligible manifests, without rehashing streamed audio. Mutable storage
 breaks this trust model. A missing or mismatched proof cannot grant unity.
 The applied scalar is checked for consistency and never enters the signal path.
+
+## Local library 0.0.37
+
+Keep imports, working exports, publisher-controlled local copies and temporary
+server snapshots separate. Publish completed directories atomically while
+stopped. Use only local private storage with no concurrent writers or remote
+mounts. At startup the adapter copies expected grid files into a fresh process
+cache, checks schema, sizes and manifest copies, recomputes the 0.0.35
+fingerprint and checks any trusted sidecar pin. Allow space for one extra
+library copy. Unpinned structural checks cannot detect same-size corruption.
+The server uses UUID and per-start opaque revision routes, a fixed file map,
+no directory listings and no request logging. The existing player verifies
+the injected descriptor. Restart for changes or revocation and reopen the
+index. Diagnostics stay outside the served tree. No group mode or remote
+storage in the adapter. Only the group protocol version literal advances.

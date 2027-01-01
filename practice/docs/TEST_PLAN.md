@@ -681,3 +681,11 @@ time to 128 frames, keeping offline throughput separate from wall times.
 Repeat bypass, DSP, block outages, score, loop and loaded group tests.
 Check physical latency, secure tablet support, listening and sustained CPU
 on target hardware before acceptance.
+
+## Library 0.0.37
+
+Run python -m unittest discover -s tests -p test_library.py and
+python tests/run_library_browser.py SYNTHETIC with the existing dual-format
+tone directory from the protected player plan. Check two eligible entries,
+invalid folder rejection, protected audio, separate labels, verified and
+legacy levels and reload after a publisher edit. Use no purchased content.
