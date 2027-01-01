@@ -27,7 +27,8 @@ test('isolated demo paths and strict manifest association',async()=>{
   assert.equal(f('./fixtures/blocks-m4a/probe.m4a').path,'./fixtures/score-demo/blocks-m4a/probe.m4a');
   assert.equal(f('./fixtures/blocks/manifest.json').path,'./fixtures/score-demo/blocks/manifest.json');
   assert.equal(f('./api/diagnostics').path,'./api/diagnostics');
-  const manifest={blockCount:10,sourceSeconds:48,playedSeconds:48,tracks:[
+  const seconds=SCORE_MAP.sourceFrames/SCORE_MAP.sampleRate;
+  const manifest={blockCount:10,sourceSeconds:seconds,playedSeconds:seconds,tracks:[
     ...['melody.wav','octave.wav','click.wav'].map(sourceFilename=>({sourceFilename,silent:false})),
     ...Array.from({length:13},()=>({silent:true}))]};
   assert.equal(matchesScoreDemo(manifest),true);

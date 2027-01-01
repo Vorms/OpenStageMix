@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 import unittest
 from tools.group_server import Session, settings, ACK_MARGIN, LEASE
 
@@ -8,6 +10,10 @@ class Protocol(unittest.TestCase):
         self.opts = settings('test','wav',0,100,0)
         self.s = Session(2,self.opts,lambda:self.t)
         self.seq = [0,0]
+
+    def test_advertised_version_matches_player(self):
+        package = Path(__file__).resolve().parents[1] / "package.json"
+        self.assertEqual(self.opts["version"], json.loads(package.read_text(encoding="utf-8"))["version"])
 
     def send(self,i,op,**overrides):
         self.seq[i]+=1

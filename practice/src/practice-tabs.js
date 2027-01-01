@@ -4,7 +4,7 @@
 export class PracticeTabs {
   constructor(ui, score, screen=document) {
     this.ui=ui;
-    this.score=score;
+    this.score=null;
     this.screen=screen;
     this.active=null;
     this.expanded=false;
@@ -13,6 +13,7 @@ export class PracticeTabs {
       const tab=ui[name+'Tab'];
       tab.onclick=()=>this.select(name);
       tab.onkeydown=event=>{
+        if(!this.score)return;
         let next;
         if(['ArrowLeft','ArrowRight'].includes(event.key))next=name==='score'?'mixer':'score';
         else if(event.key==='Home')next='score';
@@ -25,11 +26,20 @@ export class PracticeTabs {
     }
     ui.expand.onclick=()=>void this.toggleExpanded();
     screen.addEventListener?.('fullscreenchange',()=>this.renderExpanded());
-    this.select('score');
+    this.setScore(score);
     this.renderExpanded();
   }
 
+  setScore(score){
+    this.score?.setVisible(false);
+    this.score=score;
+    this.ui.scoreTab.hidden=!score;
+    this.active=null;
+    this.select(score?'score':'mixer');
+  }
+
   select(name){
+    if(name==='score'&&!this.score)return;
     if(!['score','mixer'].includes(name)||this.active===name)return;
     this.active=name;
     for(const key of ['score','mixer']){
@@ -38,7 +48,7 @@ export class PracticeTabs {
       this.ui[key+'Tab'].tabIndex=selected?0:-1;
     }
     this.ui.mixerPanel.hidden=name!=='mixer';
-    this.score.setVisible(name==='score');
+    this.score?.setVisible(name==='score');
   }
 
   async toggleExpanded(){

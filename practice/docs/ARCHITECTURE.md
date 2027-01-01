@@ -517,3 +517,17 @@ The UI requests a single preparation after queuing the final report. The existin
 ## 0.0.33 - Collective start prototype
 
 [Group protocol and clock mapping](COLLECTIVE_START.md) are isolated from the individual path. Only group preparation and the optional absolute first-source deadline extend the engine. The prepared run owns the existing bus until Stop or failure. No change to the DSP algorithm.
+
+## 0.0.34 - Score association boundary
+
+The initial HTML selects Mixeur. The lightweight score-mode module handles
+demo selection, metadata checks and bounded event counters without loading
+the cue map. Only a matching isolated demo can dynamically import the viewer
+and notation. Presentation failure detaches the viewer and returns to Mixeur.
+Audio preparation never waits for that import.
+
+A future score link must be explicit, scoped to the same validated song
+identity and revision, and checked for resource availability and compatible
+timing before enabling follow or note seeking. Clear the prior association
+before switching songs. Absent or invalid links leave the mixer available.
+There is no filename inference, general link schema or importer in this stage.
