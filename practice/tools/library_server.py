@@ -298,15 +298,27 @@ class LibraryHandler(DiagnosticHandler):
     def send_head(self):
         path = self.path.partition('?')[0]
         remote = self.server.remote
-        pending = None
+        pending = failure = None
         if remote and path in remote.entries:
+            if self.path == path+'?retry=1':
+                remote.retry(path)
+                self.send_response(303)
+                self.send_header('Location', path)
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return None
             pending = remote.prepare(path)
             if not pending and not remote.activate(path, self.server.routes):
-                self.send_error(503, 'Unavailable. Check storage, access and cache space.')
-                return None
-        if pending:
+                failure = remote.failed.get(path, 'Library busy. Please wait a moment.')
+        if failure:
+            item = ('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width">'
+                    f'<title>Unavailable</title><h1>{remote.label}</h1><p role="alert">{failure}</p>'
+                    '<a href="?retry=1">Retry</a> · <a href="/">Library</a>').encode()
+        elif pending:
             item = ('<!doctype html><meta charset=utf-8><meta http-equiv="refresh" content="2">'
-                    '<title>Preparing Practice</title><h1>Preparing music</h1><p>'
+                    '<meta name="viewport" content="width=device-width">'
+                    f'<title>Preparing Practice</title><h1>{remote.label} · Preparing music</h1><p role="status">'
                     +html.escape(pending)+'</p><a href="/">Library</a>').encode()
         else:
             item = self.server.routes.get(path)
@@ -314,7 +326,7 @@ class LibraryHandler(DiagnosticHandler):
             self.send_error(404)
             return None
         data = item if isinstance(item, bytes) else item.read_bytes()
-        self.send_response(202 if pending else 200)
+        self.send_response(503 if failure else 202 if pending else 200)
         self.send_header('Content-Type', 'text/html; charset=utf-8' if isinstance(item, bytes) else self.guess_type(path))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')

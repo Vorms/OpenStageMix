@@ -1382,3 +1382,31 @@ Socket timeout is at most 5 s. Individual metadata and legacy responses
 retain the 15 s cap. The ZIP streams within the cold budget. Budget for
 existing cache + ZIP + all extracted bytes, plus a separate filesystem quota.
 Stop before cleaning obsolete revisions or abandoned staging after a crash.
+
+## Individual HTTPS entry point (0.0.41)
+
+Use only behind existing private access control (VPN and authenticated gateway).
+The storage account cannot authenticate musicians. Use a dedicated origin, valid
+trusted TLS certificate and internal DNS. Example arguments from practice/
+for a trusted proxy on the same host, with placeholders to replace locally
+
+```sh
+python tools/http_library.py --origin https://practice.example.org --bind 127.0.0.1 --proxy 127.0.0.1 --port 18037 --nextcloud --base https://storage.example.org/ --address <storage-ip> --prompt-password --cache <private-cache> --logs <private-logs>
+```
+
+Supply PRACTICE_DAV_USER and PRACTICE_DAV_FOLDER only to the service.
+Use a read-only application password via interactive prompt. The storage base
+ends before remote.php. Its pinned address must serve a trusted certificate
+for that hostname. Keep one process per cache. Restart to refresh the catalogue.
+On startup failure the operator checks the sanitized terminal error. During
+selection the player shows progress, then an explicit Retry on failure.
+
+Forward the entire root unchanged with the exact canonical Host, preserving
+browser Origin. Strip Forwarded and all X-Forwarded-* fields. Disable proxy
+response caching. For a separate gateway bind the private backend address,
+set --proxy to its exact private peer IP and firewall direct access.
+Never publish the backend directly. Keep scripts, worklets, diagnostics and
+audio on the same secure origin. Individual mode needs no WebSocket.
+Future collective mode will need a separately reviewed authenticated WSS
+upgrade and Origin checks. Validate the browser secure context and AudioWorklet
+before playback. Existing sessions may continue after storage revocation.

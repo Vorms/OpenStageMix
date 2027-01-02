@@ -37,6 +37,10 @@ def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
+class AccessDenied(ValueError):
+    pass
+
+
 class Source:
     revalidate = False
 
@@ -79,6 +83,10 @@ class Source:
             try:
                 conn.request('GET', self.prefix+relative(path), headers=self.headers)
                 with conn.getresponse() as response:
+                    if response.status in (401, 403):
+                        raise AccessDenied()
+                    if response.status >= 500:
+                        raise ConnectionError()
                     lengths = response.headers.get_all('Content-Length', [])
                     require(response.status == 200 and len(lengths) == 1
                             and re.fullmatch('[0-9]{1,10}', lengths[0])
@@ -136,7 +144,7 @@ class Remote:
         self.lock = threading.Lock()
         self.entries = {}
         self.scope = sha((self.label+'\0'+source.base).encode())
-        self.failed = set()
+        self.failed = {}
         require(1 <= timeout <= 900)
         self.timeout = timeout
         self.jobs = threading.Lock()
@@ -194,6 +202,11 @@ class Remote:
                 deadline = min(deadline, cutoff)
             require(row in self.index(deadline))
             self.entry(row, deadline)
+
+    def retry(self, page):
+        with self.jobs:
+            if not self.worker or not self.worker.is_alive():
+                self.failed.pop(page, None)
 
     def prepare(self, page):
         # One cold job for this private cache. Polling never grants access itself.
@@ -282,8 +295,14 @@ class Remote:
                     stage.rename(target)
             routes.update(activation(page.removesuffix('blocks.html'), target/'bundle', names, pin, song, self.label, self.scope))
             return True
-        except INVALID + (http.client.HTTPException, BadZipFile, NotImplementedError):
-            self.failed.add(page)
+        except INVALID + (http.client.HTTPException, BadZipFile, NotImplementedError) as error:
+            if isinstance(error, AccessDenied):
+                reason = 'Access denied. Ask the operator to check read permission.'
+            elif isinstance(error, (ConnectionError, TimeoutError, ssl.SSLError, http.client.HTTPException)):
+                reason = 'Source unavailable. Check network and secure connection.'
+            else:
+                reason = 'Check the publication, integrity and available cache space.'
+            self.failed[page] = reason
             return False
         finally:
             self.lock.release()
@@ -320,7 +339,11 @@ if __name__ == '__main__':
         else:
             source = Source(args.base, args.address, args.test_http)
         remote = Remote(source, cache, args.cache_gib*GIB, args.timeout)
-    except INVALID + (http.client.HTTPException,):
+    except AccessDenied:
+        parser.error('Catalogue access denied. Check service account and read permission.')
+    except (ConnectionError, TimeoutError, ssl.SSLError, http.client.HTTPException):
+        parser.error('Catalogue unavailable. Check network and secure connection.')
+    except INVALID:
         parser.error('Cannot open library. Check configuration, access and publication.')
     with serve(remote.routes, logs, args.port, remote=remote, bind=args.bind,
                origin=args.origin, proxy=args.proxy) as server:

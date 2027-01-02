@@ -138,6 +138,38 @@ class NextcloudTests(unittest.TestCase):
             self.assertNotIn(page, remote.routes)
             self.files[key] = original
 
+    def test_manual_retry(self):
+        from http.client import HTTPConnection
+        from library_server import serve
+        remote, page = self.open()
+        self.assertTrue(remote.activate(page, remote.routes))
+        with serve(remote.routes, self.cache.parent/'logs', 0, remote=remote) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                def get(path, status):
+                    with_http = HTTPConnection(IP, server.server_port, timeout=5)
+                    try:
+                        with_http.request('GET', path)
+                        response = with_http.getresponse()
+                        self.assertEqual(response.status, status)
+                        return response.read()
+                    finally:
+                        with_http.close()
+                self.errors['index.json'] = 401
+                self.calls.clear()
+                body = get(page, 503)
+                self.assertIn(b'Access denied', body)
+                self.assertNotIn(b'refresh', body)
+                self.assertNotIn(self.password.encode(), body)
+                get(page, 503)
+                self.assertEqual(len(self.calls), 1)
+                self.errors.clear()
+                get(page+'?retry=1', 303)
+                get(page, 200)
+                self.assertEqual(len(self.calls), 3)
+            finally:
+                server.shutdown()
+
     def test_archive_stream_and_cached_denial(self):
         import io
         import zipfile
