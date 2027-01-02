@@ -1339,3 +1339,46 @@ private cache retention policy. Do not assume instant revocation.
 For isolated tests run `python -B -m unittest discover -s tests -p test_nextcloud.py`
 from practice/. Only this fixture needs the OpenSSL CLI to issue a temporary
 loopback certificate. No OS trust or actual Nextcloud account is required.
+
+## Optional stored transport archive (Practice 0.0.40)
+
+From practice/ with Python 3.12+, run
+`python -B tools/package_library.py ENTRY NEW_CATALOGUE` offline. ENTRY is
+one stable published-format directory with song.json (including UUID,
+published flag and revision) and a complete prepared bundle/. NEW_CATALOGUE
+must be a new private directory with an existing parent outside ENTRY.
+Reserve room for both the snapshot and archive. This utility does not
+preprocess, change gain, upload, merge indexes or edit the original.
+
+The resulting single-song index.json contains the existing fields and an
+optional archive object like
+`{"path":"<uuid>/bundle.zip","bytes":23376833,"sha256":"<64 lowercase hex>"}`.
+The path is relative to the catalogue root. song.json remains outside the
+ZIP. Only use the generated ZIP, never repack with a desktop archive tool.
+Keep revisions immutable. For an approved publication use a distinct
+catalogue or deliberately integrate the row into the existing index,
+transferring the index last. Do not overwrite another catalogue. Previous
+clients still need the unpacked layout. Entries without archive retain
+individual downloads on the new server.
+
+For private Windows PC use, set PRACTICE_DAV_USER and PRACTICE_DAV_FOLDER
+in the runtime environment and invoke
+`./tools/start_practice.ps1 -Base $approvedBase -Address $approvedIP`
+from an interactive PowerShell console with Python 3.12+ via py -3.
+The launcher prompts without echo. No saved password or site configuration.
+The Windows cache defaults to %LOCALAPPDATA%/OpenStagePractice/Cache and
+the launcher uses a separate Reports directory. Use one process per cache.
+Close older temporary validation launchers before testing. This launcher
+does not perform automatic playback or retry failed credentials.
+
+Cold page requests return HTTP 202 with progress and a two-second refresh.
+Keep the tab open. Leaving the tab does not cancel a shared preparation.
+Ctrl+C stops the server and requests cooperative cancellation at chunk,
+file and phase boundaries. In-flight I/O and verification may take time to
+finish. A failed selection returns 503. Resolve the cause and restart.
+No automatic retry, alternate transport or silent eviction. The default
+cold budget is 300 s, adjustable via --timeout (1–900 s) or -TimeoutSeconds.
+Socket timeout is at most 5 s. Individual metadata and legacy responses
+retain the 15 s cap. The ZIP streams within the cold budget. Budget for
+existing cache + ZIP + all extracted bytes, plus a separate filesystem quota.
+Stop before cleaning obsolete revisions or abandoned staging after a crash.

@@ -580,3 +580,22 @@ no directory listings and no request logging. The existing player verifies
 the injected descriptor. Restart for changes or revocation and reopen the
 index. Diagnostics stay outside the served tree. No group mode or remote
 storage in the adapter. Only the group protocol version literal advances.
+
+## 0.0.40 transport boundary
+
+A version-1 catalogue row can reference one immutable stored ZIP. The
+archive SHA-256 authenticates bytes relative to the trusted publication.
+The existing grid fingerprint and optional sidecar pin remain mandatory
+when specified. Only the trusted manifest-derived paths are materialized.
+One private worker prepares a cold revision while the same-origin page
+polls. Other selections wait for that job. The pinned connection streams
+128 KiB or smaller chunks. The archive is discarded after extraction.
+The complete grid is checked before the final authenticated publication
+check and same-volume cache rename. Staging has no browser route.
+
+Nextcloud discovery and before-publication checks use two metadata reads
+each. Browser handoff after a 202 triggers another live two-read page
+authorization. A direct cold activation uses five GETs including the ZIP.
+A complete cold browser visit normally uses seven. A fresh process with a
+verified warm cache uses four and no media GETs. Active media routes retain
+the 0.0.39 session limits. No per-format activation or parallel downloader.
