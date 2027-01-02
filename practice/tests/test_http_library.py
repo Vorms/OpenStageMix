@@ -185,6 +185,9 @@ class LibraryHTTP(unittest.TestCase):
             finally:
                 conn.close()
 
+        self.assertEqual(request(page), 202)
+        remote.worker.join(timeout=8)
+        self.assertFalse(remote.worker.is_alive())
         self.assertEqual(request(page), 200)
         prefix = page.removesuffix('blocks.html')
         self.assertEqual(request(prefix+'src/version.js'), 200)

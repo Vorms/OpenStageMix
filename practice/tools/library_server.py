@@ -99,6 +99,10 @@ def files(root):
 
 
 def snapshot(entry, song, target, expected=None):
+    return verified_snapshot(entry, song, target, expected)[:2]
+
+
+def verified_snapshot(entry, song, target, expected=None):
     root = local(entry/'bundle')
     names = sorted(files(root))
     copying = root != target
@@ -143,7 +147,7 @@ def snapshot(entry, song, target, expected=None):
         if copying:
             (target/'audio-analysis.json').write_bytes(raw)
         names.append('audio-analysis.json')
-    return names, pin
+    return names, pin, digest.hexdigest()
 
 
 INVALID = (ValueError, KeyError, TypeError, OSError, RecursionError, OverflowError)
@@ -255,16 +259,24 @@ class LibraryHandler(DiagnosticHandler):
 
     def send_head(self):
         path = self.path.partition('?')[0]
-        if self.server.remote and path in self.server.remote.entries:
-            if not self.server.remote.activate(path, self.server.routes):
-                self.send_error(503)
+        remote = self.server.remote
+        pending = None
+        if remote and path in remote.entries:
+            pending = remote.prepare(path)
+            if not pending and not remote.activate(path, self.server.routes):
+                self.send_error(503, 'Unavailable. Check storage, access and cache space.')
                 return None
-        item = self.server.routes.get(path)
+        if pending:
+            item = ('<!doctype html><meta charset=utf-8><meta http-equiv="refresh" content="2">'
+                    '<title>Preparing Practice</title><h1>Preparing music</h1><p>'
+                    +html.escape(pending)+'</p><a href="/">Library</a>').encode()
+        else:
+            item = self.server.routes.get(path)
         if item is None:
             self.send_error(404)
             return None
         data = item if isinstance(item, bytes) else item.read_bytes()
-        self.send_response(200)
+        self.send_response(202 if pending else 200)
         self.send_header('Content-Type', 'text/html; charset=utf-8' if isinstance(item, bytes) else self.guess_type(path))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
