@@ -206,3 +206,15 @@ output. Preserve scheduling, PCM budgets, transport, group and DSP semantics.
 Offer only explicitly published, complete schema-2 local entries. Reject
 duplicate IDs, malformed or oversized metadata, unsafe paths and failed pins.
 Open each selection in a fresh protected player without carrying a score over.
+
+## Optional archive acceptance (0.0.40)
+
+Retain anonymous/local and authenticated individual-file libraries. A
+declared archive is authoritative for cold transfer. Reject unsafe paths,
+ambiguous entries, links, extra/missing files, compression, encryption,
+noncanonical headers, oversized input, corruption and quota violations.
+Require a bounded classic ZIP_STORED (at most 2,147,483,647 bytes and
+3,845 members) and validate the complete original bundle. No partial
+publication or gain changes. Keep private cache across restarts, live
+authorization before new Nextcloud activation, bounded status polling
+intervals, operator cancellation and explicit cleanup without silent eviction.

@@ -137,3 +137,35 @@ class NextcloudTests(unittest.TestCase):
             self.assertFalse(remote.activate(page, remote.routes))
             self.assertNotIn(page, remote.routes)
             self.files[key] = original
+
+    def test_archive_stream_and_cached_denial(self):
+        import io
+        import zipfile
+
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, 'w') as z:
+            for key, raw in self.files.items():
+                if key.startswith('/root/item/bundle/'):
+                    z.writestr(key.removeprefix('/root/item/bundle/'), raw)
+        payload = stream.getvalue()
+        self.files['/root/item/grid.zip'] = payload
+        spec = dict(path='item/grid.zip', bytes=len(payload), sha256=sha(payload))
+        self.row['archive'] = spec
+        self.files['/root/index.json'] = encode(dict(version=1, songs=[self.row]))
+        self.errors['item/grid.zip'] = 403
+        remote, page = self.open()
+        self.assertFalse(remote.activate(page, remote.routes))
+        self.assertEqual(list(self.cache.iterdir()), [])
+        self.errors.clear()
+        self.calls.clear()
+        remote, page = self.open()
+        self.assertTrue(remote.activate(page, remote.routes))
+        self.assertEqual(len(self.calls), 5)
+        self.assertEqual(self.calls[2], (PREFIX+'item/grid.zip', True))
+        self.calls.clear()
+        remote, page = self.open()
+        self.assertTrue(remote.activate(page, remote.routes))
+        self.assertEqual(len(self.calls), 4)
+        self.assertFalse(any(path.endswith('.zip') for path, _ in self.calls))
+        self.errors['item/song.json'] = 403
+        self.assertFalse(remote.activate(page, remote.routes))

@@ -2,6 +2,7 @@
 """Read-only static Practice library. One process per private cache."""
 import argparse
 import base64
+import getpass
 import hashlib
 import http.client
 import ipaddress
@@ -15,10 +16,12 @@ import time
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from uuid import uuid4
+from zipfile import BadZipFile
 
 from library_server import (INVALID, PRACTICE_ROOT, activation, caption, catalogue, grid,
                             label, local, metadata, parse_metadata, published_id, require,
                             serve, server_options, snapshot)
+from practice_archive import MAX_ARCHIVE, extract
 
 GIB = 1 << 30
 SEGMENT = r'[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}'
@@ -56,7 +59,7 @@ class Source:
             require(test_http and url.scheme == 'http' and ip.is_loopback and url.hostname == str(ip))
         self.destination = (str(ip), url.port or (443 if self.context else 80))
 
-    def get(self, path, limit, deadline):
+    def get(self, path, limit, deadline, *, output=None, progress=None):
         # Numeric dial only. Keep canonical Host and certificate/SNI identity.
         remaining = deadline - time.monotonic()
         require(remaining > 0 and limit > 0)
@@ -70,7 +73,8 @@ class Source:
                     sock.shutdown(socket.SHUT_RDWR)
                 except OSError:
                     pass
-            timer = threading.Timer(min(15, max(0, deadline-time.monotonic())), cancel)
+            timeout = max(0, deadline-time.monotonic())
+            timer = threading.Timer(min(15, timeout) if output is None else timeout, cancel)
             timer.start()
             try:
                 conn.request('GET', self.prefix+relative(path), headers=self.headers)
@@ -82,6 +86,17 @@ class Source:
                             and 'Content-Encoding' not in response.headers)
                     size = int(lengths[0])
                     require(0 < size <= limit)
+                    if output is not None:
+                        require(size == limit)
+                        digest = hashlib.sha256()
+                        with output.open('xb') as stream:
+                            while stream.tell() < size:
+                                chunk = response.read1(min(size-stream.tell(), 128*1024))
+                                require(chunk and time.monotonic() <= deadline)
+                                digest.update(chunk)
+                                stream.write(chunk)
+                                progress(f'Downloading archive: {stream.tell():,} / {size:,} bytes')
+                        return digest.hexdigest()
                     data = response.read(size)
                     require(len(data) == size and time.monotonic() <= deadline)
                     return data
@@ -113,13 +128,19 @@ class Nextcloud(Source):
 
 
 class Remote:
-    def __init__(self, source, cache, budget):
+    def __init__(self, source, cache, budget, timeout=300):
         self.source = source
         self.cache = cache
         self.budget = budget
         self.lock = threading.Lock()
         self.entries = {}
         self.failed = set()
+        require(1 <= timeout <= 900)
+        self.timeout = timeout
+        self.jobs = threading.Lock()
+        self.worker = None
+        self.cancel = threading.Event()
+        self.status = ''
         require(0 < budget <= 10*GIB and not cache.resolve().is_relative_to(PRACTICE_ROOT.parent))
         cache.mkdir(mode=0o700, parents=True, exist_ok=True)
         local(cache)
@@ -151,6 +172,12 @@ class Remote:
             digest = row['bundle_sha256']
             require(re.fullmatch('[a-f0-9]{64}', digest))
             require(re.fullmatch('[a-f0-9]{64}', row['song_sha256']))
+            if 'archive' in row:
+                spec = row['archive']
+                require(isinstance(spec, dict) and set(spec) == {'path', 'bytes', 'sha256'})
+                require(relative(spec['path']).endswith('.zip'))
+                require(type(spec['bytes']) is int and 0 < spec['bytes'] <= MAX_ARCHIVE)
+                require(re.fullmatch('[a-f0-9]{64}', spec['sha256']))
         return songs
 
     def entry(self, row, deadline):
@@ -158,18 +185,58 @@ class Remote:
         require(sha(raw) == row['song_sha256'])
         return raw
 
-    def check_access(self, row):
+    def check_access(self, row, cutoff=None):
         if self.source.revalidate:
             deadline = time.monotonic()+30
+            if cutoff is not None:
+                deadline = min(deadline, cutoff)
             require(row in self.index(deadline))
             self.entry(row, deadline)
 
-    def download(self, stage, path, song):
+    def prepare(self, page):
+        # One cold job for this private cache. Polling never grants access itself.
+        with self.jobs:
+            if self.worker and self.worker.is_alive():
+                return self.status if self.current == page else 'Waiting for another selection'
+            if (self.cancel.is_set() or page in self.failed or page in self.routes
+                    or self.entries[page][2].exists()):
+                return None
+            self.current = page
+            self.status = 'Starting download'
+            self.worker = threading.Thread(target=self.activate, args=(page, self.routes), daemon=False)
+            self.worker.start()
+            return self.status
+
+    def stop(self):
+        with self.jobs:
+            self.cancel.set()
+            if self.worker:
+                self.worker.join()
+
+    def progress(self, message):
+        require(not self.cancel.is_set() and time.monotonic() < self.deadline)
+        self.status = message
+
+    def download(self, stage, row, song):
         remaining = self.budget - sum(p.stat().st_size for p in self.cache.rglob('*') if p.is_file())
-        deadline = time.monotonic()+300
+        deadline = self.deadline
+        path = row['path']
+        if 'archive' in row:
+            spec = row['archive']
+            size = spec['bytes']
+            require(size <= remaining)
+            archive = stage/'transport.zip'
+            actual = self.source.get(spec['path'], size, deadline, output=archive, progress=self.progress)
+            require(archive.stat().st_size == size and actual == spec['sha256'])
+            extract(archive, stage/'bundle', song, remaining-size, self.progress)
+            archive.unlink()
+            return
+        count = 0
 
         def fetch(name, limit):
-            nonlocal remaining
+            nonlocal remaining, count
+            count += 1
+            self.progress(f"Downloading file {count}")
             data = self.source.get(path+'/bundle/'+name, min(limit, remaining), deadline)
             remaining -= len(data)
             dest = stage/'bundle'/name
@@ -184,6 +251,8 @@ class Remote:
             fetch('audio-analysis.json', 512*1024)
 
     def activate(self, page, routes):
+        if self.cancel.is_set():
+            return False
         if page in routes and not self.source.revalidate:
             return True
         if not self.lock.acquire(blocking=False):
@@ -192,7 +261,7 @@ class Remote:
             if page in self.failed:
                 return False
             row, song, target = self.entries[page]
-            path, digest = row['path'], row['bundle_sha256']
+            digest = row['bundle_sha256']
             if page in routes or target.exists():
                 self.check_access(row)
                 if page in routes:
@@ -201,13 +270,17 @@ class Remote:
             else:
                 with tempfile.TemporaryDirectory(dir=self.cache) as tmp:
                     stage = Path(tmp)
-                    self.download(stage, path, song)
+                    self.deadline = time.monotonic()+self.timeout
+                    self.download(stage, row, song)
+                    self.progress('Checking bundle integrity')
                     names, pin = snapshot(stage, song, stage/'bundle', digest)
-                    self.check_access(row)
+                    self.progress('Checking publication')
+                    self.check_access(row, self.deadline)
+                    self.progress('Publishing verified cache')
                     stage.rename(target)
             routes.update(activation(page.removesuffix('blocks.html'), target/'bundle', names, pin))
             return True
-        except INVALID + (http.client.HTTPException,):
+        except INVALID + (http.client.HTTPException, BadZipFile, NotImplementedError):
             self.failed.add(page)
             return False
         finally:
@@ -222,22 +295,37 @@ if __name__ == '__main__':
     profile = parser.add_mutually_exclusive_group()
     profile.add_argument('--test-http', action='store_true')
     profile.add_argument('--nextcloud', action='store_true')
-    parser.add_argument('--cache', type=Path, required=True)
+    default = Path(os.environ['LOCALAPPDATA'])/'OpenStagePractice'/'Cache' if os.name == 'nt' else None
+    parser.add_argument('--cache', type=Path, default=default, required=default is None)
+    parser.add_argument('--timeout', type=int, default=300)
+    parser.add_argument('--prompt-password', action='store_true')
     parser.add_argument('--cache-gib', type=int, default=5)
     args = parser.parse_args()
+    if args.prompt_password:
+        import sys
+        if not args.nextcloud or not sys.stdin.isatty() or sys.stdin is not sys.__stdin__:
+            parser.error('Password prompt requires an interactive Nextcloud session.')
     cache, logs = args.cache.absolute(), args.logs.absolute()
     require(not cache.resolve().is_relative_to(logs.resolve())
             and not logs.resolve().is_relative_to(cache.resolve()))
     try:
         if args.nextcloud:
+            secret = (getpass.getpass('App password: ') if args.prompt_password
+                      else os.environ['PRACTICE_DAV_PASSWORD'])
             source = Nextcloud(args.base, args.address, os.environ['PRACTICE_DAV_USER'],
-                               os.environ['PRACTICE_DAV_FOLDER'], os.environ['PRACTICE_DAV_PASSWORD'])
+                               os.environ['PRACTICE_DAV_FOLDER'], secret)
+            del secret
         else:
             source = Source(args.base, args.address, args.test_http)
-        remote = Remote(source, cache, args.cache_gib*GIB)
+        remote = Remote(source, cache, args.cache_gib*GIB, args.timeout)
     except INVALID + (http.client.HTTPException,):
         parser.error('Cannot open library. Check configuration, access and publication.')
     with serve(remote.routes, logs, args.port, remote=remote, bind=args.bind,
                origin=args.origin, proxy=args.proxy) as server:
         print(args.origin or f'http://127.0.0.1:{server.server_port}/', flush=True)
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            remote.stop()

@@ -689,3 +689,16 @@ python tests/run_library_browser.py SYNTHETIC with the existing dual-format
 tone directory from the protected player plan. Check two eligible entries,
 invalid folder rejection, protected audio, separate labels, verified and
 legacy levels and reload after a publisher edit. Use no purchased content.
+
+## Practice 0.0.40 targeted verification
+
+From practice/, use python -B -m unittest discover -s tests -p with each
+of test_archive.py, test_nextcloud.py and 'test*library.py'. Check
+test_group.py with -k advertised_version and node --test tests/version.test.js.
+Use only generated inputs. For a short manual browser smoke, package a
+verified synthetic dual-format entry, serve that catalogue via isolated
+authenticated test TLS, select it in muted Chrome and observe 202 then 200,
+Ready, Protected, unity master and active meters. Stop playback. Restart
+with the same private cache and confirm metadata authorization without a
+second archive. Test a denied metadata request. Preserve existing evidence
+for unchanged engine, preprocessor and device behavior.

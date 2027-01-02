@@ -1324,3 +1324,18 @@ Eight local/HTTP library cases passed, Windows skipped symlink creation.
 Both version checks passed. No DSP, device, deployment or real service tests.
 Review the optional profile and session limits before separately authorizing
 a disposable compatibility test against an actual Nextcloud implementation.
+
+## 2027-01-01 — Practice 0.0.40 / #28
+
+Frozen #27 4bcf94b43615c5526bbb59ab3723b90e8767dac6, implementation
+dae3f9cef260b20c84fba7cd3b4a43c559c41508. Windows PC Python 3.13 and
+Node 24. Targeted archive, synthetic TLS, original library and version
+checks passed except unavailable Windows symlink creation. One transient
+WinError 10053 in test_proxy, passed in isolation and on the targeted rerun.
+PowerShell launcher syntax checked. Temporary Python 3.12/Chrome 159
+loopback harness, verified 15 s generated grid. Short protected playback
+with active meters and master 0 dB, cold 202 then 200, warm 200. Seven
+cold browser GETs including one 23,376,833-byte ZIP, four warm metadata
+GETs. Independent fresh processes shared a cache (5 GETs then 4, no second
+archive). No real remote storage, private data, infrastructure, physical
+device or deployment tests. Review before a separately approved pilot.
