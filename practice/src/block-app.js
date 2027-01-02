@@ -13,6 +13,7 @@ import {AutomaticBlockLoader, availableFormats} from './automatic-block-loader.j
 import {ReportQueue, getClientId, randomId} from './report-queue.js';
 import {PauseTransport} from './pause-transport.js';
 import {parseTestConfig} from './test-config.js';
+import {restoreMix} from './preferences.js';
 import {createOutput,channelControl,outputStatus} from './master.js';
 import {PracticeTabs} from './practice-tabs.js';
 import {scoreDemoRequested,scoreDemoFetcher,matchesScoreDemo,ScoreActivity} from './score-mode.js';
@@ -296,7 +297,9 @@ function setDurationOptions() {
   $('duration').value = playbackManifest ? 'full' : '6';
 }
 
+let saveMix;
 function buildControls() {
+  saveMix=null;
   const {stereoAvailable}=engine.snapshot();
   $('tracks').replaceChildren();
   $('routing-status').textContent=stereoAvailable?'':'Left/right routing unavailable on this output.';
@@ -343,6 +346,7 @@ function buildControls() {
   }
 }
 function controlChanged(i, property, value) {
+  saveMix?.();
   log.write(`Control: track ${i+1} ${property}=${value}; clock=${context.currentTime.toFixed(3)} s.`);
   audioDiagnostics?.gains(`track ${i+1} ${property}`);
 }
@@ -421,6 +425,8 @@ async function prepareMusic() {
     const pending = engine.prepare();
     refresh();
     await pending;
+    if(pin && preparedUnity && engine.state==='ready')
+      saveMix=restoreMix(pin.bundle,trackNames);
     if(score?.associated && engine.state==='ready')loopPanel?.restore();
     refresh();
   } catch (e) {

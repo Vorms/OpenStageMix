@@ -205,11 +205,11 @@ def caption(song):
     return title
 
 
-def activation(prefix, target, names, pin, song, source):
+def activation(prefix, target, names, pin, song, source, scope):
     routes = {}
     template = (PRACTICE_ROOT/'blocks.html').read_text(encoding='utf8')
     page = template.replace('<h1>OpenStageMix Practice ',
-                            f'<h1><a href="/">Library</a> {caption(song)} <small>{source}</small> ')
+                            f'<h1><a href="/">Library</a> <span id="production-title" data-key="{scope}:{song["id"]}">{caption(song)}</span> <small>{source}</small> ')
     media = prefix+'fixtures/'
     if pin:
         media += pin['bundle']+'/'
@@ -221,6 +221,7 @@ def activation(prefix, target, names, pin, song, source):
 
 
 def discover(root, cache):
+    scope = hashlib.sha256(('local\0'+str(local(root))).encode()).hexdigest()
     candidates = []
     for entry in local(root).iterdir():
         try:
@@ -240,17 +241,17 @@ def discover(root, cache):
         except INVALID:
             continue
         prefix = '/'+key+'/'+uuid4().hex+'/'
-        routes.update(activation(prefix, target, names, pin, song, 'Local'))
-        links.append(f'<li><a href="{prefix}blocks.html">{title}</a></li>')
-    routes['/'] = catalogue(links)
+        routes.update(activation(prefix, target, names, pin, song, 'Local', scope))
+        links.append(f'<li><a href="{prefix}blocks.html" data-entry="{key}">{title}</a></li>')
+    routes['/'] = catalogue(links, "Local", scope)
     return routes
 
 
-def catalogue(links, source='Local'):
+def catalogue(links, source, scope):
     return ('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width">'
                    '<title>Practice library</title><style>body{font:18px system-ui;max-width:42rem;'
                    'margin:2rem auto;padding:1rem;background:#eef2f6;color:#18283a}ul{list-style:none;padding:0}a{display:block;padding:1rem;color:#145780;background:white;border-radius:10px;margin:.6rem 0;overflow-wrap:anywhere}a:hover,a:focus{outline:2px solid #145780}</style>'
-                   f'<h1>Practice library</h1><p role="status">{source} · {len(links)} available</p><ul>'+''.join(sorted(links))+'</ul>').encode()
+                   f'<script type="module" src="/src/preferences.js"></script><h1 data-library="{scope}">Practice library</h1><p role="status">{source} · {len(links)} available</p><ul>'+''.join(sorted(links))+'</ul>').encode()
 
 
 def private_address(value):

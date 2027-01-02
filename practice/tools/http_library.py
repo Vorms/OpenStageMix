@@ -135,6 +135,7 @@ class Remote:
         self.budget = budget
         self.lock = threading.Lock()
         self.entries = {}
+        self.scope = sha((self.label+'\0'+source.base).encode())
         self.failed = set()
         require(1 <= timeout <= 900)
         self.timeout = timeout
@@ -156,8 +157,8 @@ class Remote:
             token = sha((source.base+'\0'+path+'\0'+sha(raw)+digest).encode())
             page = f'/{key}/{uuid4().hex}/blocks.html'
             self.entries[page] = (row, song, cache/token)
-            links.append(f'<li><a href="{page}">{caption(song)}</a></li>')
-        self.routes = {'/': catalogue(links, self.label)}
+            links.append(f'<li><a href="{page}" data-entry="{key}">{caption(song)}</a></li>')
+        self.routes = {'/': catalogue(links, self.label, self.scope)}
 
     def index(self, deadline):
         index = parse_metadata(self.source.get('index.json', 262144, deadline))
@@ -279,7 +280,7 @@ class Remote:
                     self.check_access(row, self.deadline)
                     self.progress('Publishing verified cache')
                     stage.rename(target)
-            routes.update(activation(page.removesuffix('blocks.html'), target/'bundle', names, pin, song, self.label))
+            routes.update(activation(page.removesuffix('blocks.html'), target/'bundle', names, pin, song, self.label, self.scope))
             return True
         except INVALID + (http.client.HTTPException, BadZipFile, NotImplementedError):
             self.failed.add(page)
