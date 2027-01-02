@@ -27,7 +27,7 @@ def run(url):
             page.locator("#tab-mixer").click()
             stereo=page.locator(".track-route").first.is_enabled()
             if stereo:
-                page.locator(".track-route").first.select_option("left")
+                page.locator(".track-route").first.fill("-100")
             offline_until=0.0
             armed=True
             trigger=f"/block-{initial:03d}/track-01."
@@ -48,7 +48,7 @@ def run(url):
             expect(page.locator("#diagnostic-status")).to_contain_text(
                 f"(auto target {min(4,initial+1)})")
             if stereo:
-                expect(page.locator(".track-route").first).to_have_value("left")
+                expect(page.locator(".track-route").first).to_have_value("-100")
             expect(page.locator("#diagnostic-status")).to_contain_text("underruns 0")
             page.locator("#stop").click()
             print("Adaptive network recovery passed; initial",initial,"target",min(4,initial+1))

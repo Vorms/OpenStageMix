@@ -46,7 +46,7 @@ def run(url, fixture_format, channel=None):
             # Keep the same DOM controls while the score catches up in the background.
             stereo = page.locator(".track-route").first.is_enabled()
             if stereo:
-                page.locator(".track-route").first.select_option("left")
+                page.locator(".track-route").first.fill("-100")
             mute = page.locator("#tracks input[type=checkbox]").first
             mute.check()
             page.locator("#tab-score").click()
@@ -55,7 +55,7 @@ def run(url, fixture_format, channel=None):
             page.locator("#tab-mixer").click()
             expect(mute).to_be_checked()
             if stereo:
-                expect(page.locator(".track-route").first).to_have_value("left")
+                expect(page.locator(".track-route").first).to_have_value("-100")
             mute.uncheck()
             # Stay in the mixer across the natural page boundary.
             page.wait_for_function("Number(document.getElementById('progress').value) >= 25",timeout=35000)

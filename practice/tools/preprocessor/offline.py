@@ -1,5 +1,6 @@
 """Opt-in level analysis and verified common-gain preparation."""
 import json
+from uuid import UUID, uuid4
 import subprocess
 from pathlib import Path
 import tempfile
@@ -32,7 +33,7 @@ def inspect_sources(converter, stems, work, roles):
     return paths, frames, source
 
 
-def render(ffmpeg, paths, stems, work, stage, frames, gain):
+def render(ffmpeg, paths, stems, work, stage, frames, gain, ids=None):
     """Apply one scalar on continuous float streams, quantize once for both formats."""
     seconds = full_song_seconds(frames)
     writer = FixtureWriter(stage, seconds, ffmpeg, True)
@@ -47,18 +48,32 @@ def render(ffmpeg, paths, stems, work, stage, frames, gain):
         expected.append(pcm)
         with pcm.open("rb") as stream:
             writer.write_track(number, stream)
-    for number in range(len(paths) + 1, TRACKS + 1):
-        writer.write_track(number)
+    if ids is None:
+        for number in range(len(paths) + 1, TRACKS + 1):
+            writer.write_track(number)
     manifest = Preprocessor._manifest(stems, frames, seconds, writer)
+    if ids:
+        manifest.update(schema_version=3, tracks=manifest['tracks'][:len(ids)])
+        for track, identity in zip(manifest['tracks'], ids):
+            track['id'] = identity
     write_manifest(stage, manifest)
     return expected, writer.block_count
 
 
 def prepare_levels(converter, paths, output, *, apply=False, downmix_stereo=False,
-                   roles=None, cap=MAX_BOOST_DB, reserve=0.5, reviewed=False):
+                   roles=None, cap=MAX_BOOST_DB, reserve=0.5, reviewed=False,
+                   compact=False, track_ids=None):
     """Publish either a report alone or a complete verified bundle at a new path."""
     validate_policy(cap, reserve)
     paths = validate_inputs(paths, None)
+    if compact:
+        if track_ids is None:
+            track_ids = [str(uuid4()) for _ in paths]
+        if (not apply or len(set(track_ids)) != len(paths) or len(track_ids) != len(paths)
+                or any(str(UUID(value)) != value for value in track_ids)):
+            raise ValueError('Compact preparation needs verified gain and unique ordered UUIDs')
+    elif track_ids is not None:
+        raise ValueError('Track IDs require compact preparation')
     output = new_output(output)
     if roles is not None and (len(roles) != len(paths) or not set(roles) <= ROLES):
         raise ValueError("Supply one role per input in order: music, click or guide")
@@ -91,6 +106,9 @@ def prepare_levels(converter, paths, output, *, apply=False, downmix_stereo=Fals
             "source": source, "plan": plan, "gain_applied": False,
             "applied_common_gain_db": None, "recommended_playback_gain_db": None,
         }
+        if compact:
+            report.update(schema_version=2, preprocessor_version='0.0.41',
+                          total_slots=len(paths), track_ids=track_ids)
         if apply:
             if source["max_true_peak_dbtp"] is None:
                 raise ValueError("Silent input: no gain preparation; use --analyze-only")
@@ -99,8 +117,8 @@ def prepare_levels(converter, paths, output, *, apply=False, downmix_stereo=Fals
                                  ". Inspect --analyze-only before using --reviewed-input.")
             db = plan["candidate_db"]
             scalar = 10 ** (db / 20)
-            expected, blocks = render(converter.ffmpeg, floats, stems, work, stage, frames, scalar)
-            results = verify(converter.ffmpeg, stage, work, expected, frames, blocks, roles)
+            expected, blocks = render(converter.ffmpeg, floats, stems, work, stage, frames, scalar, track_ids)
+            results = verify(converter.ffmpeg, stage, work, expected, frames, blocks, roles, compact=compact)
             require_headroom(results)
             require_consistent_gain(source, results, scalar)
             report.update(gain_applied=True, applied_common_gain_db=db,

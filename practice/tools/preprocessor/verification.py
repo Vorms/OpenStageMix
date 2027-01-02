@@ -94,14 +94,15 @@ def compare_levels(wav, aac):
     }
 
 
-def verify(ffmpeg, stage, work, expected, frames, blocks, roles):
+def verify(ffmpeg, stage, work, expected, frames, blocks, roles, *, compact=False):
     """Include every played sample in the ceiling check, even final grid silence."""
     offsets = verify_probe(ffmpeg, stage / "blocks-m4a" / "probe.m4a")
     for fmt in ("wav", "m4a"):
         (work / fmt).mkdir()
     pairs = [read_pair(ffmpeg, stage, i, blocks, path, work)
              for i, path in enumerate(expected, 1)]
-    check_spares(ffmpeg, stage, len(pairs), blocks)
+    if not compact:
+        check_spares(ffmpeg, stage, len(pairs), blocks)
     results = {}
     for fmt, paths in zip(("wav", "m4a"), zip(*pairs)):
         results[fmt] = analyze(ffmpeg, list(paths), work / fmt, frames, blocks * FRAMES, roles)

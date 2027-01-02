@@ -251,7 +251,7 @@ def check_network(browser, url, fmt, dsp):
     el('#loop-b').fill('3')
     el('#loop-b').press('Tab')
     el('#tab-mixer').click()
-    el('.track-route').first.select_option('left')
+    el('.track-route').first.fill('-100')
     el('#start').click()
     expect(el('#start')).to_have_attribute('data-state','playing',timeout=15000)
     offline = True
@@ -267,7 +267,7 @@ def check_network(browser, url, fmt, dsp):
     expect(el('#log')).to_contain_text('Network waiting:',timeout=20000)
     offline = False
     expect(el('#log')).to_contain_text('Recovery ready: 1.000 s.',timeout=30000)
-    expect(el('.track-route').first).to_have_value('left')
+    expect(el('.track-route').first).to_have_value('-100')
     expect(el('#loop-toggle')).to_have_attribute('aria-pressed','true')
     page.wait_for_function('traceAB.starts.length>=48',timeout=20000)
     assert all(start[1:]==[1,1.25 if dsp else 1] for start in page.evaluate('traceAB.starts'))

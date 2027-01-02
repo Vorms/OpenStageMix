@@ -1,5 +1,17 @@
 # Practice — validation and handoff
 
+## 0.0.41 draft #32 mono restore review (base 1354e51)
+
+Windows, Node 24.14.1. Before the fix, node --test tests/preferences.test.js
+passed 37 to disabled PAN instead of zero. After the fix npm test passed
+164/164 including mono edits, stereo recall and reset.
+Python 3.12.12, Playwright 1.66.1, muted Chrome 159.0.8154.113 on loopback.
+Using synthetic prepare_compact_smoke.py entries and make_server, open each
+blocks.html?test=m4a and count audio requests and decodeAudioData calls to
+ready. For 1/3/16 tracks both counts were 3/7/33, all M4A. The initial
+2*N assertion omitted probe.m4a. Confirmed that probe first, then 2*N.
+No physical listening or live hosting validation.
+
 ## 2026-12-31 - Practice 0.0.37 / #22
 
 Frozen de90cf0, library e716d44, UI cd634bd55039656f5ab457d4d817d0ed5538e984.
@@ -1339,3 +1351,16 @@ cold browser GETs including one 23,376,833-byte ZIP, four warm metadata
 GETs. Independent fresh processes shared a cache (5 GETs then 4, no second
 archive). No real remote storage, private data, infrastructure, physical
 device or deployment tests. Review before a separately approved pilot.
+
+## 0.0.41 PC checks through dff6873006b1e68e9590572da9dcc25fe42f35b3
+
+Windows PC, Node 24, Python 3.12/3.13, FFmpeg and muted headless Chrome.
+Generated two-block compact fixtures passed dual-format offline verification.
+ZIP member counts 9/17/69. Browser WAV GET and decode counts 2/6/32.
+Reload and same-origin server restart, isolation, reset, missing entry and
+blocked/corrupt storage passed. One intermediate browser run stalled at
+Connecting. Instrumented rerun and restart smoke passed, cause undetermined.
+Local TLS WebDAV simulation passed legacy and compact ZIP, warm reauthorization,
+denial and manual retry. Windows symlink check skipped when unavailable.
+No physical Android, listening, compact AAC browser playback, live service,
+production proxy or endurance validation. Follow TEST_PLAN.md before rollout.

@@ -6,28 +6,40 @@ const MAX_BYTES = 64 * 1024;
 /** Validate the exact numbered slots; never infer instruments or reorder. */
 export function validateTrackManifest(manifest, format) {
   const dir = DIRECTORY[format];
+  const compact = manifest?.schema_version === 3;
+  const count = compact ? manifest.source_track_count : TRACK_COUNT;
+  const ids = new Set();
   if (!Object.hasOwn(DIRECTORY, format) || !manifest ||
-      ![1,2].includes(manifest.schema_version) ||
+      ![1,2,3].includes(manifest.schema_version) ||
       manifest.sample_rate !== 48000 || manifest.channels !== 1 ||
       manifest.block_seconds !== 5 || manifest.formats?.[format]?.directory !== dir ||
-      !Array.isArray(manifest.tracks) || manifest.tracks.length !== TRACK_COUNT)
+      !Array.isArray(manifest.tracks) || manifest.tracks.length !== count ||
+      !Number.isInteger(count) || count < 1 || count > TRACK_COUNT ||
+      (compact && (manifest.formats.wav?.directory !== 'blocks' ||
+        manifest.formats.m4a?.directory !== 'blocks-m4a' || Object.keys(manifest.formats).length !== 2)))
     throw new Error('Invalid track manifest.');
   const labels = manifest.tracks.map((track, i) => {
     if (!track || track.number !== i+1 || typeof track.silent !== 'boolean' ||
         typeof track.name !== 'string' || !track.name.trim() || track.name.length > 255 ||
         /[\x00-\x1f\x7f]/.test(track.name))
       throw new Error('Invalid numbered track metadata.');
+    if (compact) {
+      if (track.silent || typeof track.id !== 'string' || ids.has(track.id) ||
+          !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(track.id))
+        throw new Error('Invalid compact track identity.');
+      ids.add(track.id);
+    }
     const filename = track.source_filename;
-    if (!track.silent && manifest.schema_version === 2 &&
+    if (!track.silent && manifest.schema_version >= 2 &&
         (typeof filename !== 'string' || !filename.trim() || filename.length > 255 ||
           /[\/\\\x00-\x1f\x7f]/.test(filename) ||
           filename.slice(0, filename.lastIndexOf('.')) !== track.name ||
           !/\.(wav|m4a|mp3|flac)$/i.test(filename)))
       throw new Error('Invalid source filename.');
-    if (track.silent && manifest.schema_version === 2 && filename !== null)
+    if (track.silent && manifest.schema_version >= 2 && filename !== null)
       throw new Error('Silent slot must not identify a source.');
-    return {number: track.number, name: track.name, silent: track.silent,
-      sourceFilename: manifest.schema_version === 2 ? filename : null};
+    return {...(compact ? {id:track.id} : {}), number: track.number, name: track.name, silent: track.silent,
+      sourceFilename: manifest.schema_version >= 2 ? filename : null};
   });
   if (manifest.source_track_count !== labels.filter(t=>!t.silent).length ||
       manifest.source_track_count < 1)
@@ -59,8 +71,8 @@ export async function loadTrackManifest(format, fetcher = fetch, signal, pin = n
   const raw=await readBounded(response, MAX_BYTES);
   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
   const manifest=validatePlaybackManifest(data,format);
+  manifest.schema=data.schema_version;
   if (pin) {
-    manifest.schema=data.schema_version;
     manifest.digest=await sha256(raw).catch(()=>null);
   }
   return manifest;
