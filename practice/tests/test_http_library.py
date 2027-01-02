@@ -22,7 +22,7 @@ def encode(obj):
     return json.dumps(obj).encode()
 
 
-def fixture():
+def fixture(compact=None):
     wav = b'RIFF'+bytes(480040)
     aac = b'0000ftyp'
     m = dict(block_count=2, schema_version=2, sample_rate=48000, channels=1,
@@ -32,13 +32,26 @@ def fixture():
                           source_filename='tone.wav' if i == 1 else None) for i in range(1, 17)],
              formats=dict(wav=dict(directory='blocks', bytes=len(wav)*32),
                           m4a=dict(directory='blocks-m4a', bytes_including_probe=len(aac)*33)))
+    if compact:
+        ids = [str(uuid4()) for _ in range(compact)]
+        m.update(schema_version=3, source_track_count=compact,
+                 tracks=[dict(m['tracks'][0], number=i+1, id=k) for i,k in enumerate(ids)])
+        m['formats']['wav']['bytes'] = len(wav)*2*compact
+        m['formats']['m4a']['bytes_including_probe'] = len(aac)*(2*compact+1)
     files = {}
     digest = hashlib.sha256()
     for name in sorted(grid(m)):
         data = encode(m) if name.endswith('.json') else wav if name.endswith('.wav') else aac
         files['/root/item/bundle/'+name] = data
         digest.update(name.encode()+b'\0'+hashlib.sha256(data).digest())
-    report = encode(dict(bundle_sha256=digest.hexdigest()))
+    analysis = dict(bundle_sha256=digest.hexdigest())
+    if compact:
+        analysis.update(schema_version=2, preprocessor_version='0.0.41', mode='common_gain',
+                        verified=True, gain_applied=True, recommended_playback_gain_db=0,
+                        total_slots=compact, track_ids=ids, sample_rate=48000, grid_frames=480000,
+                        source_frames=480000, reference_gains_db=[0]*compact, roles=['music']*compact,
+                        outputs={fmt: dict(tracks=[{}]*compact) for fmt in ('wav', 'm4a')})
+    report = encode(analysis)
     files['/root/item/bundle/audio-analysis.json'] = report
     song = dict(id=str(uuid4()), revision='v1', version=1, published=True,
                 title='A & B', analysis_sha256=sha(report))

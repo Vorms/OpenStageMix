@@ -170,7 +170,18 @@ class NextcloudTests(unittest.TestCase):
             finally:
                 server.shutdown()
 
+    def test_compact_archive(self):
+        files, song, digest = fixture(compact=3)
+        self.files.clear()
+        self.files.update(files)
+        self.files['/root/item/song.json'] = encode(song)
+        self.row.update(id=song['id'], song_sha256=sha(encode(song)), bundle_sha256=digest)
+        self.check_archive(17)
+
     def test_archive_stream_and_cached_denial(self):
+        self.check_archive(69)
+
+    def check_archive(self, count):
         import io
         import zipfile
 
@@ -179,6 +190,7 @@ class NextcloudTests(unittest.TestCase):
             for key, raw in self.files.items():
                 if key.startswith('/root/item/bundle/'):
                     z.writestr(key.removeprefix('/root/item/bundle/'), raw)
+            self.assertEqual(len(z.namelist()), count)
         payload = stream.getvalue()
         self.files['/root/item/grid.zip'] = payload
         spec = dict(path='item/grid.zip', bytes=len(payload), sha256=sha(payload))
