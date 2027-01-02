@@ -17,7 +17,7 @@ export function mountLoopPanel(get, current, refresh, numericTest=false) {
     const available=!locked && !s?.networkWaiting &&
       (s?.state==='playing' || (s?.state==='ready' && !s.busy));
     const editable=available && (!active || paused || s.state==='ready');
-    get('loop-tools').hidden=panel.hidden=scoreAvailable || !numericTest;
+    get('loop-tools').hidden=panel.hidden=scoreAvailable || !(numericTest || identity?.schema===3);
     for (const key of ['a','b']) {
       el(key).disabled=!editable;
       el(key+'-here').disabled=!editable;

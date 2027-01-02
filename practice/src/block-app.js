@@ -427,7 +427,7 @@ async function prepareMusic() {
     await pending;
     if(pin && preparedUnity && engine.state==='ready')
       saveMix=restoreMix(pin.bundle,trackNames);
-    if(score?.associated && engine.state==='ready')loopPanel?.restore();
+    if((score?.associated || playbackManifest?.schema===3) && engine.state==='ready')loopPanel?.restore();
     refresh();
   } catch (e) {
     engine?.stop();

@@ -111,12 +111,14 @@ def check_compact_report(m, report):
     require(report['schema_version'] == 2 and report['preprocessor_version'] == '0.0.41'
             and report['mode'] == 'common_gain' and report['verified'] is True
             and report['gain_applied'] is True and report['recommended_playback_gain_db'] == 0
+            and type(report['total_slots']) is int and isinstance(report['roles'], list)
             and report['track_ids'] == ids and report['total_slots'] == n
             and report['source_frames'] == m['source_frames'] and report['sample_rate'] == 48000
             and report['grid_frames'] == 240000*m['block_count']
             and report['reference_gains_db'] == [0]*n and len(report['roles']) == n
             and all(role in ('music', 'click', 'guide', 'unknown') for role in report['roles'])
-            and all(len(report['outputs'][fmt]['tracks']) == n for fmt in ('wav', 'm4a')))
+            and all(isinstance(report['outputs'][fmt]['tracks'], list)
+                    and len(report['outputs'][fmt]['tracks']) == n for fmt in ('wav', 'm4a')))
 
 
 def snapshot(entry, song, target, expected=None):
