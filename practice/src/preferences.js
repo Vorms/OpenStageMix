@@ -56,26 +56,27 @@ export function restoreMix(bundle,tracks){
   });
   const reset=document.getElementById('reset-mix');
   const ids=settings(null,bundle,tracks).tracks;
-  let applying=false;
+  let applying=false, restored;
   function save(clear=false){
     if(applying)return;
     const data=read();
     data.mixes=data.mixes.filter(m=>m?.key!==key).slice(0,19);
     if(!clear)data.mixes.unshift({key,bundle,master:Number(master.value),
       tracks:rows.map(({level,mute,pan},i)=>({id:ids[i].id,level:Number(level.value),
-        mute:mute.checked,pan:Number(pan.value)}))});
+        mute:mute.checked,pan:pan.disabled?restored[i].pan:Number(pan.value)}))});
     write(data);
   }
   function apply(mix){
     applying=true;
     const state=settings(mix,bundle,tracks);
+    restored=state.tracks;
     master.value=String(state.master);
     master.oninput();
     rows.forEach(({level,mute,solo,pan},i)=>{
       const t=state.tracks[i];
       level.value=String(t.level);
       level.oninput();
-      pan.value=String(t.pan);
+      pan.value=pan.disabled?'0':String(t.pan);
       pan.oninput();
       mute.checked=t.mute;
       mute.onchange();

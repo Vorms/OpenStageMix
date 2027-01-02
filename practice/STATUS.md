@@ -1,5 +1,17 @@
 # Practice — validation and handoff
 
+## 0.0.41 draft #32 mono restore review (base 1354e51)
+
+Windows, Node 24.14.1. Before the fix, node --test tests/preferences.test.js
+passed 37 to disabled PAN instead of zero. After the fix npm test passed
+164/164 including mono edits, stereo recall and reset.
+Python 3.12.12, Playwright 1.66.1, muted Chrome 159.0.8154.113 on loopback.
+Using synthetic prepare_compact_smoke.py entries and make_server, open each
+blocks.html?test=m4a and count audio requests and decodeAudioData calls to
+ready. For 1/3/16 tracks both counts were 3/7/33, all M4A. The initial
+2*N assertion omitted probe.m4a. Confirmed that probe first, then 2*N.
+No physical listening or live hosting validation.
+
 ## 2026-12-31 - Practice 0.0.37 / #22
 
 Frozen de90cf0, library e716d44, UI cd634bd55039656f5ab457d4d817d0ed5538e984.

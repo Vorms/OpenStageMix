@@ -1413,6 +1413,8 @@ before playback. Existing sessions may continue after storage revocation.
 
 ## Compact productions
 
+When PAN is disabled, the output stays centred. Editing other controls keeps the saved stereo PAN for later stereo use. Reset mix clears it too.
+
 Use tools/preprocess_song.py with the existing ordered input list, a fresh
 --output directory and --full-song --apply-common-gain --compact. Preserve
 the usual input review. Keep each track UUID with its logical source when
