@@ -31,3 +31,15 @@ class Compact(unittest.TestCase):
             m['tracks'][0]['silent'] = True
             with self.assertRaises(ValueError):
                 list(grid(m))
+
+    def test_named_siblings(self):
+        from library_server import caption, published_id
+        parent = str(uuid4())
+        for name in ('Guide & click', 'Full <mix>'):
+            song = dict(id=str(uuid4()), version=1, published=True, revision='v1',
+                        title='Song', parent_song_id=parent, production_name=name)
+            self.assertNotEqual(published_id(song), parent)
+            self.assertNotIn('<mix>', caption(song))
+            self.assertIn('Song', caption(song))
+            with self.assertRaises(ValueError):
+                published_id(dict(song, parent_song_id=song['id']))

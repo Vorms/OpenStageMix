@@ -103,7 +103,7 @@ async def trial(browser,files,song,fmt,n,dsp,mode='normal',loaded=False,evidence
             await el('#rehearsal-panel summary').click()
         if i==0:
             await el('#tab-mixer').click()
-            await el('.track-route').first.select_option('left')
+            await el('.track-route').first.fill('-100')
             await el('.track input[type=checkbox]').first.check()
         await el('#group-key').fill(group.keys[i])
         await el('#group-join').click()
@@ -116,7 +116,7 @@ async def trial(browser,files,song,fmt,n,dsp,mode='normal',loaded=False,evidence
         clients=await asyncio.gather(*(join(i) for i in range(n)))
         controller,other=clients[:2]
         assert not await other.locator('.track input[type=checkbox]').first.is_checked()
-        assert await other.locator('.track-route').first.input_value()!='left'
+        assert await other.locator('.track-route').first.input_value()!='-100'
         launch=controller.locator('#group-launch')
         await expect(launch).to_be_enabled(timeout=18000)
         assert not any(await asyncio.gather(*(p.evaluate('starts.length') for p in clients)))

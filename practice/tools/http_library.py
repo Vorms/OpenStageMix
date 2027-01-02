@@ -130,6 +130,7 @@ class Nextcloud(Source):
 class Remote:
     def __init__(self, source, cache, budget, timeout=300):
         self.source = source
+        self.label = 'Nextcloud' if source.revalidate else 'Remote library'
         self.cache = cache
         self.budget = budget
         self.lock = threading.Lock()
@@ -156,7 +157,7 @@ class Remote:
             page = f'/{key}/{uuid4().hex}/blocks.html'
             self.entries[page] = (row, song, cache/token)
             links.append(f'<li><a href="{page}">{caption(song)}</a></li>')
-        self.routes = {'/': catalogue(links)}
+        self.routes = {'/': catalogue(links, self.label)}
 
     def index(self, deadline):
         index = parse_metadata(self.source.get('index.json', 262144, deadline))
@@ -278,7 +279,7 @@ class Remote:
                     self.check_access(row, self.deadline)
                     self.progress('Publishing verified cache')
                     stage.rename(target)
-            routes.update(activation(page.removesuffix('blocks.html'), target/'bundle', names, pin))
+            routes.update(activation(page.removesuffix('blocks.html'), target/'bundle', names, pin, song, self.label))
             return True
         except INVALID + (http.client.HTTPException, BadZipFile, NotImplementedError):
             self.failed.add(page)

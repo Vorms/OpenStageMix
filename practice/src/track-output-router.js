@@ -12,6 +12,7 @@ export class TrackOutputRouter {
     this.context=context;
     this.destination=destination;
     this.gains=gains;
+    this.pans=gains.map(()=>0);
     this.routes=gains.map(()=> 'centre');
     this.stereo=context.destination.channelCount>=2 && typeof context.createChannelMerger==='function';
     this.branches=[];
@@ -41,15 +42,22 @@ export class TrackOutputRouter {
   setRoute(index, route) {
     if(!Number.isInteger(index)||index<0||index>=this.routes.length||!TRACK_ROUTES.includes(route))
       throw new RangeError('Invalid track output route');
-    if(!this.stereo && route!=='centre') throw new Error('Stereo output unavailable');
-    if(this.routes[index]===route)return;
-    this.routes[index]=route;
+    this.setPan(index, TRACK_ROUTES.indexOf(route)-1);
+  }
+  // Balance law: unity on the near side, linear attenuation of the far side.
+  setPan(index, pan) {
+    if (!Number.isInteger(index) || index<0 || index>=this.pans.length ||
+        !Number.isFinite(pan) || Math.abs(pan)>1) throw new RangeError('Invalid track pan');
+    if (!this.stereo && pan!==0) throw new Error('Stereo output unavailable');
+    if (this.pans[index]===pan) return;
+    this.pans[index]=pan;
+    this.routes[index]=TRACK_ROUTES[Math.sign(pan)+1];
     if(!this.stereo)return;
     const {left,right}=this.branches[index];
     const now=this.context.currentTime;
     const apply=(param,value)=>setSmooth(param,value,this.context,now);
-    apply(left.gain,route==='right'?0:1);
-    apply(right.gain,route==='left'?0:1);
+    apply(left.gain,1-Math.max(0,pan));
+    apply(right.gain,1+Math.min(0,pan));
   }
   dispose() {
     for(const {gain,left,right} of this.branches) {

@@ -92,6 +92,7 @@ export class BlockEngine {
   }
   setTrack(i, property, value) {
     if (!Number.isInteger(i) || i < 0 || i >= this.tracks) throw new RangeError('Invalid track');
+    if (property === 'pan') {this.outputRouter.setPan(i,value);return;}
     if (property === 'route') {this.outputRouter.setRoute(i,value);return;}
     if (property === 'level') {
       if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError('Invalid level');

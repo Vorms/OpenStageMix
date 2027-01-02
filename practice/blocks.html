@@ -68,6 +68,21 @@ main.expanded,main:fullscreen{max-width:none;min-height:100dvh;border:0;border-r
 .channel-level{display:flex;align-items:center;min-width:0;gap:.2rem;flex-wrap:wrap}
 .channel-level input{min-width:3rem;flex:1;width:100%}
 .channel-level button{min-width:6em;font-size:.8rem;font-variant-numeric:tabular-nums}
+#tracks{max-width:1120px}
+.track{grid-template-columns:minmax(0,1fr) minmax(12rem,1.2fr) auto auto minmax(12rem,1fr)}
+.track label,.pan{display:flex;align-items:center;min-height:44px;gap:.25rem}
+.pan{font-size:.78rem;color:#405870;font-weight:600}
+.pan input{min-width:0;flex:1;width:100%;height:44px;accent-color:#1558a0}
+.pan button{min-width:5em;padding:.3rem;font-variant-numeric:tabular-nums;min-height:42px}
+.title-row h1{overflow-wrap:anywhere;min-width:0}
+.title-row h1 a{color:#1558a0;margin-right:.5rem}
+@media(max-width:850px){
+  .track{grid-template-columns:minmax(0,1fr) auto auto;gap:.25rem .6rem}
+  .track span,.channel-level{grid-column:1/-1}
+  .pan{grid-area:3/1;min-width:0}
+  .track label{grid-row:3}
+}
+@media(max-width:430px){.pan{grid-area:4/1/5/-1}.track label:first-of-type{grid-column:1}}
 </style>
 <link rel="stylesheet" href="./score-first.css">
 <main id="practice-main">

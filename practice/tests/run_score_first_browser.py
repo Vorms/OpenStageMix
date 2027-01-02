@@ -85,13 +85,13 @@ def check_clients(browser, url):
         el('#tab-mixer').click()
         if i == 0:
             el('#tracks input[type=checkbox]').first.check()
-            el('.track-route').first.select_option('left')
+            el('.track-route').first.fill('-100')
         el('#start').click()
     for i, page in enumerate(pages):
         el = page.locator
         expect(el('#start')).to_have_attribute('data-state','playing')
         assert el('#tracks input[type=checkbox]').first.is_checked() == (i == 0)
-        expect(el('.track-route').first).to_have_value('left' if i == 0 else 'centre')
+        expect(el('.track-route').first).to_have_value('-100' if i == 0 else '0')
         el('#tab-score').click()
         expect(el('#score-zoom')).to_have_text('90%' if i == 0 else '100%')
     for page in pages:

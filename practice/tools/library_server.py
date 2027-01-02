@@ -186,11 +186,18 @@ def published_id(song):
     key = song['id']
     require(isinstance(key, str) and str(UUID(key)) == key)
     require(type(song['version']) is int and song['version'] == 1 and song['published'] is True)
+    if 'parent_song_id' in song or 'production_name' in song:
+        parent = song['parent_song_id']
+        require(isinstance(parent, str) and str(UUID(parent)) == parent and parent != key)
+        label(song['production_name'])
+        label(song['revision'])
     return key
 
 
 def caption(song):
     title = html.escape(label(song['title']))
+    if 'production_name' in song:
+        title += ' · '+html.escape(label(song['production_name']))
     if 'artist' in song:
         title += ' &mdash; '+html.escape(label(song['artist']))
     if 'revision' in song:
@@ -198,10 +205,11 @@ def caption(song):
     return title
 
 
-def activation(prefix, target, names, pin):
+def activation(prefix, target, names, pin, song, source):
     routes = {}
     template = (PRACTICE_ROOT/'blocks.html').read_text(encoding='utf8')
-    page = template.replace('<h1>OpenStageMix Practice ', '<h1><a href="/">Library</a> ')
+    page = template.replace('<h1>OpenStageMix Practice ',
+                            f'<h1><a href="/">Library</a> {caption(song)} <small>{source}</small> ')
     media = prefix+'fixtures/'
     if pin:
         media += pin['bundle']+'/'
@@ -232,17 +240,17 @@ def discover(root, cache):
         except INVALID:
             continue
         prefix = '/'+key+'/'+uuid4().hex+'/'
-        routes.update(activation(prefix, target, names, pin))
+        routes.update(activation(prefix, target, names, pin, song, 'Local'))
         links.append(f'<li><a href="{prefix}blocks.html">{title}</a></li>')
     routes['/'] = catalogue(links)
     return routes
 
 
-def catalogue(links):
+def catalogue(links, source='Local'):
     return ('<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width">'
                    '<title>Practice library</title><style>body{font:18px system-ui;max-width:42rem;'
-                   'margin:2rem auto;padding:1rem}a{display:block;padding:1rem;color:#145780}</style>'
-                   '<h1>Practice library</h1><ul>'+''.join(sorted(links))+'</ul>').encode()
+                   'margin:2rem auto;padding:1rem;background:#eef2f6;color:#18283a}ul{list-style:none;padding:0}a{display:block;padding:1rem;color:#145780;background:white;border-radius:10px;margin:.6rem 0;overflow-wrap:anywhere}a:hover,a:focus{outline:2px solid #145780}</style>'
+                   f'<h1>Practice library</h1><p role="status">{source} · {len(links)} available</p><ul>'+''.join(sorted(links))+'</ul>').encode()
 
 
 def private_address(value):

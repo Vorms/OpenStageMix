@@ -86,9 +86,9 @@ for (const debug of [false,true]) test(`block UI reports automatically and retri
     assert.equal(ui.progress.max,15);
     assert.equal(ui.log.textContent,'');
     ui.diagnostics.open=true; ui.diagnostics.ontoggle();
-    const route=ui.tracks.children[0].children.at(-1);
-    assert.equal(route.value,'centre');
-    route.value='left';route.onchange();
+    const route=ui.tracks.children[0].children.at(-1).children[1];
+    assert.equal(route.value,'0');
+    route.value='-100';route.oninput();route.onchange();
     await ui.start.onclick();
     assert.equal(resumes,1);
     assert.equal(starts,32);

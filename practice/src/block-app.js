@@ -1,6 +1,5 @@
 import {mountRehearsal} from './rehearsal-panel.js';
 import {ConnectivityTrace} from './server-availability.js';
-import {TRACK_ROUTES} from './track-output-router.js';
 import {mountLoopPanel} from './loop-panel.js';
 import {BlockEngine} from './block-engine.js';
 import {loadWavBlock} from './block-loader.js';
@@ -298,7 +297,7 @@ function setDurationOptions() {
 }
 
 function buildControls() {
-  const {stereoAvailable,trackRoutes}=engine.snapshot();
+  const {stereoAvailable}=engine.snapshot();
   $('tracks').replaceChildren();
   $('routing-status').textContent=stereoAvailable?'':'Left/right routing unavailable on this output.';
   for (let i = 0; i < engine.tracks; i++) {
@@ -317,21 +316,29 @@ function buildControls() {
       box.type='checkbox'; box.onchange=()=>{engine.setTrack(i,property,box.checked); controlChanged(i,property,box.checked);};
       label.append(box,caption); row.append(label);
     }
-    const route=document.createElement('select');
-    route.className='track-route';
-    route.setAttribute('aria-label', `Output: ${name.textContent}`);
-    for (const value of TRACK_ROUTES) {
-      const option=document.createElement('option');
-      option.value=value;option.textContent=value[0].toUpperCase()+value.slice(1);
-      route.append(option);
-    }
-    route.value=trackRoutes[i];
-    route.disabled=!stereoAvailable;
-    route.onchange=()=>{
-      engine.setTrack(i,'route',route.value);
-      controlChanged(i,'route',route.value);
+    const pan=document.createElement('input'), reset=document.createElement('button');
+    const strip=document.createElement('div');
+    strip.className='pan';
+    pan.type='range';
+    pan.className='track-route';
+    pan.min='-100'; pan.max='100'; pan.step='1'; pan.value='0';
+    pan.setAttribute('aria-label','Pan: '+name.textContent);
+    reset.type='button';
+    reset.title='Reset pan to centre';
+    reset.setAttribute('aria-label',reset.title+': '+name.textContent);
+    pan.disabled=reset.disabled=!stereoAvailable;
+    pan.oninput=()=>{
+      const value=Number(pan.value);
+      const text=value===0?'Centre':(value<0?'L ':'R ')+Math.abs(value);
+      pan.setAttribute('aria-valuetext',text);
+      reset.textContent=text;
+      engine.setTrack(i,'pan',value/100);
     };
-    row.append(route);
+    pan.onchange=()=>controlChanged(i,'pan',Number(pan.value)/100);
+    reset.onclick=()=>{pan.value='0';pan.oninput();pan.onchange();};
+    pan.oninput();
+    strip.append('PAN',pan,reset);
+    row.append(strip);
     $('tracks').append(row);
   }
 }

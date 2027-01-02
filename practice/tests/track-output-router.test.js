@@ -50,3 +50,17 @@ test('explicit mono output preserves direct gain path and rejects hard routing',
   assert.deepEqual(router.routes,['centre']);
   router.dispose();assert.equal(gains[0].connections.length,0);
 });
+
+test('continuous pan preserves centre, fader and bounded ramped branch gains',()=>{
+  const {context}=fakeContext(), gains=[context.createGain(),context.createGain()];
+  const router=new TrackOutputRouter(context,gains);
+  context.state='running';
+  for (const [p,l,r] of [[-.75,1,.25],[.25,.75,1],[1,0,1],[-1,1,0],[0,1,1]]) {
+    router.setPan(0,p);
+    const {left,right}=router.branches[0];
+    assert.deepEqual([left.gain.value,right.gain.value],[l,r]);
+    assert.equal(router.branches[1].left.gain.value,1);
+    assert.equal(gains[0].gain.value,1);
+  }
+  for (const value of [NaN,Infinity,1.01,-2]) assert.throws(()=>router.setPan(0,value));
+});

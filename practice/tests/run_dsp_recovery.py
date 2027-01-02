@@ -18,7 +18,7 @@ def interrupt(page, url, fmt):
     el('#tempo-percent').select_option('125')
     el('#pitch-steps').select_option('3')
     el('#tab-mixer').click()
-    el('.track-route').first.select_option('left')
+    el('.track-route').first.fill('-100')
     deadline = None
 
     def intercept(route):
@@ -36,7 +36,7 @@ def interrupt(page, url, fmt):
     expect(el('#log')).to_contain_text('Network waiting:', timeout=30000)
     expect(el('#log')).to_contain_text(f'Recovery ready: {initial*5}.000 s.', timeout=60000)
     expect(el('#diagnostic-status')).to_contain_text(f'(auto target {min(initial+1,4)})')
-    expect(el('.track-route').first).to_have_value('left')
+    expect(el('.track-route').first).to_have_value('-100')
     expect(el('#diagnostic-status')).to_contain_text('underruns 0')
     expect(el('#log')).to_contain_text('Recovery budget rearmed after 3 s', timeout=20000)
     graph = page.evaluate('graph')
