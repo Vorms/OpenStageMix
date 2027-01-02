@@ -218,3 +218,11 @@ Require a bounded classic ZIP_STORED (at most 2,147,483,647 bytes and
 publication or gain changes. Keep private cache across restarts, live
 authorization before new Nextcloud activation, bounded status polling
 intervals, operator cancellation and explicit cleanup without silent eviction.
+
+## Individual practice 0.0.41
+
+Accept 1 through 16 explicit compact tracks and retain strict legacy grids.
+Allow named sibling productions and individual A/B. Require verified
+activation for saved mixes and recheck Nextcloud even on cache hits.
+Keep permissions, credentials, cache and audio outside browser preferences.
+See ARCHITECTURE.md and the HTTPS entry point in README.md.

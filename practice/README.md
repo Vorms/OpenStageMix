@@ -1410,3 +1410,15 @@ audio on the same secure origin. Individual mode needs no WebSocket.
 Future collective mode will need a separately reviewed authenticated WSS
 upgrade and Origin checks. Validate the browser secure context and AudioWorklet
 before playback. Existing sessions may continue after storage revocation.
+
+## Compact productions
+
+Use tools/preprocess_song.py with the existing ordered input list, a fresh
+--output directory and --full-song --apply-common-gain --compact. Preserve
+the usual input review. Keep each track UUID with its logical source when
+reordering or rebuilding. Pass --track-ids with comma-separated canonical
+UUIDs in input order. Omitting it generates fresh IDs and resets matching.
+Publish using the existing package tool. Use a compatible reader for schema 3.
+For sibling productions supply both parent_song_id (shared song UUID) and
+production_name in song.json. Give each production its own id and revision.
+The catalogue shows a flat list. Keep private materials outside this repository.

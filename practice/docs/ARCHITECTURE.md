@@ -599,3 +599,29 @@ authorization. A direct cold activation uses five GETs including the ZIP.
 A complete cold browser visit normally uses seven. A fresh process with a
 verified warm cache uses four and no media GETs. Active media routes retain
 the 0.0.39 session limits. No per-format activation or parallel downloader.
+
+## Practice 0.0.41
+
+Compact manifest 3 uses contiguous numbered tracks with unique ordered IDs,
+N = source_track_count = length(tracks). Analysis 2 binds the same track_ids,
+total_slots N, roles, reference gains, measurements and grid to the bundle.
+The song pins analysis SHA-256. Each format manifest must match the grid.
+Legacy published manifest 2 still uses 16 slots, including structural silence.
+The ZIP contains both formats and the AAC probe. Playback requests a selected
+format with N channels. All supplied tracks count, including quiet material.
+
+For pan p in [-1,1], L = 1 - max(0,p), R = 1 + min(0,p). Centre is unity
+on both branches, endpoints isolate one side. Smooth ramps, independent
+faders, mute/solo and the downstream linked guard remain in the signal path.
+
+Browser preferences v1 are origin-local, capped at 20 mixes and 65536
+characters. Keys combine a source digest with production UUID. Only a
+verified ready player restores controls. Legacy slots require identical bundle
+hash. Stable compact IDs can retain level, mute and pan across revisions.
+A changed bundle resets master to the verified reference. Solo is temporary.
+Tempo and pitch keep their defaults. The existing score demo keeps its own
+origin-local zoom. Library entries currently carry no linked score.
+Last opened stores a local title and identity. Display uses the current
+catalogue label and fresh link only. No auto-selection or playback. Nextcloud
+checks publication again on activation. Clearing site data removes preferences.
+Use separate browser profiles for shared devices.

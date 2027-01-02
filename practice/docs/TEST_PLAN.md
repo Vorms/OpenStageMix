@@ -702,3 +702,21 @@ Ready, Protected, unity master and active meters. Stop playback. Restart
 with the same private cache and confirm metadata authorization without a
 second archive. Test a denied metadata request. Preserve existing evidence
 for unchanged engine, preprocessor and device behavior.
+
+## 0.0.41 targeted smoke
+
+With FFmpeg and FFprobe, run python tests/prepare_compact_smoke.py NEW_TEMP_DIR
+then python tests/run_compact_browser.py SAME_TEMP_DIR with Playwright and
+Chrome. Use only generated tones. Check 9/17/69 ZIP members and 2/6/32 WAV
+fetches and decodes. Run test_nextcloud.py for simulated HTTPS cold/warm,
+denial and explicit retry.
+
+Physical PC and Android follow-up on an authorized private test origin only
+
+1. Use Chrome with a trusted certificate. Check secure context, protected
+   output and a silent Ready state. Start with headphones at low volume.
+2. Open a three-track fixture. Play, move PAN by keyboard on PC and by touch
+   on Android, reset to centre, check mute, solo, faders, A/B, pause and stop.
+3. Reload, check saved controls and cleared solo. Return to Library, switch
+   production and verify isolation. Rotate Android and check score zoom and
+   loop marks separately with the existing associated demo.

@@ -1339,3 +1339,16 @@ cold browser GETs including one 23,376,833-byte ZIP, four warm metadata
 GETs. Independent fresh processes shared a cache (5 GETs then 4, no second
 archive). No real remote storage, private data, infrastructure, physical
 device or deployment tests. Review before a separately approved pilot.
+
+## 0.0.41 PC checks through dff6873006b1e68e9590572da9dcc25fe42f35b3
+
+Windows PC, Node 24, Python 3.12/3.13, FFmpeg and muted headless Chrome.
+Generated two-block compact fixtures passed dual-format offline verification.
+ZIP member counts 9/17/69. Browser WAV GET and decode counts 2/6/32.
+Reload and same-origin server restart, isolation, reset, missing entry and
+blocked/corrupt storage passed. One intermediate browser run stalled at
+Connecting. Instrumented rerun and restart smoke passed, cause undetermined.
+Local TLS WebDAV simulation passed legacy and compact ZIP, warm reauthorization,
+denial and manual retry. Windows symlink check skipped when unavailable.
+No physical Android, listening, compact AAC browser playback, live service,
+production proxy or endurance validation. Follow TEST_PLAN.md before rollout.
