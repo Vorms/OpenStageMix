@@ -42,11 +42,12 @@ function safeMeasurement(m) {
 
 /** Boolean authorization only. Applied scalar never enters the audio graph. */
 export function verifiedReference(pin, report, formats, manifests) {
-  if (!pin || !formats.length || report?.schema_version!==1 ||
-      report.preprocessor_version!=='0.0.35' || report.mode!=='common_gain' ||
+  const compact=report?.schema_version===2;
+  if (!pin || !formats.length || (!compact && report?.schema_version!==1) ||
+      report.preprocessor_version!==(compact?'0.0.41':'0.0.35') || report.mode!=='common_gain' ||
       report.gain_applied!==true || report.verified!==true ||
       report.recommended_playback_gain_db!==0 || report.bundle_sha256!==pin.bundle ||
-      report.target_dbtp!==-3 || report.sample_rate!==48000 || report.total_slots!==16 ||
+      report.target_dbtp!==-3 || report.sample_rate!==48000 || (!compact && report.total_slots!==16) ||
       !Number.isFinite(report.applied_common_gain_db) || report.applied_common_gain_db>12 ||
       !Number.isFinite(report.applied_scalar) || report.applied_scalar<=0 ||
       Math.abs(20*Math.log10(report.applied_scalar)-report.applied_common_gain_db)>1e-6 ||
@@ -55,6 +56,11 @@ export function verifiedReference(pin, report, formats, manifests) {
       report.outputs.comparison.excluded_aac_tail_per_block!==640) return false;
   const gains=report.reference_gains_db;
   if (!Array.isArray(gains) || gains.length<1 || gains.length>16 || !gains.every(v=>v===0)) return false;
+  if (compact && (report.total_slots!==gains.length || !Array.isArray(report.track_ids) ||
+      report.track_ids.length!==gains.length || new Set(report.track_ids).size!==gains.length ||
+      !Array.isArray(report.roles) || report.roles.length!==gains.length ||
+      !report.roles.every(r=>['music','guide','click','unknown'].includes(r)) ||
+      !manifests.wav || manifests.wav.bundleKey!==manifests.m4a?.bundleKey)) return false;
   for (const fmt of ['wav','m4a']) {
     const o=report.outputs[fmt];
     if (!Array.isArray(o?.tracks) || o.tracks.length!==gains.length ||
@@ -63,9 +69,10 @@ export function verifiedReference(pin, report, formats, manifests) {
         Math.max(...[...o.tracks,o.reference].filter(m=>!m.silent)
           .map(m=>m.true_peak_dbtp))!==o.max_true_peak_dbtp) return false;
   }
-  return formats.every(fmt=>{
+  return (compact ? ['wav','m4a'] : formats).every(fmt=>{
     const m=manifests[fmt];
-    return Number.isSafeInteger(report.source_frames) && m?.digest===pin[fmt] && m.schema===2 &&
+    return Number.isSafeInteger(report.source_frames) && m?.digest===pin[fmt] && m.schema===(compact?3:2) &&
+      (!compact || (m.tracks.length===gains.length && m.tracks.every((t,i)=>t.id===report.track_ids[i]))) &&
       m.sourceSeconds===report.source_frames/48000 && m.playedSeconds===m.sourceSeconds &&
       m.blockCount*240000===report.grid_frames &&
       m.tracks.every((t,i)=>t.silent===(i>=gains.length));

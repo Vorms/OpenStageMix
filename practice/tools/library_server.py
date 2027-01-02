@@ -57,11 +57,18 @@ def grid(m):
     n, frames = m['block_count'], m['source_frames']
     require(type(n) is int and 2 <= n <= 120 and type(frames) is int and 0 < frames < 2**53)
     require(type(m['channels']) is int and type(m['played_source_frames']) is int)
-    require(m['schema_version'] == 2 and m['sample_rate'] == 48000 and m['channels'] == 1
+    compact = m['schema_version'] == 3
+    require(type(m['schema_version']) is int and m['schema_version'] in (2, 3) and m['sample_rate'] == 48000 and m['channels'] == 1
             and m['block_seconds'] == 5 and m['duration_seconds'] == 5*n
             and m['played_source_frames'] == min(frames, n*240000))
     count = m['source_track_count']
-    require(type(count) is int and 1 <= count <= 16 and len(m['tracks']) == 16)
+    require(type(count) is int and 1 <= count <= 16)
+    slots = count if compact else 16
+    require(isinstance(m['tracks'], list) and len(m['tracks']) == slots)
+    if compact:
+        ids = [track['id'] for track in m['tracks']]
+        require(all(isinstance(k, str) and str(UUID(k)) == k for k in ids) and len(set(ids)) == count)
+        require(set(m['formats']) == {'wav', 'm4a'} and frames <= n*240000)
     for i, track in enumerate(m['tracks']):
         require(type(track['number']) is int and track['number'] == i+1 and track['silent'] is (i >= count))
         name, source = label(track['name']), track['source_filename']
@@ -80,7 +87,7 @@ def grid(m):
         if fmt == 'm4a':
             yield directory+'/probe.m4a'
         for b in range(n):
-            for i in range(1, 17):
+            for i in range(1, slots+1):
                 yield f'{directory}/block-{b:03}/track-{i:02}.{fmt}'
 
 
@@ -96,6 +103,20 @@ def files(root):
             metadata(path)
             require(path.read_bytes() == manifest.read_bytes())
         yield name
+
+
+def check_compact_report(m, report):
+    ids = [track['id'] for track in m['tracks']]
+    n = len(ids)
+    require(report['schema_version'] == 2 and report['preprocessor_version'] == '0.0.41'
+            and report['mode'] == 'common_gain' and report['verified'] is True
+            and report['gain_applied'] is True and report['recommended_playback_gain_db'] == 0
+            and report['track_ids'] == ids and report['total_slots'] == n
+            and report['source_frames'] == m['source_frames'] and report['sample_rate'] == 48000
+            and report['grid_frames'] == 240000*m['block_count']
+            and report['reference_gains_db'] == [0]*n and len(report['roles']) == n
+            and all(role in ('music', 'click', 'guide', 'unknown') for role in report['roles'])
+            and all(len(report['outputs'][fmt]['tracks']) == n for fmt in ('wav', 'm4a')))
 
 
 def snapshot(entry, song, target, expected=None):
@@ -131,7 +152,11 @@ def verified_snapshot(entry, song, target, expected=None):
         require(sorted(files(target)) == names)
     if expected is not None:
         require(digest.hexdigest() == expected)
-    formats = metadata(target/'manifest.json')['formats']
+    manifest = metadata(target/'manifest.json')
+    formats = manifest['formats']
+    compact = manifest['schema_version'] == 3
+    if compact:
+        require('analysis_sha256' in song)
     for fmt, info in formats.items():
         size = sum((target/name).stat().st_size for name in names if name.endswith('.'+fmt))
         require(size == info['bytes' if fmt == 'wav' else 'bytes_including_probe'])
@@ -142,6 +167,10 @@ def verified_snapshot(entry, song, target, expected=None):
         raw = analysis.read_bytes()
         require(hashlib.sha256(raw).hexdigest() == song['analysis_sha256'])
         require(report['bundle_sha256'] == digest.hexdigest())
+        if compact:
+            check_compact_report(manifest, report)
+        else:
+            require(report.get('schema_version', 1) == 1)
         pin = dict(bundle=digest.hexdigest(), analysis=song['analysis_sha256'],
                    wav=hashes['blocks/manifest.json'], m4a=hashes['blocks-m4a/manifest.json'])
         if copying:

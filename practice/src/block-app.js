@@ -183,8 +183,8 @@ function refresh() {
     } else if (s?.state==='buffering' && s.initialCapacityKnown) {
       const prepared = s.preparedBlocks;
       const extra = startupTrack?.index===s.startBlock+prepared ? startupTrack.decoded : 0;
-      bar.max = Math.min(s.capacity, s.duration/5-s.startBlock)*16;
-      bar.value = Math.min(bar.max,prepared*16+extra);
+      bar.max = Math.min(s.capacity, s.duration/5-s.startBlock)*engine.tracks;
+      bar.value = Math.min(bar.max,prepared*engine.tracks+extra);
       $('status').textContent = `${recovering ? 'Reconnecting · preparing music' : 'Preparing music'} · ${Math.floor(bar.value/bar.max*100)}%`;
     } else {
       bar.removeAttribute('value');
@@ -259,6 +259,10 @@ async function refreshTrackNames() {
     formats = forcedFormat ? [forcedFormat] : availableFormats(wav,m4a);
     if (demo) formats = formats.filter(f=>matchesScoreDemo(f==='wav'?wav:m4a));
     preparedUnity = !request.signal.aborted && verifiedReference(pin,analysis,formats,{wav,m4a});
+    if ((wav?.schema===3 || m4a?.schema===3 || analysis?.schema_version===2) && !preparedUnity) {
+      formats=[];
+      throw new Error('Compact verification failed');
+    }
     playbackManifest = formats[0] ? (formats[0]==='wav' ? wav : m4a) : null;
     if (demo && playbackManifest) void showDemoScore(request);
     const names = trackNames = playbackManifest?.tracks ?? null;
@@ -297,7 +301,7 @@ function buildControls() {
   const {stereoAvailable,trackRoutes}=engine.snapshot();
   $('tracks').replaceChildren();
   $('routing-status').textContent=stereoAvailable?'':'Left/right routing unavailable on this output.';
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < engine.tracks; i++) {
     const row = document.createElement('div'); row.className = 'track';
     const track = trackNames?.[i];
     const name = document.createElement('span');
@@ -387,15 +391,16 @@ async function prepareMusic() {
     log.write('AudioContext: ' + JSON.stringify(contextDetails(context)));
     const diagnostics = {log:s=>log.write(s),parallel:testConfig.parallel,progress:info=>{startupTrack=info;},
       httpRetry:{onRetry:()=>{runInfo.httpRetries++;engine?.noteHttpRetry();}}};
+    const tracks=trackNames?.length ?? 16;
     const selector = new AutomaticBlockLoader({formats, loaders:{
-      m4a:createM4aLoader(context,16,audioFetch,diagnostics),
-      wav:(index,signal)=>loadWavBlock(context,index,16,signal,audioFetch,diagnostics)},
+      m4a:createM4aLoader(context,tracks,audioFetch,diagnostics),
+      wav:(index,signal)=>loadWavBlock(context,index,tracks,signal,audioFetch,diagnostics)},
       log:message=>log.write(message),
       selected:(chosen,target)=>{runInfo.format=chosen; runInfo.initialTarget=Math.min(testConfig.buffer ?? target,totalBlocks);}});
     // Engineering overrides are fixed for the run; normal playback remains automatic.
     const loadBlock = (index,signal)=>selector.load(index,signal);
     transport = new PauseTransport(context, message=>log.write(message));
-    engine = new BlockEngine(context,{destination:output.input,totalBlocks,maxRecoveries:2,probeServer:signal=>connectivity.probe(signal),
+    engine = new BlockEngine(context,{tracks,destination:output.input,totalBlocks,maxRecoveries:2,probeServer:signal=>connectivity.probe(signal),
       initialTarget:()=>testConfig.buffer ?? selector.target,
       adaptiveBuffer:testConfig.buffer===null,
       loadBlock: async (index, signal) => {

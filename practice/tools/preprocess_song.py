@@ -33,7 +33,11 @@ def main(argv=None):
     parser.add_argument("--boost-cap-db", type=float, help="Maximum boost from 0 to 12 dB (default 12)")
     parser.add_argument("--reserve-db", type=float, help="Extra codec margin from 0 to 24 dB (default 0.5)")
     parser.add_argument("--reviewed-input", action="store_true", help="Confirm manual review of flagged sources")
+    parser.add_argument('--compact', action='store_true', help='Verified compact dual-format production')
+    parser.add_argument('--track-ids', help='Ordered comma-separated stable UUIDs for compact tracks')
     args = parser.parse_args(argv)
+    if args.compact and not args.apply_common_gain or args.track_ids is not None and not args.compact:
+        parser.error('Use --compact with --apply-common-gain and optional --track-ids')
     offline = args.analyze_only or args.apply_common_gain
     if offline and (not args.full_song or args.wav_only):
         parser.error("Offline levels require --full-song and do not accept --wav-only")
@@ -55,7 +59,8 @@ def main(argv=None):
         converter = AudioConverter(ffmpeg, ffprobe)
         if offline:
             report = prepare_levels(
-                converter, paths, args.output, apply=args.apply_common_gain,
+                converter, paths, args.output, apply=args.apply_common_gain, compact=args.compact,
+                track_ids=args.track_ids.split(',') if args.track_ids is not None else None,
                 downmix_stereo=args.downmix_stereo, reviewed=args.reviewed_input,
                 roles=args.roles.split(",") if args.roles is not None else None,
                 cap=MAX_BOOST_DB if args.boost_cap_db is None else args.boost_cap_db,
